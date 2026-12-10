@@ -22,6 +22,15 @@ async function accessibleSellerIds(auth: AuthContext, admin: ReturnType<typeof c
   return (data || []).map(row => row.id);
 }
 
+async function canManageSeller(auth: AuthContext, admin: ReturnType<typeof createServiceClient>, sellerProfileId: string): Promise<boolean> {
+  if (auth.user.role === 'SUPER_ADMIN' || auth.user.role === 'OPS_MANAGER') return true;
+  const { data, error } = await admin.from('seller_shipping_profile_members')
+    .select('access_level').eq('organization_id', auth.organizationId)
+    .eq('seller_profile_id', sellerProfileId).eq('user_id', auth.user.id).maybeSingle();
+  if (error) throw new Error('Seller shipping permissions could not be verified.');
+  return data?.access_level === 'OPERATOR' || data?.access_level === 'MANAGER';
+}
+
 export async function handleSellerShippingRoute(
   path: string, request: Request, auth: AuthContext, env: WorkerEnv,
 ): Promise<Response | null> {
@@ -103,7 +112,7 @@ export async function handleSellerShippingRoute(
     const sellerProfileId = clean(body.sellerProfileId, 64);
     const connectionName = clean(body.connectionName, 100);
     const apiKey = clean(body.apiKey, 2048);
-    if (!UUID.test(sellerProfileId) || !accessibleIds.includes(sellerProfileId) || connectionName.length < 2 || apiKey.length < 12 || /[\u0000-\u001f\u007f]/.test(apiKey)) {
+    if (!UUID.test(sellerProfileId) || !accessibleIds.includes(sellerProfileId) || !(await canManageSeller(auth, admin, sellerProfileId)) || connectionName.length < 2 || apiKey.length < 12 || /[\u0000-\u001f\u007f]/.test(apiKey)) {
       return json({ error: 'A valid accessible seller, connection name and Royal Mail API key are required.' }, 400);
     }
     let ciphertext: string;
@@ -126,7 +135,7 @@ export async function handleSellerShippingRoute(
     const body = await request.json() as Record<string, unknown>;
     const sellerProfileId = clean(body.sellerProfileId, 64);
     const accountId = clean(body.marketplaceAccountId, 64);
-    if (!UUID.test(sellerProfileId) || !UUID.test(accountId) || !accessibleIds.includes(sellerProfileId)) {
+    if (!UUID.test(sellerProfileId) || !UUID.test(accountId) || !accessibleIds.includes(sellerProfileId) || !(await canManageSeller(auth, admin, sellerProfileId))) {
       return json({ error: 'Select an accessible seller and eBay account.' }, 400);
     }
     const { data: account, error } = await admin.from('marketplace_accounts')
@@ -158,7 +167,7 @@ export async function handleSellerShippingRoute(
     const sellerProfileId = clean(body.sellerProfileId, 64);
     const accountId = clean(body.marketplaceAccountId, 64);
     const connectionId = clean(body.royalMailConnectionId, 64);
-    if (![sellerProfileId, accountId, connectionId].every(value => UUID.test(value)) || !accessibleIds.includes(sellerProfileId)) {
+    if (![sellerProfileId, accountId, connectionId].every(value => UUID.test(value)) || !accessibleIds.includes(sellerProfileId) || !(await canManageSeller(auth, admin, sellerProfileId))) {
       return json({ error: 'Select a valid accessible seller, eBay account and Royal Mail connection.' }, 400);
     }
     const [account, connection] = await Promise.all([
@@ -208,7 +217,7 @@ export async function handleSellerShippingRoute(
     const trackingNumber = clean(body.trackingNumber, 100);
     const sellerProfileId = clean(body.sellerProfileId, 64);
     const connectionId = clean(body.royalMailConnectionId, 64);
-    if (![orderId, sellerProfileId, connectionId].every(value => UUID.test(value)) || !accessibleIds.includes(sellerProfileId) ||
+    if (![orderId, sellerProfileId, connectionId].every(value => UUID.test(value)) || !accessibleIds.includes(sellerProfileId) || !(await canManageSeller(auth, admin, sellerProfileId)) ||
         trackingNumber.length < 5 || /[\u0000-\u001f\u007f]/.test(trackingNumber)) {
       return json({ error: 'Enter a valid order, seller, Royal Mail connection and tracking number.' }, 400);
     }
