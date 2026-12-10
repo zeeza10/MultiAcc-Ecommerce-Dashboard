@@ -55,6 +55,8 @@ export const SellerShippingView: React.FC = () => {
 
   const sellerConnections = connections.filter(item => item.seller_profile_id === sellerId);
   const sellerAccounts = accounts.filter(item => item.sellerProfileId === sellerId);
+  // Mapping can start with either an account already assigned to this seller or an unassigned Production account.
+  const mappingAccounts = accounts.filter(item => item.environment === 'PRODUCTION' && !item.isDemo && (!item.sellerProfileId || item.sellerProfileId === sellerId));
   const sellerOrders = orders.filter(item => sellerAccounts.some(account => account.id === item.marketplaceAccountId || account.id === item.marketplace_account_id));
 
   return (
@@ -103,9 +105,9 @@ export const SellerShippingView: React.FC = () => {
 
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="font-semibold text-slate-900">3. eBay Account Mapping</h2>
-          <p className="mt-1 text-xs text-slate-500">Only eBay accounts assigned to the selected seller can be mapped.</p>
-          <form className="mt-4 space-y-2" onSubmit={e => { e.preventDefault(); void run(() => api.saveSellerShippingMapping({ sellerProfileId: sellerId, marketplaceAccountId: accountId, royalMailConnectionId: connectionId }), 'Default Royal Mail mapping saved.'); }}>
-            <select required value={accountId} onChange={e => setAccountId(e.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">Select eBay account</option>{sellerAccounts.map(a => <option key={a.id} value={a.id}>{a.name || a.sellerUsername || a.seller_username || a.id}</option>)}</select>
+          <p className="mt-1 text-xs text-slate-500">Select an existing Production eBay account. Unassigned accounts are assigned to this seller automatically when you save the mapping.</p>
+          <form className="mt-4 space-y-2" onSubmit={e => { e.preventDefault(); void run(async () => { const selected = mappingAccounts.find(a => a.id === accountId); if (!selected) throw new Error('Select a Production eBay account available for this seller.'); if (!selected.sellerProfileId) await api.assignEbayAccountToSeller({ sellerProfileId: sellerId, marketplaceAccountId: accountId }); await api.saveSellerShippingMapping({ sellerProfileId: sellerId, marketplaceAccountId: accountId, royalMailConnectionId: connectionId }); }, 'eBay account assigned and Royal Mail mapping saved.'); }}>
+            <select required value={accountId} onChange={e => setAccountId(e.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">Select eBay account</option>{mappingAccounts.map(a => <option key={a.id} value={a.id}>{a.name || a.sellerUsername || a.seller_username || a.id}{a.sellerProfileId === sellerId ? ' · Assigned' : ' · Ready to assign'}</option>)}</select>
             <select required value={connectionId} onChange={e => setConnectionId(e.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">Select Royal Mail connection</option>{sellerConnections.map(c => <option key={c.id} value={c.id}>{c.connection_name}</option>)}</select>
             <button disabled={busy || !sellerId || !accountId || !connectionId} className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"><Link2 className="h-4 w-4" /> Save Mapping</button>
           </form>
