@@ -120,7 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ],
     },
     {
-      title: 'Warehouse Services & 3PL',
+      title: 'Warehouse, Fulfilment & Shipping',
       items: [
         { id: 'warehouse-services', label: 'Warehouse Services', icon: Boxes, phase: 'P3', permission: 'fulfilment.view' },
         { id: '3pl-clients', label: '3PL Clients', icon: Users, phase: 'P3', permission: 'fulfilment.view' },
