@@ -126,6 +126,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: '3pl-clients', label: '3PL Clients', icon: Users, phase: 'P3', permission: 'fulfilment.view' },
         { id: 'fulfilment', label: 'Pick & Pack', icon: Package, phase: 'P3', permission: 'fulfilment.view' },
         { id: 'shipping', label: 'Shipping & Parcels', icon: Truck, phase: 'P1', permission: 'fulfilment.view' },
+        { id: 'seller-shipping', label: 'Seller Shipping & Tracking', icon: Truck, phase: 'P2', permission: 'marketplace.view' },
         { id: 'storage', label: 'Storage Billing', icon: Warehouse, phase: 'P3', permission: 'fulfilment.view' },
       ],
     },
