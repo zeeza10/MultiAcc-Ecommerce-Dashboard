@@ -18,6 +18,7 @@ const AuditLogView = lazy(() => import('./components/AuditLogView').then((module
 const SettingsView = lazy(() => import('./components/SettingsView').then((module) => ({ default: module.SettingsView })));
 const EmployeeAccessView = lazy(() => import('./components/EmployeeAccessView').then((module) => ({ default: module.EmployeeAccessView })));
 const WarehouseServicesView = lazy(() => import('./components/WarehouseServicesView').then((module) => ({ default: module.WarehouseServicesView })));
+const SellerShippingView = lazy(() => import('./components/SellerShippingView').then((module) => ({ default: module.SellerShippingView })));
 const DropshippingCalculatorView = lazy(() => import('./components/DropshippingCalculatorView').then((module) => ({ default: module.DropshippingCalculatorView })));
 const EbayPayoutsView = lazy(() => import('./components/EbayPayoutsView').then((module) => ({ default: module.EbayPayoutsView })));
 import { NewAdjustmentModal } from './components/NewAdjustmentModal';
@@ -46,7 +47,7 @@ const NAV_ITEMS: NavItem[] = [
   'ebay-returns', 'ebay-analytics', 'ebay-finances', 'customers', 'returns', 'products',
   'inventory', 'adjustments', 'dropshipping', 'warehouse', 'locations',
   'warehouse-services', 'suppliers', 'purchase-orders', '3pl-clients',
-  'fulfilment', 'shipping', 'storage', 'invoices', 'payments', 'expenses',
+  'fulfilment', 'shipping', 'seller-shipping', 'storage', 'invoices', 'payments', 'expenses',
   'payouts', 'reconciliation', 'profitability', 'reports', 'notifications',
   'audit-log', 'settings', 'employee-access',
 ];
@@ -659,6 +660,8 @@ export default function App() {
           {activeTab === 'warehouse-services' && (
             <WarehouseServicesView key={`warehouse-services:${selectedStoreId}`} currentUser={currentUser} selectedStoreId={selectedStoreId} />
           )}
+
+          {activeTab === 'seller-shipping' && <SellerShippingView />}
 
           {(activeTab === '3pl-clients' || activeTab === 'fulfilment' || activeTab === 'shipping' || activeTab === 'storage') && (
             <Clients3PLView
