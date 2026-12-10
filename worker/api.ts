@@ -3,6 +3,7 @@ import { handleDashboardRoute } from './routes/dashboard';
 import { handleMarketplaceRoute } from './routes/marketplace';
 import { handleSystemRoute } from './routes/system';
 import { handleFulfilmentRoute } from './routes/fulfilment';
+import { handleSellerShippingRoute } from './routes/seller-shipping';
 import { handleFinanceRoute } from './routes/finance';
 import { handleOrderPurchasingRoute } from './routes/orders-purchasing';
 import { handleReturnRoute } from './routes/returns';
@@ -227,6 +228,8 @@ export async function handleApiRequest(request: Request, env: WorkerEnv, createS
     const returnResponse = await handleReturnRoute(path, request, url, auth);
     if (returnResponse) return returnResponse;
 
+    const sellerShippingResponse = await handleSellerShippingRoute(path, request, auth, env);
+    if (sellerShippingResponse) return sellerShippingResponse;
     const fulfilmentResponse = await handleFulfilmentRoute(path, request, url, auth);
     if (fulfilmentResponse) return fulfilmentResponse;
     const financeResponse = await handleFinanceRoute(path, request, url, auth);
