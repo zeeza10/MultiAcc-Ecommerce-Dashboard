@@ -91,6 +91,8 @@ ALTER TABLE public.order_shipments
   REFERENCES public.royal_mail_connections(id, organization_id, seller_profile_id)
   ON DELETE RESTRICT;
 
+CREATE UNIQUE INDEX IF NOT EXISTS order_shipments_id_org_uidx ON public.order_shipments(id, organization_id);
+
 CREATE TABLE IF NOT EXISTS public.shipment_tracking_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL,
@@ -136,7 +138,7 @@ CREATE TABLE IF NOT EXISTS public.shipping_integration_audit (
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (seller_profile_id, organization_id)
-    REFERENCES public.seller_shipping_profiles(id, organization_id) ON DELETE SET NULL
+    REFERENCES public.seller_shipping_profiles(id, organization_id) ON DELETE RESTRICT
 );
 
 CREATE INDEX IF NOT EXISTS royal_mail_connections_org_seller_idx
