@@ -16,7 +16,7 @@ const APP_ROUTES = new Set([
   '/ebay-returns', '/ebay-analytics', '/ebay-finances', '/customers', '/returns',
   '/products', '/inventory', '/adjustments', '/dropshipping', '/warehouse',
   '/locations', '/warehouse-services', '/suppliers', '/purchase-orders',
-  '/3pl-clients', '/fulfilment', '/shipping', '/storage', '/invoices',
+  '/3pl-clients', '/fulfilment', '/shipping', '/seller-shipping', '/storage', '/invoices',
   '/payments', '/expenses', '/payouts', '/reconciliation', '/profitability',
   '/reports', '/notifications', '/audit-log', '/settings', '/employee-access',
 ]);
