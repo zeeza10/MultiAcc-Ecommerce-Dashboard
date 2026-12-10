@@ -6,6 +6,22 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const clean = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const mask = (value: string) => value.length > 8 ? `${value.slice(0, 3)}••••${value.slice(-3)}` : '••••';
 
+async function accessibleSellerIds(auth: AuthContext, admin: ReturnType<typeof createServiceClient>): Promise<string[]> {
+  let query = admin.from('seller_shipping_profiles').select('id')
+    .eq('organization_id', auth.organizationId).eq('status', 'ACTIVE');
+  if (auth.user.role !== 'SUPER_ADMIN' && auth.user.role !== 'OPS_MANAGER') {
+    const { data, error } = await admin.from('seller_shipping_profile_members')
+      .select('seller_profile_id').eq('organization_id', auth.organizationId).eq('user_id', auth.user.id);
+    if (error) throw new Error('Seller shipping access could not be verified.');
+    const memberIds = (data || []).map(row => row.seller_profile_id);
+    if (!memberIds.length) return [];
+    query = query.in('id', memberIds);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error('Seller shipping access could not be verified.');
+  return (data || []).map(row => row.id);
+}
+
 export async function handleSellerShippingRoute(
   path: string, request: Request, auth: AuthContext, env: WorkerEnv,
 ): Promise<Response | null> {
@@ -43,7 +59,7 @@ export async function handleSellerShippingRoute(
     return json({ profile: data }, 201);
   }
 
-  if (path === '/shipping/royal-mail-connections' && request.method === 'GET') {
+  if (path === '/shipping/seller-members' && request.method === 'POST') {\n    if (!canManageSellerDirectory) return json({ error: 'Seller membership management permission is required.' }, 403);\n    const body = await request.json() as Record<string, unknown>;\n    const sellerProfileId = clean(body.sellerProfileId, 64);\n    const userId = clean(body.userId, 64);\n    const accessLevel = ['VIEWER','OPERATOR','MANAGER'].includes(String(body.accessLevel)) ? String(body.accessLevel) : 'OPERATOR';\n    if (!UUID.test(sellerProfileId) || !UUID.test(userId)) return json({ error: 'A valid seller and workspace user are required.' }, 400);\n    const [seller, member] = await Promise.all([\n      admin.from('seller_shipping_profiles').select('id').eq('id', sellerProfileId).eq('organization_id', org).maybeSingle(),\n      admin.from('organization_members').select('user_id').eq('organization_id', org).eq('user_id', userId).eq('is_active', true).maybeSingle(),\n    ]);\n    if (!seller.data || !member.data || seller.error || member.error) return json({ error: 'The seller or active workspace member could not be verified.' }, 404);\n    const { error } = await admin.from('seller_shipping_profile_members').upsert({ organization_id: org, seller_profile_id: sellerProfileId, user_id: userId, access_level: accessLevel }, { onConflict: 'organization_id,seller_profile_id,user_id' });\n    if (error) return json({ error: 'Seller membership could not be saved.' }, 400);\n    return json({ success: true });\n  }\n\n  if (path === '/shipping/royal-mail-connections' && request.method === 'GET') {
     const sellerProfileId = clean(new URL(request.url).searchParams.get('sellerProfileId'), 64);
     let query = admin.from('royal_mail_connections')
       .select('id,seller_profile_id,connection_name,credential_masked,status,last_error_code,verified_at,created_at')
@@ -63,7 +79,7 @@ export async function handleSellerShippingRoute(
     const sellerProfileId = clean(body.sellerProfileId, 64);
     const connectionName = clean(body.connectionName, 100);
     const apiKey = clean(body.apiKey, 2048);
-    if (!UUID.test(sellerProfileId) || connectionName.length < 2 || apiKey.length < 12 || /[\u0000-\u001f\u007f]/.test(apiKey)) {
+    if (!UUID.test(sellerProfileId) || !accessibleIds.includes(sellerProfileId) || connectionName.length < 2 || apiKey.length < 12 || /[\u0000-\u001f\u007f]/.test(apiKey)) {
       return json({ error: 'A valid seller, connection name and Royal Mail API key are required.' }, 400);
     }
     const { data: seller, error: sellerError } = await admin.from('seller_shipping_profiles')
@@ -91,7 +107,7 @@ export async function handleSellerShippingRoute(
     const body = await request.json() as Record<string, unknown>;
     const sellerProfileId = clean(body.sellerProfileId, 64);
     const accountId = clean(body.marketplaceAccountId, 64);
-    if (!UUID.test(sellerProfileId) || !UUID.test(accountId)) return json({ error: 'Select a valid seller and eBay account.' }, 400);
+    if (!UUID.test(sellerProfileId) || !UUID.test(accountId) || !accessibleIds.includes(sellerProfileId)) return json({ error: 'Select an accessible seller and eBay account.' }, 400);
     const [seller, account] = await Promise.all([
       admin.from('seller_shipping_profiles').select('id').eq('id', sellerProfileId).eq('organization_id', org).eq('data_environment', 'PRODUCTION').maybeSingle(),
       admin.from('marketplace_accounts').select('id,seller_profile_id,environment,is_demo').eq('id', accountId).eq('organization_id', org).maybeSingle(),
@@ -115,7 +131,7 @@ export async function handleSellerShippingRoute(
   if (path === '/shipping/account-mappings' && request.method === 'GET') {
     const { data, error } = await admin.from('seller_shipping_account_mappings')
       .select('id,seller_profile_id,marketplace_account_id,royal_mail_connection_id,is_default,status,created_at')
-      .eq('organization_id', org).eq('status', 'ACTIVE');
+      .eq('organization_id', org).eq('status', 'ACTIVE')\n      .in('seller_profile_id', accessibleIds.length ? accessibleIds : ['00000000-0000-4000-8000-000000000000']);
     if (error) throw new Error('Seller shipping mappings could not be loaded.');
     return json({ mappings: data || [] });
   }
@@ -125,7 +141,7 @@ export async function handleSellerShippingRoute(
     const sellerProfileId = clean(body.sellerProfileId, 64);
     const accountId = clean(body.marketplaceAccountId, 64);
     const connectionId = clean(body.royalMailConnectionId, 64);
-    if (![sellerProfileId, accountId, connectionId].every(value => UUID.test(value))) {
+    if (![sellerProfileId, accountId, connectionId].every(value => UUID.test(value)) || !accessibleIds.includes(sellerProfileId)) {
       return json({ error: 'Select a valid seller, eBay account and Royal Mail connection.' }, 400);
     }
     const [account, connection] = await Promise.all([
@@ -157,7 +173,7 @@ export async function handleSellerShippingRoute(
 
   if (path === '/shipping/shipments' && request.method === 'GET') {
     const { data: shipments, error } = await admin.from('order_shipments')
-      .select('id,order_id,organization_id,seller_profile_id,royal_mail_connection_id,carrier,tracking_number,status,shipped_at,delivered_at,ebay_tracking_sync_status,ebay_tracking_sync_error,created_at')
+      .select('id,order_id,organization_id,seller_profile_id,royal_mail_connection_id,carrier,tracking_number,status,shipped_at,delivered_at,ebay_tracking_sync_status,ebay_tracking_sync_error')
       .eq('organization_id', org).eq('data_environment', 'PRODUCTION')
       .order('created_at', { ascending: false }).limit(250);
     if (error) throw new Error('Seller shipments could not be loaded.');
@@ -176,7 +192,7 @@ export async function handleSellerShippingRoute(
     const trackingNumber = clean(body.trackingNumber, 100);
     const sellerProfileId = clean(body.sellerProfileId, 64);
     const connectionId = clean(body.royalMailConnectionId, 64);
-    if (![orderId, sellerProfileId, connectionId].every(value => UUID.test(value)) ||
+    if (![orderId, sellerProfileId, connectionId].every(value => UUID.test(value)) || !accessibleIds.includes(sellerProfileId) ||
         trackingNumber.length < 5 || /[\u0000-\u001f\u007f]/.test(trackingNumber)) {
       return json({ error: 'Enter a valid order, seller, Royal Mail connection and tracking number.' }, 400);
     }
