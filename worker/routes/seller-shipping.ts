@@ -87,6 +87,31 @@ export async function handleSellerShippingRoute(
     return json({ connection: data, verification: 'PENDING_PROVIDER_CREDENTIAL_CHECK' }, 201);
   }
 
+  if (path === '/shipping/assign-ebay-account' && request.method === 'POST') {
+    const body = await request.json() as Record<string, unknown>;
+    const sellerProfileId = clean(body.sellerProfileId, 64);
+    const accountId = clean(body.marketplaceAccountId, 64);
+    if (!UUID.test(sellerProfileId) || !UUID.test(accountId)) return json({ error: 'Select a valid seller and eBay account.' }, 400);
+    const [seller, account] = await Promise.all([
+      admin.from('seller_shipping_profiles').select('id').eq('id', sellerProfileId).eq('organization_id', org).eq('data_environment', 'PRODUCTION').maybeSingle(),
+      admin.from('marketplace_accounts').select('id,seller_profile_id,environment,is_demo').eq('id', accountId).eq('organization_id', org).maybeSingle(),
+    ]);
+    if (seller.error || account.error || !seller.data || !account.data || account.data.environment !== 'PRODUCTION' || account.data.is_demo) {
+      return json({ error: 'The seller or Production eBay account could not be verified.' }, 404);
+    }
+    if (account.data.seller_profile_id && account.data.seller_profile_id !== sellerProfileId) {
+      return json({ error: 'This eBay account is already assigned to another seller. Reassignment requires an administrator review.' }, 409);
+    }
+    const { error } = await admin.from('marketplace_accounts').update({ seller_profile_id: sellerProfileId })
+      .eq('id', accountId).eq('organization_id', org).is('seller_profile_id', null);
+    if (error) return json({ error: 'The eBay account could not be assigned to this seller.' }, 400);
+    await admin.from('shipping_integration_audit').insert({
+      organization_id: org, seller_profile_id: sellerProfileId, actor_id: auth.user.id,
+      action: 'EBAY_ACCOUNT_ASSIGNED_TO_SELLER', metadata: { marketplaceAccountId: accountId },
+    });
+    return json({ success: true });
+  }
+
   if (path === '/shipping/account-mappings' && request.method === 'GET') {
     const { data, error } = await admin.from('seller_shipping_account_mappings')
       .select('id,seller_profile_id,marketplace_account_id,royal_mail_connection_id,is_default,status,created_at')
