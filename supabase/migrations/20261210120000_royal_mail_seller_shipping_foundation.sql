@@ -28,6 +28,21 @@ ALTER TABLE public.marketplace_accounts
 CREATE UNIQUE INDEX IF NOT EXISTS marketplace_accounts_id_org_seller_uidx
   ON public.marketplace_accounts(id, organization_id, seller_profile_id);
 
+CREATE TABLE IF NOT EXISTS public.seller_shipping_profile_members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL,
+  seller_profile_id uuid NOT NULL,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  access_level text NOT NULL DEFAULT 'OPERATOR' CHECK (access_level IN ('VIEWER','OPERATOR','MANAGER')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (seller_profile_id, organization_id)
+    REFERENCES public.seller_shipping_profiles(id, organization_id) ON DELETE CASCADE,
+  UNIQUE (organization_id, seller_profile_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS seller_shipping_profile_members_user_idx
+  ON public.seller_shipping_profile_members(organization_id, user_id);
+
 CREATE TABLE IF NOT EXISTS public.royal_mail_connections (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL,
@@ -151,6 +166,7 @@ CREATE INDEX IF NOT EXISTS order_shipments_seller_created_idx
 -- All new integration data is server-mediated. The Worker performs explicit
 -- organization, seller, account and environment checks before privileged access.
 ALTER TABLE public.seller_shipping_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.seller_shipping_profile_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.royal_mail_connections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.seller_shipping_account_mappings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shipment_tracking_events ENABLE ROW LEVEL SECURITY;
@@ -158,6 +174,7 @@ ALTER TABLE public.shipping_sync_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shipping_integration_audit ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL PRIVILEGES ON TABLE public.seller_shipping_profiles FROM PUBLIC, anon, authenticated;
+REVOKE ALL PRIVILEGES ON TABLE public.seller_shipping_profile_members FROM PUBLIC, anon, authenticated;
 REVOKE ALL PRIVILEGES ON TABLE public.royal_mail_connections FROM PUBLIC, anon, authenticated;
 REVOKE ALL PRIVILEGES ON TABLE public.seller_shipping_account_mappings FROM PUBLIC, anon, authenticated;
 REVOKE ALL PRIVILEGES ON TABLE public.shipment_tracking_events FROM PUBLIC, anon, authenticated;
