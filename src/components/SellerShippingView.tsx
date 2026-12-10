@@ -54,7 +54,7 @@ export const SellerShippingView: React.FC = () => {
   };
 
   const sellerConnections = connections.filter(item => item.seller_profile_id === sellerId);
-  const sellerAccounts = accounts.filter(item => item.sellerProfileId === sellerId || item.seller_profile_id === sellerId);
+  const sellerAccounts = accounts.filter(item => item.sellerProfileId === sellerId);
   const sellerOrders = orders.filter(item => sellerAccounts.some(account => account.id === item.marketplaceAccountId || account.id === item.marketplace_account_id));
 
   return (
@@ -84,6 +84,9 @@ export const SellerShippingView: React.FC = () => {
           <select value={sellerId} onChange={e => { setSellerId(e.target.value); setConnectionId(''); }} className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm">
             <option value="">Select seller</option>{sellers.map(s => <option key={s.id} value={s.id}>{s.seller_name} ({s.seller_code})</option>)}
           </select>
+          <label className="mt-3 block text-xs font-semibold text-slate-600">Assign an unassigned Production eBay account</label>
+          <select value={accountId} onChange={e => setAccountId(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">Select eBay account</option>{accounts.filter(a => a.environment === 'PRODUCTION' && !a.sellerProfileId).map(a => <option key={a.id} value={a.id}>{a.name || a.sellerUsername || a.id}</option>)}</select>
+          <button type="button" disabled={busy || !sellerId || !accountId} onClick={() => void run(() => api.assignEbayAccountToSeller({ sellerProfileId: sellerId, marketplaceAccountId: accountId }), 'eBay account assigned to seller.')} className="mt-2 inline-flex h-9 items-center gap-2 rounded-lg border border-indigo-200 px-3 text-sm font-semibold text-indigo-700 disabled:opacity-50"><Link2 className="h-4 w-4" /> Assign Account</button>
           <div className="mt-3 space-y-2">{sellers.map(s => <div key={s.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span>{s.seller_name}</span><span className="text-xs text-slate-500">{s.status}</span></div>)}</div>
         </section>
 
