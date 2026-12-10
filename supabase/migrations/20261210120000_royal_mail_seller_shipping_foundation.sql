@@ -161,7 +161,7 @@ CREATE INDEX IF NOT EXISTS royal_mail_connections_org_seller_idx
 CREATE INDEX IF NOT EXISTS shipping_sync_jobs_due_idx
   ON public.shipping_sync_jobs(status, next_retry_at) WHERE status IN ('PENDING','FAILED');
 CREATE INDEX IF NOT EXISTS order_shipments_seller_created_idx
-  ON public.order_shipments(organization_id, seller_profile_id, created_at DESC);
+  ON public.order_shipments(organization_id, seller_profile_id, shipped_at DESC);
 
 -- All new integration data is server-mediated. The Worker performs explicit
 -- organization, seller, account and environment checks before privileged access.
