@@ -1360,7 +1360,7 @@ export async function handleMarketplaceRoute(path: string, request: Request, aut
   if (path === '/ebay/accounts' && request.method === 'GET') {
     const [accountsResult, syncResult] = await Promise.all([
       auth.repositoryContext.supabase.from('marketplace_accounts')
-        .select('id,name,marketplace,seller_username,auth_status,environment,last_sync_at,last_sync_status,last_sync_message,token_expires_at,auto_sync_interval_minutes,is_demo')
+        .select('id,name,marketplace,seller_username,seller_profile_id,auth_status,environment,last_sync_at,last_sync_status,last_sync_message,token_expires_at,auto_sync_interval_minutes,is_demo')
         .eq('organization_id', auth.organizationId).order('created_at', { ascending: false }),
       (() => {
         let query = auth.repositoryContext.supabase.from('marketplace_sync_runs')
@@ -1386,7 +1386,7 @@ export async function handleMarketplaceRoute(path: string, request: Request, aut
       configuredEnvironments: ['SANDBOX','PRODUCTION'].map(environment => ({ environment, configured: configured.has(environment) })),
       productionOAuthEnabled: env.EBAY_PRODUCTION_OAUTH_ENABLED === 'true',
       accounts: (accountsResult.data || []).map(row => ({
-        id: row.id, name: row.name, marketplace: row.marketplace, sellerUsername: row.seller_username || '',
+        id: row.id, name: row.name, marketplace: row.marketplace, sellerUsername: row.seller_username || '', sellerProfileId: row.seller_profile_id || null,
         authStatus: row.auth_status, environment: row.environment, lastSyncAt: row.last_sync_at || '',
         lastSyncStatus: row.last_sync_status || '', lastSyncMessage: row.last_sync_message || '',
         tokenExpiresAt: row.token_expires_at || '', autoSyncIntervalMinutes: row.auto_sync_interval_minutes,

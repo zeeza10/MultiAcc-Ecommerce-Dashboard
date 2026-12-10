@@ -316,6 +316,22 @@ export const api = {
   createWarehouseLocation: (warehouseId: string, payload: { locationCode: string; locationType: string; zone?: string; aisle?: string; shelf?: string; bin?: string; capacityUnits?: number }, accountId?: string) =>
     request<{ location: unknown }>(`/warehouses/${warehouseId}/locations${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`, { method: 'POST', body: JSON.stringify(payload) }),
 
+  // Seller Shipping & Royal Mail
+  getSellerShippingProfiles: () => request<{ profiles: any[] }>('/shipping/seller-profiles'),
+  createSellerShippingProfile: (payload: { sellerName: string; sellerCode: string }) =>
+    request<{ profile: any }>('/shipping/seller-profiles', { method: 'POST', body: JSON.stringify(payload) }),
+  getRoyalMailConnections: () => request<{ connections: any[] }>('/shipping/royal-mail-connections'),
+  createRoyalMailConnection: (payload: { sellerProfileId: string; connectionName: string; apiKey: string }) =>
+    request<{ connection: any; verification: string }>('/shipping/royal-mail-connections', { method: 'POST', body: JSON.stringify(payload) }),
+  assignEbayAccountToSeller: (payload: { sellerProfileId: string; marketplaceAccountId: string }) =>
+    request<{ success: boolean }>('/shipping/assign-ebay-account', { method: 'POST', body: JSON.stringify(payload) }),
+  getSellerShippingMappings: () => request<{ mappings: any[] }>('/shipping/account-mappings'),
+  saveSellerShippingMapping: (payload: { sellerProfileId: string; marketplaceAccountId: string; royalMailConnectionId: string }) =>
+    request<{ mapping: any }>('/shipping/account-mappings', { method: 'POST', body: JSON.stringify(payload) }),
+  getSellerShippingShipments: () => request<{ shipments: any[] }>('/shipping/shipments'),
+  saveManualShipmentTracking: (payload: { orderId: string; sellerProfileId: string; royalMailConnectionId: string; trackingNumber: string }) =>
+    request<{ shipment: any; ebaySync: any }>('/shipping/manual-tracking', { method: 'POST', body: JSON.stringify(payload) }),
+
   // Phase 3: Warehouse Services
   getWarehouseServicesSummary: (accountId?: string) => request<any>(`/warehouse-services/summary${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
   getPackagingJobs: (accountId?: string) => request<{ packagingJobs: WarehousePackagingJob[] }>(`/warehouse-services/packaging${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),

@@ -1,0 +1,132 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, Link2, PackageCheck, Plus, RefreshCw, ShieldCheck, Truck } from 'lucide-react';
+import { api } from '../services/api';
+
+type Seller = { id: string; seller_name: string; seller_code: string; status: string };
+type Connection = { id: string; seller_profile_id: string; connection_name: string; credential_masked: string; status: string };
+type Mapping = { id: string; seller_profile_id: string; marketplace_account_id: string; royal_mail_connection_id: string; is_default: boolean };
+type Shipment = { id: string; tracking_number: string; status: string; ebay_tracking_sync_status: string; created_at: string; order?: { order_number: string; customer_name: string } | null };
+
+export const SellerShippingView: React.FC = () => {
+  const [sellers, setSellers] = useState<Seller[]>([]);
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [mappings, setMappings] = useState<Mapping[]>([]);
+  const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [sellerId, setSellerId] = useState('');
+  const [connectionId, setConnectionId] = useState('');
+  const [accountId, setAccountId] = useState('');
+  const [orderId, setOrderId] = useState('');
+  const [sellerName, setSellerName] = useState('');
+  const [sellerCode, setSellerCode] = useState('');
+  const [connectionName, setConnectionName] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [trackingNumber, setTrackingNumber] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const [s, c, m, sh, a, o] = await Promise.all([
+        api.getSellerShippingProfiles(), api.getRoyalMailConnections(),
+        api.getSellerShippingMappings(), api.getSellerShippingShipments(),
+        api.getEbayAccounts(), api.getOrders({ environment: 'PRODUCTION' }),
+      ]);
+      setSellers(s.profiles); setConnections(c.connections); setMappings(m.mappings);
+      setShipments(sh.shipments); setAccounts(a.accounts); setOrders(o.orders);
+      setSellerId(current => current || s.profiles[0]?.id || '');
+      setConnectionId(current => current || c.connections[0]?.id || '');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Shipping data could not be loaded.'); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const run = async (action: () => Promise<unknown>, success: string) => {
+    setBusy(true); setError(''); setNotice('');
+    try { await action(); setNotice(success); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'The operation could not be completed.'); }
+    finally { setBusy(false); }
+  };
+
+  const sellerConnections = connections.filter(item => item.seller_profile_id === sellerId);
+  const sellerAccounts = accounts.filter(item => item.sellerProfileId === sellerId);
+  const sellerOrders = orders.filter(item => sellerAccounts.some(account => account.id === item.marketplaceAccountId || account.id === item.marketplace_account_id));
+
+  return (
+    <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2 text-indigo-700"><Truck className="h-5 w-5" /><span className="text-xs font-bold uppercase tracking-wider">Shipping Integrations</span></div>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900">Seller Shipping & Tracking</h1>
+          <p className="mt-1 text-sm text-slate-500">Manage seller-specific Royal Mail connections, eBay mappings and manual tracking.</p>
+        </div>
+        <button onClick={() => void load()} disabled={loading || busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><RefreshCw className="h-4 w-4" /> Refresh</button>
+      </div>
+
+      {error && <div role="alert" className="flex gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
+      {notice && <div role="status" className="flex gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="h-5 w-5 shrink-0" />{notice}</div>}
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="font-semibold text-slate-900">1. Seller Profiles</h2>
+          <p className="mt-1 text-xs text-slate-500">Separate shipping ownership for each seller.</p>
+          <form className="mt-4 space-y-2" onSubmit={e => { e.preventDefault(); void run(async () => { await api.createSellerShippingProfile({ sellerName, sellerCode }); setSellerName(''); setSellerCode(''); }, 'Seller profile created.'); }}>
+            <input value={sellerName} onChange={e => setSellerName(e.target.value)} required minLength={2} maxLength={120} placeholder="Seller / business name" className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" />
+            <input value={sellerCode} onChange={e => setSellerCode(e.target.value.toUpperCase())} required minLength={2} maxLength={40} pattern="[A-Za-z0-9_-]+" placeholder="Seller code (e.g. SELLER01)" className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm uppercase" />
+            <button disabled={busy} className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"><Plus className="h-4 w-4" /> Add Seller</button>
+          </form>
+          <label className="mt-4 block text-xs font-semibold text-slate-600">Selected seller</label>
+          <select value={sellerId} onChange={e => { setSellerId(e.target.value); setConnectionId(''); }} className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm">
+            <option value="">Select seller</option>{sellers.map(s => <option key={s.id} value={s.id}>{s.seller_name} ({s.seller_code})</option>)}
+          </select>
+          <label className="mt-3 block text-xs font-semibold text-slate-600">Assign an unassigned Production eBay account</label>
+          <select value={accountId} onChange={e => setAccountId(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">Select eBay account</option>{accounts.filter(a => a.environment === 'PRODUCTION' && !a.sellerProfileId).map(a => <option key={a.id} value={a.id}>{a.name || a.sellerUsername || a.id}</option>)}</select>
+          <button type="button" disabled={busy || !sellerId || !accountId} onClick={() => void run(() => api.assignEbayAccountToSeller({ sellerProfileId: sellerId, marketplaceAccountId: accountId }), 'eBay account assigned to seller.')} className="mt-2 inline-flex h-9 items-center gap-2 rounded-lg border border-indigo-200 px-3 text-sm font-semibold text-indigo-700 disabled:opacity-50"><Link2 className="h-4 w-4" /> Assign Account</button>
+          <div className="mt-3 space-y-2">{sellers.map(s => <div key={s.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span>{s.seller_name}</span><span className="text-xs text-slate-500">{s.status}</span></div>)}</div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="font-semibold text-slate-900">2. Royal Mail Accounts</h2>
+          <p className="mt-1 text-xs text-slate-500">API keys are encrypted in the Worker and never returned to the browser.</p>
+          <form className="mt-4 space-y-2" onSubmit={e => { e.preventDefault(); void run(async () => { await api.createRoyalMailConnection({ sellerProfileId: sellerId, connectionName, apiKey }); setConnectionName(''); setApiKey(''); }, 'Royal Mail connection saved as pending verification.'); }}>
+            <input value={connectionName} onChange={e => setConnectionName(e.target.value)} required minLength={2} maxLength={100} placeholder="Connection name" className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" />
+            <input value={apiKey} onChange={e => setApiKey(e.target.value)} required type="password" autoComplete="new-password" maxLength={2048} placeholder="Royal Mail API key" className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" />
+            <button disabled={busy || !sellerId} className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"><ShieldCheck className="h-4 w-4" /> Save Securely</button>
+          </form>
+          <div className="mt-3 space-y-2">{sellerConnections.map(c => <div key={c.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 p-3"><div className="min-w-0"><div className="truncate text-sm font-medium">{c.connection_name}</div><div className="text-xs text-slate-500">{c.credential_masked}</div></div><span className="shrink-0 rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">{c.status}</span></div>)}</div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="font-semibold text-slate-900">3. eBay Account Mapping</h2>
+          <p className="mt-1 text-xs text-slate-500">Only eBay accounts assigned to the selected seller can be mapped.</p>
+          <form className="mt-4 space-y-2" onSubmit={e => { e.preventDefault(); void run(() => api.saveSellerShippingMapping({ sellerProfileId: sellerId, marketplaceAccountId: accountId, royalMailConnectionId: connectionId }), 'Default Royal Mail mapping saved.'); }}>
+            <select required value={accountId} onChange={e => setAccountId(e.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">Select eBay account</option>{sellerAccounts.map(a => <option key={a.id} value={a.id}>{a.name || a.sellerUsername || a.seller_username || a.id}</option>)}</select>
+            <select required value={connectionId} onChange={e => setConnectionId(e.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">Select Royal Mail connection</option>{sellerConnections.map(c => <option key={c.id} value={c.id}>{c.connection_name}</option>)}</select>
+            <button disabled={busy || !sellerId || !accountId || !connectionId} className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"><Link2 className="h-4 w-4" /> Save Mapping</button>
+          </form>
+          <div className="mt-3 space-y-2">{mappings.filter(m => m.seller_profile_id === sellerId).map(m => <div key={m.id} className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{accounts.find(a => a.id === m.marketplace_account_id)?.name || m.marketplace_account_id} → {connections.find(c => c.id === m.royal_mail_connection_id)?.connection_name || 'Royal Mail'} {m.is_default ? '· Default' : ''}</div>)}</div>
+        </section>
+      </div>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-indigo-600" /><h2 className="font-semibold text-slate-900">Manual Tracking Entry</h2></div>
+        <p className="mt-1 text-xs text-slate-500">Enter a tracking number after dispatch in Royal Mail Click & Drop. eBay sync remains disabled until write authorization is configured.</p>
+        <form className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4" onSubmit={e => { e.preventDefault(); void run(async () => { await api.saveManualShipmentTracking({ orderId, sellerProfileId: sellerId, royalMailConnectionId: connectionId, trackingNumber }); setTrackingNumber(''); }, 'Tracking number saved against the order.'); }}>
+          <select required value={orderId} onChange={e => setOrderId(e.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm md:col-span-2"><option value="">Select seller eBay order</option>{sellerOrders.map(o => <option key={o.id} value={o.id}>{o.orderNumber || o.order_number} · {o.customerName || o.customer_name || 'Customer'}</option>)}</select>
+          <input required minLength={5} maxLength={100} value={trackingNumber} onChange={e => setTrackingNumber(e.target.value)} placeholder="Royal Mail tracking number" className="h-10 rounded-lg border border-slate-200 px-3 text-sm" />
+          <button disabled={busy || !sellerId || !connectionId} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"><Plus className="h-4 w-4" /> Save Tracking</button>
+        </form>
+      </section>
+
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold text-slate-900">All Seller Shipments</h2><p className="mt-1 text-xs text-slate-500">Production shipments only · latest 250 records</p></div>
+        {loading ? <div className="p-8 text-center text-sm text-slate-500">Loading shipments…</div> : shipments.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No seller shipments recorded yet.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Order</th><th className="px-4 py-3">Tracking</th><th className="px-4 py-3">Carrier</th><th className="px-4 py-3">Shipment</th><th className="px-4 py-3">eBay Sync</th></tr></thead><tbody className="divide-y divide-slate-100">{shipments.map(s => <tr key={s.id}><td className="px-4 py-3 font-medium">{s.order?.order_number || '—'}</td><td className="px-4 py-3 font-mono text-xs">{s.tracking_number}</td><td className="px-4 py-3">Royal Mail</td><td className="px-4 py-3">{s.status}</td><td className="px-4 py-3"><span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">{s.ebay_tracking_sync_status}</span></td></tr>)}</tbody></table></div>}
+      </section>
+    </div>
+  );
+};

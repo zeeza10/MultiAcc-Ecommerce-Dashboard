@@ -82,6 +82,7 @@ export type NavItem =
   | '3pl-clients'
   | 'fulfilment'
   | 'shipping'
+  | 'seller-shipping'
   | 'storage'
   | 'invoices'
   | 'payments'
