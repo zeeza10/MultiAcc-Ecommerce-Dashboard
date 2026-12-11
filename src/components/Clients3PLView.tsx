@@ -397,10 +397,10 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-800">
               <div>
                 <span className="font-bold">Carrier Parcel Dispatches & Live Tracking</span>
-                <span className="ml-2 text-gray-500 font-normal">Only recorded shipment records appear as dispatched parcels.</span>
+                <span className="ml-2 text-gray-500 font-normal">Only recorded shipment records appear as dispatched parcels (latest 250 records loaded).</span>
               </div>
               <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                {visibleShipmentRecords.length} Recorded Shipment Parcels
+                {shipmentLoadError ? 'Count unavailable' : `${visibleShipmentRecords.length} Recorded Shipment Parcels`}
               </span>
             </div>
             <div className="flex flex-wrap gap-4 text-[11px] text-gray-600">
