@@ -130,7 +130,7 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
     return selectedStoreId === 'ALL' || accountId === selectedStoreId;
   });
   const ordersWithShipmentRecords = new Set(visibleShipmentRecords.map((shipment) => shipment.order_id || shipment.orderId));
-  const shippedOrdersWithoutRecords = shippingOrders.filter((order) => !ordersWithShipmentRecords.has(order.id));
+  const shippedOrdersWithoutRecords = shipmentLoadError ? [] : shippingOrders.filter((order) => !ordersWithShipmentRecords.has(order.id));
 
   return (
     <div className="space-y-4">
@@ -465,6 +465,35 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="border-t border-gray-200 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-gray-800">Orders marked Shipped / Delivered — status only</h3>
+              <span className="rounded bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-800">
+                {shipmentLoadError ? 'Verification unavailable' : `${shippedOrdersWithoutRecords.length} without shipment record`}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] text-gray-500">These order statuses are preserved as-is. They are not counted as dispatched parcels unless a separate shipment record exists.</p>
+            {!shipmentLoadError && shippedOrdersWithoutRecords.length > 0 && (
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-amber-50 text-gray-600"><tr><th className="px-3 py-2">Order Number</th><th className="px-3 py-2">Customer</th><th className="px-3 py-2">Order Status</th><th className="px-3 py-2">Shipment Record</th></tr></thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {shippedOrdersWithoutRecords.map((order) => (
+                      <tr key={order.id}>
+                        <td className="px-3 py-2 font-semibold text-gray-900">{order.orderNumber}</td>
+                        <td className="px-3 py-2">{order.customerName || 'Customer details unavailable'}</td>
+                        <td className="px-3 py-2">{order.status}</td>
+                        <td className="px-3 py-2 font-medium text-amber-700">No shipment record found</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {!shipmentLoadError && shippedOrdersWithoutRecords.length === 0 && (
+              <p className="mt-2 text-xs text-gray-500">No Shipped / Delivered orders are missing a shipment record in the loaded order set.</p>
+            )}
           </div>
         </div>
       )}
