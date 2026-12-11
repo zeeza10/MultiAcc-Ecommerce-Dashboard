@@ -47,36 +47,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadDashboardData();
-  }, [period, selectedStoreId, selectedEnvironment, currentUser.id]);
-
-  const loadDashboardData = async () => {
+    let active = true;
     setLoading(true);
     setKpis(null);
     setCharts(null);
     setExceptions([]);
-    try {
-      const results = await Promise.allSettled([
-        api.getKPIs(period, selectedStoreId, selectedEnvironment),
-        api.getCharts(selectedStoreId, selectedEnvironment),
-        api.getExceptions(selectedStoreId),
-      ]);
 
-      if (results[0].status === 'fulfilled' && results[0].value?.kpis) {
-        setKpis(results[0].value.kpis);
-      }
-      if (results[1].status === 'fulfilled' && results[1].value) {
-        setCharts(results[1].value);
-      }
-      if (results[2].status === 'fulfilled' && results[2].value?.exceptions) {
-        setExceptions(results[2].value.exceptions.filter((e: any) => e.status === 'PENDING'));
-      }
-    } catch (err) {
-      console.error('Failed to load dashboard data:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    // Each dashboard section hydrates independently. A slow chart or exception
+    // query must never delay the order and financial KPI cards.
+    api.getKPIs(period, selectedStoreId, selectedEnvironment)
+      .then((result) => {
+        if (active && result?.kpis) setKpis(result.kpis);
+      })
+      .catch((error) => console.error('Dashboard KPI request failed:', error))
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    api.getCharts(selectedStoreId, selectedEnvironment)
+      .then((result) => {
+        if (active && result) setCharts(result);
+      })
+      .catch((error) => console.error('Dashboard charts request failed:', error));
+
+    api.getExceptions(selectedStoreId)
+      .then((result) => {
+        if (active && result?.exceptions) {
+          setExceptions(result.exceptions.filter((item: any) => item.status === 'PENDING'));
+        }
+      })
+      .catch((error) => console.error('Dashboard exceptions request failed:', error));
+
+    return () => { active = false; };
+  }, [period, selectedStoreId, selectedEnvironment, currentUser.id]);
 
   const formatMoney = (amountMinor: number | null) => amountMinor == null ? '—' : new Intl.NumberFormat('en-GB', {
       style: 'currency',
