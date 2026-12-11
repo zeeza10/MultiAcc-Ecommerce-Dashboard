@@ -39,6 +39,8 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
   const [rateCards, setRateCards] = useState<RateCard[]>([]);
   const [snapshots, setSnapshots] = useState<any[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [shipmentRecords, setShipmentRecords] = useState<any[]>([]);
+  const [shipmentLoadError, setShipmentLoadError] = useState('');
   const [billingPreview, setBillingPreview] = useState<any>(null);
   const [selectedClientId, setSelectedClientId] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -66,6 +68,14 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
       setRateCards(clientRes.rateCards);
       setSnapshots(snapRes.snapshots);
       setOrders(ordRes.orders);
+      try {
+        const shipmentRes = await api.getSellerShippingShipments();
+        setShipmentRecords(Array.isArray(shipmentRes.shipments) ? shipmentRes.shipments : []);
+        setShipmentLoadError('');
+      } catch (shipmentErr) {
+        setShipmentRecords([]);
+        setShipmentLoadError(shipmentErr instanceof Error ? shipmentErr.message : 'Shipment records could not be loaded.');
+      }
       if (clientRes.clients.length > 0) {
         runBillingPreview(clientRes.clients[0].id);
       } else {
@@ -112,7 +122,15 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
   };
 
   const pickPackOrders = orders.filter((o) => ['Allocated', 'Picked', 'Packed'].includes(o.status));
+  // Order status is not proof of carrier dispatch. Only persisted order_shipments rows count as dispatched parcels.
   const shippingOrders = orders.filter((o) => ['Shipped', 'Delivered'].includes(o.status));
+  const ordersById = new Map(orders.map((order) => [order.id, order]));
+  const visibleShipmentRecords = shipmentRecords.filter((shipment) => {
+    const accountId = shipment.order?.marketplace_account_id || shipment.order?.marketplaceAccountId;
+    return selectedStoreId === 'ALL' || accountId === selectedStoreId;
+  });
+  const ordersWithShipmentRecords = new Set(visibleShipmentRecords.map((shipment) => shipment.order_id || shipment.orderId));
+  const shippedOrdersWithoutRecords = shippingOrders.filter((order) => !ordersWithShipmentRecords.has(order.id));
 
   return (
     <div className="space-y-4">
@@ -375,17 +393,26 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
       {/* SUB-TAB 3: SHIPPING & PARCELS */}
       {subTab === 'SHIPPING' && (
         <div className="bg-white border border-gray-200 rounded-lg shadow-2xs overflow-hidden">
-          <div className="p-3 border-b border-gray-200 bg-slate-50 font-semibold text-xs text-gray-800 flex items-center justify-between">
-            <div>
-              <span className="font-bold">Carrier Parcel Dispatches & Live Tracking</span>
-              <span className="ml-2 text-gray-500 font-normal">
-                Consignments tendered to Royal Mail, DPD, DHL, FedEx with tracking references
+          <div className="p-3 border-b border-gray-200 bg-slate-50 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-800">
+              <div>
+                <span className="font-bold">Carrier Parcel Dispatches & Live Tracking</span>
+                <span className="ml-2 text-gray-500 font-normal">Only recorded shipment records appear as dispatched parcels.</span>
+              </div>
+              <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                {visibleShipmentRecords.length} Recorded Shipment Parcels
               </span>
             </div>
-            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-              {shippingOrders.length} Dispatched Parcels
-            </span>
+            <div className="flex flex-wrap gap-4 text-[11px] text-gray-600">
+              <span>Orders marked Shipped / Delivered: <strong className="text-gray-900">{shippingOrders.length}</strong></span>
+              <span>Without a shipment record: <strong className="text-amber-700">{shippedOrdersWithoutRecords.length}</strong></span>
+            </div>
           </div>
+          {shipmentLoadError && (
+            <div role="alert" className="m-3 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+              Shipment records could not be verified. The dispatched parcel count is not available: {shipmentLoadError}
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -401,41 +428,40 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-gray-700">
-                {shippingOrders.length === 0 ? (
+                {visibleShipmentRecords.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-gray-400">
-                      No dispatched parcels found.
+                      {shipmentLoadError ? 'Shipment records could not be verified.' : 'No recorded shipment records found.'}
                     </td>
                   </tr>
                 ) : (
-                  shippingOrders.map((ord, index) => (
-                    <tr key={ord.id} className="hover:bg-gray-50 transition">
-                      <td className="py-2.5 px-3 text-gray-400 font-mono tabular-nums">{index + 1}</td>
-                      <td className="py-2.5 px-3 font-semibold text-gray-900">
-                        {ord.orderNumber}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <div className="font-medium">{ord.customerName}</div>
-                        <div className="text-[11px] text-gray-500">{ord.shippingAddress?.city}, {ord.shippingAddress?.postalCode}</div>
-                      </td>
-                      <td className="py-2.5 px-3 font-medium text-gray-800">
-                        {ord.carrier || 'Not assigned'}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-indigo-700 font-medium">
-                        {ord.trackingNumber || 'Not available'}
-                      </td>
-                      <td className="py-2.5 px-3 font-semibold text-gray-900">
-                        {formatMoney(ord.shippingCostMinor || 0, ord.currency || config.baseCurrency)}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          ord.status === 'Delivered' ? 'bg-teal-100 text-teal-800' : 'bg-emerald-100 text-emerald-800'
-                        }`}>
-                          {ord.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                  visibleShipmentRecords.map((shipment, index) => {
+                    const orderId = shipment.order_id || shipment.orderId;
+                    const ord = ordersById.get(orderId);
+                    const orderNumber = ord?.orderNumber || shipment.order?.order_number || 'Order details unavailable';
+                    const customerName = ord?.customerName || shipment.order?.customer_name || 'Customer details unavailable';
+                    const city = ord?.shippingAddress?.city;
+                    const postalCode = ord?.shippingAddress?.postalCode;
+                    const tracking = shipment.tracking_number || shipment.trackingNumber;
+                    const carrier = shipment.carrier;
+                    const postageCost = ord?.shippingCostMinor;
+                    return (
+                      <tr key={shipment.id} className="hover:bg-gray-50 transition">
+                        <td className="py-2.5 px-3 text-gray-400 font-mono tabular-nums">{index + 1}</td>
+                        <td className="py-2.5 px-3 font-semibold text-gray-900">{orderNumber}</td>
+                        <td className="py-2.5 px-3">
+                          <div className="font-medium">{customerName}</div>
+                          <div className="text-[11px] text-gray-500">{[city, postalCode].filter(Boolean).join(', ') || 'Destination unavailable'}</div>
+                        </td>
+                        <td className="py-2.5 px-3 font-medium text-gray-800">{carrier || 'Not assigned'}</td>
+                        <td className="py-2.5 px-3 font-mono text-indigo-700 font-medium">{tracking || 'Tracking Not Available'}</td>
+                        <td className="py-2.5 px-3 font-semibold text-gray-900">
+                          {postageCost == null ? 'Not available' : formatMoney(postageCost, ord?.currency || config.baseCurrency)}
+                        </td>
+                        <td className="py-2.5 px-3">{shipment.status || 'Status unavailable'}</td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
