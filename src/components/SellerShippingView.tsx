@@ -29,19 +29,52 @@ export const SellerShippingView: React.FC = () => {
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try {
-      const [s, c, m, sh, a, o] = await Promise.all([
-        api.getSellerShippingProfiles(), api.getRoyalMailConnections(),
-        api.getSellerShippingMappings(), api.getSellerShippingShipments(),
-        api.getEbayAccounts(), api.getOrders({ environment: 'PRODUCTION' }),
-      ]);
-      setSellers(s.profiles); setConnections(c.connections); setMappings(m.mappings);
-      setShipments(sh.shipments); setAccounts(a.accounts); setOrders(o.orders);
-      setSellerId(current => current || s.profiles[0]?.id || '');
-      setConnectionId(current => current || c.connections[0]?.id || '');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Shipping data could not be loaded.'); }
-    finally { setLoading(false); }
+    setLoading(true);
+    setError('');
+    const tasks = await Promise.allSettled([
+      api.getSellerShippingProfiles(),
+      api.getRoyalMailConnections(),
+      api.getSellerShippingMappings(),
+      api.getSellerShippingShipments(),
+      api.getEbayAccounts(),
+      api.getOrders({ environment: 'PRODUCTION' }),
+    ] as const);
+
+    const failures: string[] = [];
+    const [sellerResult, connectionResult, mappingResult, shipmentResult, accountResult, orderResult] = tasks;
+
+    if (sellerResult.status === 'fulfilled') {
+      const profiles = Array.isArray(sellerResult.value.profiles) ? sellerResult.value.profiles : [];
+      setSellers(profiles);
+      setSellerId(current => profiles.some(item => item.id === current) ? current : (profiles[0]?.id || ''));
+    } else {
+      failures.push(`Seller list: ${sellerResult.reason instanceof Error ? sellerResult.reason.message : 'could not load'}`);
+      setSellers([]);
+    }
+
+    if (connectionResult.status === 'fulfilled') {
+      const items = Array.isArray(connectionResult.value.connections) ? connectionResult.value.connections : [];
+      setConnections(items);
+      setConnectionId(current => items.some(item => item.id === current) ? current : (items[0]?.id || ''));
+    } else {
+      failures.push(`Royal Mail connections: ${connectionResult.reason instanceof Error ? connectionResult.reason.message : 'could not load'}`);
+      setConnections([]);
+    }
+
+    if (mappingResult.status === 'fulfilled') setMappings(Array.isArray(mappingResult.value.mappings) ? mappingResult.value.mappings : []);
+    else { failures.push('eBay mappings could not load'); setMappings([]); }
+
+    if (shipmentResult.status === 'fulfilled') setShipments(Array.isArray(shipmentResult.value.shipments) ? shipmentResult.value.shipments : []);
+    else { failures.push('Seller shipments could not load'); setShipments([]); }
+
+    if (accountResult.status === 'fulfilled') setAccounts(Array.isArray(accountResult.value.accounts) ? accountResult.value.accounts : []);
+    else { failures.push(`eBay account list: ${accountResult.reason instanceof Error ? accountResult.reason.message : 'could not load'}`); setAccounts([]); }
+
+    if (orderResult.status === 'fulfilled') setOrders(Array.isArray(orderResult.value.orders) ? orderResult.value.orders : []);
+    else { failures.push('Production orders could not load'); setOrders([]); }
+
+    if (failures.length) setError(failures.join(' · '));
+    setLoading(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -83,7 +116,7 @@ export const SellerShippingView: React.FC = () => {
             <button disabled={busy} className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"><Plus className="h-4 w-4" /> Add Seller</button>
           </form>
           <label className="mt-4 block text-xs font-semibold text-slate-600">Selected seller</label>
-          <select value={sellerId} onChange={e => { setSellerId(e.target.value); setConnectionId(''); }} className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm">
+          <select value={sellerId} onChange={e => { setSellerId(e.target.value); setConnectionId(''); setAccountId(''); }} className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm">
             <option value="">Select seller</option>{sellers.map(s => <option key={s.id} value={s.id}>{s.seller_name} ({s.seller_code})</option>)}
           </select>
           <label className="mt-3 block text-xs font-semibold text-slate-600">Assign an unassigned Production eBay account</label>
