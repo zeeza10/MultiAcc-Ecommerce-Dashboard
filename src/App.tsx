@@ -300,10 +300,17 @@ export default function App() {
       setMarketplaceIntegrationReady(Boolean(accountsRes.integrationReady));
       setSelectedEnvironment('PRODUCTION');
       if (!savedAccountIsAvailable) setSelectedStoreId('ALL');
-      const excRes = canViewMarketplace && activeAccountId
-        ? await api.getExceptions(activeAccountId)
-        : { exceptions: [] };
-      setExceptionsCount(excRes.exceptions.filter((e) => e.status === 'PENDING').length);
+
+      // Core workspace is ready. Exceptions are secondary navigation metadata
+      // and must not hold the entire application behind a slow query.
+      setLoading(false);
+      if (canViewMarketplace && activeAccountId) {
+        void api.getExceptions(activeAccountId)
+          .then((excRes) => setExceptionsCount(excRes.exceptions.filter((e) => e.status === 'PENDING').length))
+          .catch((error) => console.error('Failed to load pending exception count:', error));
+      } else {
+        setExceptionsCount(0);
+      }
     } catch (err: any) {
       console.error('Failed to initialize app:', err);
       setInitError(err.message || 'Workspace data could not be loaded.');
