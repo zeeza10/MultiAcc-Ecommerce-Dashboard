@@ -282,28 +282,47 @@ export default function App() {
     setLoading(true);
     try {
       const canViewMarketplace = permissions.includes('*') || permissions.includes('marketplace.view');
-      const [cfgRes, notifRes, accountsRes] = await Promise.all([
-        api.getConfig(),
-        api.getNotifications(),
-        canViewMarketplace ? api.getEbayAccounts() : Promise.resolve({ accounts: [], integrationReady: false }),
-      ]);
-      const accounts = (accountsRes.accounts || []).filter((account) => !account.isDemo && account.environment === 'PRODUCTION');
-      const selectedAccount = accounts.find((account) => account.id === selectedStoreId);
-      const selectedAccountMatchesEnvironment = Boolean(selectedAccount && !selectedAccount.isDemo && selectedAccount.environment === 'PRODUCTION');
-      const savedAccountIsAvailable = selectedStoreId === 'ALL' || selectedAccountMatchesEnvironment;
-      const activeAccountId = savedAccountIsAvailable ? selectedStoreId : 'ALL';
+      // Only the application configuration is required to render the shell.
+      // Notifications and marketplace accounts hydrate independently afterward.
+      const cfgRes = await api.getConfig();
       setConfig(cfgRes.config);
       setConfigLoaded(true);
       setInitError('');
-      setNotifications(notifRes.notifications);
-      setMarketplaceAccounts(accounts);
-      setMarketplaceIntegrationReady(Boolean(accountsRes.integrationReady));
       setSelectedEnvironment('PRODUCTION');
-      if (!savedAccountIsAvailable) setSelectedStoreId('ALL');
-      const excRes = canViewMarketplace && activeAccountId
-        ? await api.getExceptions(activeAccountId)
-        : { exceptions: [] };
-      setExceptionsCount(excRes.exceptions.filter((e) => e.status === 'PENDING').length);
+      setLoading(false);
+
+      const [notifRes, accountsRes] = await Promise.allSettled([
+        api.getNotifications(),
+        canViewMarketplace ? api.getEbayAccounts() : Promise.resolve({ accounts: [], integrationReady: false }),
+      ]);
+
+      if (notifRes.status === 'fulfilled') {
+        setNotifications(notifRes.value.notifications || []);
+      } else {
+        console.error('Failed to load notifications:', notifRes.reason);
+      }
+
+      let activeAccountId = selectedStoreId;
+      if (accountsRes.status === 'fulfilled') {
+        const accounts = (accountsRes.value.accounts || []).filter((account) => !account.isDemo && account.environment === 'PRODUCTION');
+        const selectedAccount = accounts.find((account) => account.id === selectedStoreId);
+        const selectedAccountMatchesEnvironment = Boolean(selectedAccount && !selectedAccount.isDemo && selectedAccount.environment === 'PRODUCTION');
+        const savedAccountIsAvailable = selectedStoreId === 'ALL' || selectedAccountMatchesEnvironment;
+        activeAccountId = savedAccountIsAvailable ? selectedStoreId : 'ALL';
+        setMarketplaceAccounts(accounts);
+        setMarketplaceIntegrationReady(Boolean(accountsRes.value.integrationReady));
+        if (!savedAccountIsAvailable) setSelectedStoreId('ALL');
+      } else {
+        console.error('Failed to load marketplace accounts:', accountsRes.reason);
+      }
+
+      if (canViewMarketplace && activeAccountId) {
+        void api.getExceptions(activeAccountId)
+          .then((excRes) => setExceptionsCount(excRes.exceptions.filter((e) => e.status === 'PENDING').length))
+          .catch((error) => console.error('Failed to load pending exception count:', error));
+      } else {
+        setExceptionsCount(0);
+      }
     } catch (err: any) {
       console.error('Failed to initialize app:', err);
       setInitError(err.message || 'Workspace data could not be loaded.');

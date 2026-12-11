@@ -46,6 +46,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const PAGE_SIZE = 50;
   const [statusFilter, setStatusFilter] = useState(initialFilter?.status || 'ALL');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [orderHistories, setOrderHistories] = useState<any[]>([]);
@@ -65,7 +68,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setShowDetailModal(false);
     setShowDispatchModal(false);
     setShowEditModal(false);
-    loadOrders();
+    setPage(0);
+    loadOrders(0);
     loadProducts();
   }, [statusFilter, currentUser.id, selectedStoreId, selectedEnvironment]);
 
@@ -78,22 +82,28 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     }
   };
 
-  const loadOrders = async () => {
+  const loadOrders = async (requestedPage = page) => {
     setLoading(true);
     try {
+      const pendingGroup = statusFilter === 'PENDING_GROUP';
       const res = await api.getOrders({
-        status: statusFilter === 'PENDING_GROUP' ? undefined : statusFilter,
+        status: pendingGroup ? undefined : statusFilter,
         search,
         accountId: selectedStoreId,
         environment: selectedEnvironment,
+        ...(pendingGroup ? {} : { limit: PAGE_SIZE + 1, offset: requestedPage * PAGE_SIZE }),
       });
 
-
       let list = res.orders;
-      if (statusFilter === 'PENDING_GROUP') {
+      if (pendingGroup) {
         const pending = ['New', 'Confirmed', 'Allocated', 'Picked', 'Packed'];
         list = list.filter((o) => pending.includes(o.status));
+        setHasMore(false);
+      } else {
+        setHasMore(list.length > PAGE_SIZE);
+        list = list.slice(0, PAGE_SIZE);
       }
+      setPage(requestedPage);
       setOrders(list);
     } catch (err) {
       console.error('Failed to load orders:', err);
@@ -228,7 +238,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && loadOrders()}
+            onKeyDown={(e) => { if (e.key === 'Enter') { setPage(0); void loadOrders(0); } }}
             placeholder="Search Order #, eBay ID, Buyer Name, SKU, Tracking #..."
             className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
@@ -255,13 +265,24 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           </select>
 
           <button
-            onClick={loadOrders}
+            onClick={() => { setPage(0); void loadOrders(0); }}
             className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md font-medium"
           >
             Filter
           </button>
         </div>
       </div>
+
+      {statusFilter !== 'PENDING_GROUP' && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs">
+          <span className="text-gray-500">Showing {orders.length ? page * PAGE_SIZE + 1 : 0}–{page * PAGE_SIZE + orders.length} orders · 50 per page</span>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={loading || page === 0} onClick={() => void loadOrders(page - 1)} className="rounded-md border border-gray-300 px-3 py-1.5 font-medium text-gray-700 disabled:opacity-40">Previous</button>
+            <span className="tabular-nums text-gray-600">Page {page + 1}</span>
+            <button type="button" disabled={loading || !hasMore} onClick={() => void loadOrders(page + 1)} className="rounded-md border border-gray-300 px-3 py-1.5 font-medium text-gray-700 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      )}
 
       {/* Orders Table */}
       <div className="bg-white border border-gray-200 rounded-lg shadow-2xs overflow-hidden">
