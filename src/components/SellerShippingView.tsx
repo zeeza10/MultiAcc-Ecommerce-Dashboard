@@ -37,7 +37,7 @@ export const SellerShippingView: React.FC = () => {
       api.getSellerShippingMappings(),
       api.getSellerShippingShipments(),
       api.getEbayAccounts(),
-      api.getOrders({ environment: 'PRODUCTION' }),
+      api.getOrders({ environment: 'PRODUCTION', limit: 100 }),
     ] as const);
 
     const failures: string[] = [];

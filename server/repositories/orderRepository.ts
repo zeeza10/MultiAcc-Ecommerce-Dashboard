@@ -69,6 +69,9 @@ export interface OrderListOptions {
   accountId?: string;
   dataEnvironment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
   search?: string;
+  /** Optional bounded page for high-volume views; omitted preserves the legacy full-list behavior. */
+  limit?: number;
+  offset?: number;
   client3plId?: string;
   onlyClientOrders?: boolean;
 }
@@ -146,24 +149,47 @@ export class SupabaseOrderRepository implements OrderRepository {
     const rows: OrderRow[] = [];
     const scopedClientId = this.context.client3plId || (options.onlyClientOrders ? options.client3plId : undefined);
     if (options.onlyClientOrders && !scopedClientId) return [];
-    for (let offset = 0; ; offset += PAGE_SIZE) {
+    const requestedLimit = Number.isSafeInteger(options.limit) && (options.limit as number) > 0
+      ? Math.min(options.limit as number, 250)
+      : undefined;
+    const requestedOffset = requestedLimit !== undefined && Number.isSafeInteger(options.offset) && (options.offset as number) >= 0
+      ? Math.min(options.offset as number, 100000)
+      : 0;
+
+    if (requestedLimit !== undefined) {
       let query = this.context.supabase
         .from('orders')
         .select(ORDER_COLUMNS)
         .eq('organization_id', this.context.organizationId)
         .order('created_at', { ascending: false })
-        .range(offset, offset + PAGE_SIZE - 1);
-
+        .range(requestedOffset, requestedOffset + requestedLimit - 1);
       if (options.dataEnvironment) query = query.eq('data_environment', options.dataEnvironment);
       if (options.status && options.status !== 'ALL') query = query.eq('status', options.status);
       if (options.accountId && options.accountId !== 'ALL') query = query.eq('marketplace_account_id', options.accountId);
       if (scopedClientId) query = query.eq('client_3pl_id', scopedClientId);
-
       const { data, error } = await query;
       if (error) throw error;
-      const page = (data || []) as unknown as OrderRow[];
-      rows.push(...page);
-      if (page.length < PAGE_SIZE) break;
+      rows.push(...((data || []) as unknown as OrderRow[]));
+    } else {
+      for (let offset = 0; ; offset += PAGE_SIZE) {
+        let query = this.context.supabase
+          .from('orders')
+          .select(ORDER_COLUMNS)
+          .eq('organization_id', this.context.organizationId)
+          .order('created_at', { ascending: false })
+          .range(offset, offset + PAGE_SIZE - 1);
+
+        if (options.dataEnvironment) query = query.eq('data_environment', options.dataEnvironment);
+        if (options.status && options.status !== 'ALL') query = query.eq('status', options.status);
+        if (options.accountId && options.accountId !== 'ALL') query = query.eq('marketplace_account_id', options.accountId);
+        if (scopedClientId) query = query.eq('client_3pl_id', scopedClientId);
+
+        const { data, error } = await query;
+        if (error) throw error;
+        const page = (data || []) as unknown as OrderRow[];
+        rows.push(...page);
+        if (page.length < PAGE_SIZE) break;
+      }
     }
 
     const search = options.search?.trim().toLocaleLowerCase();

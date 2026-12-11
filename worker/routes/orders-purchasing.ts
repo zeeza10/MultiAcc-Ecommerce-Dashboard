@@ -39,6 +39,19 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
   }
 
   if (path === '/orders' && request.method === 'GET') {
+    const limitParam = url.searchParams.get('limit');
+    const offsetParam = url.searchParams.get('offset');
+    const limit = limitParam === null ? undefined : Number(limitParam);
+    const offset = offsetParam === null ? undefined : Number(offsetParam);
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > 250)) {
+      return json({ error: 'Order page limit must be between 1 and 250.' }, 400);
+    }
+    if (offset !== undefined && limit === undefined) {
+      return json({ error: 'An order page limit is required when an offset is provided.' }, 400);
+    }
+    if (offset !== undefined && (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000)) {
+      return json({ error: 'Order page offset must be between 0 and 100000.' }, 400);
+    }
     const repository = new SupabaseOrderRepository(auth.repositoryContext);
     const isClientUser = auth.user.role === 'CLIENT_USER';
     const orders = await repository.listOrders({
@@ -46,6 +59,8 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
       accountId: url.searchParams.get('accountId') || undefined,
       dataEnvironment: await resolveDataEnvironment(auth, url),
       search: url.searchParams.get('search') || undefined,
+      limit,
+      offset,
       client3plId: auth.user.clientId,
       onlyClientOrders: isClientUser,
     });
