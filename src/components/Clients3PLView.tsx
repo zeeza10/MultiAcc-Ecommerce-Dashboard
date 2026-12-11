@@ -422,7 +422,7 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
                         {ord.carrier || 'Not assigned'}
                       </td>
                       <td className="py-2.5 px-3 font-mono text-indigo-700 font-medium">
-                        {ord.trackingNumber || 'Not available'}
+                        {ord.trackingNumber || 'Tracking Not Available'}
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-gray-900">
                         {formatMoney(ord.shippingCostMinor || 0, ord.currency || config.baseCurrency)}
