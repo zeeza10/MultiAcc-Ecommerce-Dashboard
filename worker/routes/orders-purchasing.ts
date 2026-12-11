@@ -46,6 +46,8 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
       accountId: url.searchParams.get('accountId') || undefined,
       dataEnvironment: await resolveDataEnvironment(auth, url),
       search: url.searchParams.get('search') || undefined,
+      limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : undefined,
+      offset: url.searchParams.has('offset') ? Number(url.searchParams.get('offset')) : undefined,
       client3plId: auth.user.clientId,
       onlyClientOrders: isClientUser,
     });
