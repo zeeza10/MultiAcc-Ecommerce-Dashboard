@@ -91,7 +91,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         search,
         accountId: selectedStoreId,
         environment: selectedEnvironment,
-        ...(pendingGroup ? { limit: 250, offset: 0 } : { limit: PAGE_SIZE + 1, offset: requestedPage * PAGE_SIZE }),
+        ...(pendingGroup ? {} : { limit: PAGE_SIZE + 1, offset: requestedPage * PAGE_SIZE }),
       });
 
       let list = res.orders;
@@ -238,7 +238,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && loadOrders()}
+            onKeyDown={(e) => { if (e.key === 'Enter') { setPage(0); void loadOrders(0); } }}
             placeholder="Search Order #, eBay ID, Buyer Name, SKU, Tracking #..."
             className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
