@@ -99,12 +99,14 @@ export const api = {
 
   // Orders
   getOrderCount: (accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => request<{ count: number }>(`/orders/count?environment=${environment}${accountId && accountId !== 'ALL' ? `&accountId=${encodeURIComponent(accountId)}` : ''}`),
-  getOrders: (params: { status?: string; accountId?: string; search?: string; environment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION' } = {}) => {
+  getOrders: (params: { status?: string; accountId?: string; search?: string; environment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION'; limit?: number; offset?: number } = {}) => {
     const q = new URLSearchParams();
     if (params.status && params.status !== 'ALL') q.set('status', params.status);
     if (params.accountId && params.accountId !== 'ALL') q.set('accountId', params.accountId);
     if (params.search) q.set('search', params.search);
     if (params.environment) q.set('environment', params.environment);
+    if (params.limit !== undefined) q.set('limit', String(params.limit));
+    if (params.offset !== undefined) q.set('offset', String(params.offset));
     return request<{ orders: Order[] }>(`/orders?${q.toString()}`);
   },
   getOrder: (id: string) => request<{ order: Order; histories: any[] }>(`/orders/${id}`),
