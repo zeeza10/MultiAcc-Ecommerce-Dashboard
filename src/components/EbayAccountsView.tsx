@@ -169,56 +169,72 @@ export const EbayAccountsView: React.FC<EbayAccountsViewProps> = ({
 
   const loadData = async () => {
     setLoading(true);
+    setSyncFeedback(null);
 
+    // Load the seller account list first. Secondary panels must never block
+    // the core account list from appearing.
+    let liveAccountIds = new Set<string>();
     try {
-      const [accRes, excRes, prodRes, eventRes] = await Promise.all([
-        api.getEbayAccounts(selectedStoreId),
-        api.getExceptions(selectedStoreId),
-        api.getProducts(selectedStoreId, 'PRODUCTION'),
-        api.getEbayIntegrationEvents(selectedStoreId),
-      ]);
-
+      const accRes = await api.getEbayAccounts(selectedStoreId);
       const liveAccounts = (accRes.accounts || []).filter(
-        (account: any) =>
-          !account.isDemo && account.environment === 'PRODUCTION'
+        (account: any) => !account.isDemo && account.environment === 'PRODUCTION'
       );
-
-      const liveAccountIds = new Set(
-        liveAccounts.map((account: any) => account.id)
-      );
-
-      const isLiveAccountRecord = (record: any) =>
-        liveAccountIds.has(record.accountId || record.marketplaceAccountId);
-
+      liveAccountIds = new Set(liveAccounts.map((account: any) => account.id));
       setAccounts(liveAccounts);
       setIntegrationReady(accRes.integrationReady);
       setProductionOAuthEnabled(accRes.productionOAuthEnabled);
       setIntegrationMessage(accRes.integrationMessage);
-
-      if (currentUser.role === 'SUPER_ADMIN') {
-        try {
-          setIntegrationConfig(await api.getEbayIntegrationConfig());
-        } catch {
-          setIntegrationConfig(null);
-        }
-      }
-
-      setRecentSyncs((accRes.recentSyncs || []).filter(isLiveAccountRecord));
-      setIntegrationEvents((eventRes.events || []).filter(isLiveAccountRecord));
-      setExceptions((excRes.exceptions || []).filter(isLiveAccountRecord));
-
-      setProducts(prodRes.products || []);
-
-      if (prodRes.products?.length > 0) {
-        setTargetProductId(prodRes.products[0].id);
-      } else {
-        setTargetProductId('');
-      }
+      setRecentSyncs((accRes.recentSyncs || []).filter((record: any) =>
+        liveAccountIds.has(record.accountId || record.marketplaceAccountId)
+      ));
     } catch (err) {
-      console.error('Failed to load eBay data:', err);
-      setSyncFeedback('Could not load eBay integration data. Please refresh and try again.');
-    } finally {
+      console.error('Failed to load eBay seller accounts:', err);
+      setSyncFeedback('Seller accounts could not be loaded. Other account panels may still be available.');
       setLoading(false);
+      return;
+    }
+
+    // Render the real seller accounts immediately, then hydrate supporting
+    // data independently so a slow endpoint cannot keep the whole page loading.
+    setLoading(false);
+    const isLiveAccountRecord = (record: any) =>
+      liveAccountIds.has(record.accountId || record.marketplaceAccountId);
+
+    const [excRes, prodRes, eventRes, configRes] = await Promise.allSettled([
+      api.getExceptions(selectedStoreId),
+      api.getProducts(selectedStoreId, 'PRODUCTION'),
+      api.getEbayIntegrationEvents(selectedStoreId),
+      currentUser.role === 'SUPER_ADMIN'
+        ? api.getEbayIntegrationConfig()
+        : Promise.resolve(null),
+    ]);
+
+    if (excRes.status === 'fulfilled') {
+      setExceptions((excRes.value.exceptions || []).filter(isLiveAccountRecord));
+    } else {
+      console.error('Failed to load eBay exceptions:', excRes.reason);
+    }
+
+    if (prodRes.status === 'fulfilled') {
+      const liveProducts = prodRes.value.products || [];
+      setProducts(liveProducts);
+      setTargetProductId(liveProducts[0]?.id || '');
+    } else {
+      console.error('Failed to load eBay products:', prodRes.reason);
+    }
+
+    if (eventRes.status === 'fulfilled') {
+      setIntegrationEvents((eventRes.value.events || []).filter(isLiveAccountRecord));
+    } else {
+      console.error('Failed to load eBay integration events:', eventRes.reason);
+    }
+
+    if (currentUser.role === 'SUPER_ADMIN') {
+      if (configRes.status === 'fulfilled') setIntegrationConfig(configRes.value);
+      else {
+        setIntegrationConfig(null);
+        console.error('Failed to load eBay integration config:', configRes.reason);
+      }
     }
   };
 
