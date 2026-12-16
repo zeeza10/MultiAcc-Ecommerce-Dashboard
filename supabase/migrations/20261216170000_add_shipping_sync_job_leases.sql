@@ -25,7 +25,8 @@ AS $function$
   WITH candidates AS (
     SELECT j.id
     FROM public.shipping_sync_jobs AS j
-    WHERE j.attempt_count < 5
+    WHERE p_worker_token IS NOT NULL
+      AND j.attempt_count < 5
       AND (
         (j.status = 'PENDING' AND (j.next_retry_at IS NULL OR j.next_retry_at <= clock_timestamp()))
         OR (j.status = 'FAILED' AND j.next_retry_at IS NOT NULL AND j.next_retry_at <= clock_timestamp())
@@ -63,7 +64,8 @@ AS $function$
 DECLARE
   affected integer;
 BEGIN
-  IF p_status NOT IN ('SUCCESS', 'FAILED', 'CANCELLED') THEN
+  IF p_job_id IS NULL OR p_organization_id IS NULL OR p_worker_token IS NULL
+    OR p_status IS NULL OR p_status NOT IN ('SUCCESS', 'FAILED', 'CANCELLED') THEN
     RETURN false;
   END IF;
   IF p_error_code IS NOT NULL AND p_error_code !~ '^[A-Z0-9_]{1,64}$' THEN
