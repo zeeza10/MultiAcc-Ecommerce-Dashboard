@@ -30,11 +30,11 @@ export function planRoyalMailTrackingSync(
     return { status: 'PAYMENT_NOT_CONFIRMED' };
   }
 
-  // Unknown, partially fulfilled, or already fulfilled line states are held
-  // for review. Never infer that an entire order is eligible for a new parcel.
-  if (!ebayOrder.lineItems.length || ebayOrder.lineItems.some(item =>
-    item.lineItemFulfillmentStatus !== 'NOT_STARTED'
-  )) {
+  // Require both order-level and every line-level state to be explicitly
+  // undispatched. Unknown, partial, or fulfilled orders are held for review.
+  if (ebayOrder.orderFulfillmentStatus !== 'NOT_STARTED'
+    || !ebayOrder.lineItems.length
+    || ebayOrder.lineItems.some(item => item.lineItemFulfillmentStatus !== 'NOT_STARTED')) {
     return { status: 'FULFILLMENT_REVIEW' };
   }
 
