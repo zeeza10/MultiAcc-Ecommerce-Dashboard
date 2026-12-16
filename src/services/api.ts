@@ -93,7 +93,7 @@ export const api = {
   getOrderKPIs: (period = '30D', accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => {
     const q = new URLSearchParams({ period, environment });
     if (accountId && accountId !== 'ALL') q.set('accountId', accountId);
-    return request<{ orderKpis: { totalOrders: number; periodOrders: number; pendingOrders: number; revenueMinor: number; currency: string } }>(`/dashboard/order-kpis?${q.toString()}`);
+    return request<{ orderKpis: { totalOrders: number; periodOrders: number; pendingOrders: number; revenueMinor: number; currency: string | null } }>(`/dashboard/order-kpis?${q.toString()}`);
   },
   getKPIs: (period = '30D', accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => {
     let url = `/dashboard/kpis?period=${encodeURIComponent(period)}&environment=${environment}`;
