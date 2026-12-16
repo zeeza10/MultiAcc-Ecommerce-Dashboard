@@ -4,6 +4,7 @@ import { handleMarketplaceRoute } from './routes/marketplace';
 import { handleSystemRoute } from './routes/system';
 import { handleFulfilmentRoute } from './routes/fulfilment';
 import { handleSellerShippingRoute } from './routes/seller-shipping';
+import { handleRoyalMailVerificationRoute } from './routes/royal-mail-verification';
 import { handleFinanceRoute } from './routes/finance';
 import { handleOrderPurchasingRoute } from './routes/orders-purchasing';
 import { handleReturnRoute } from './routes/returns';
@@ -228,6 +229,8 @@ export async function handleApiRequest(request: Request, env: WorkerEnv, createS
     const returnResponse = await handleReturnRoute(path, request, url, auth);
     if (returnResponse) return returnResponse;
 
+    const royalMailVerificationResponse = await handleRoyalMailVerificationRoute(path, request, auth, env);
+    if (royalMailVerificationResponse) return royalMailVerificationResponse;
     const sellerShippingResponse = await handleSellerShippingRoute(path, request, auth, env);
     if (sellerShippingResponse) return sellerShippingResponse;
     const fulfilmentResponse = await handleFulfilmentRoute(path, request, url, auth);
