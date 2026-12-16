@@ -11,6 +11,7 @@ import { buildEbayPostOrderHeaders, subtractUtcMonthsClamped } from '../ebay-pos
 import { ebayAnalyticsMarketplaceId, ebaySellerStandardsProgram } from '../ebay-analytics';
 import { ebayOrderShippingMinor, ebayOrderTaxMinor, normalizeEbayOrderHeader, normalizeEbayOrderLines } from '../ebay-order-normalizer';
 import { getAbandonedProductionSyncRunIds } from '../marketplace-sync-recovery';
+import { hasEbayFulfillmentWriteScope } from '../royal-mail-tracking-auth';
 import { normalizeEbayAnalyticsResource, normalizeEbayFinanceSummary, normalizeEbaySellerAccountResource } from '../ebay-provider-normalizers';
 import { sendWebPushNotification } from '../web-push';
 import { isPlatformAdminUser } from '../platform-admin';
@@ -276,6 +277,28 @@ async function getSellerAccessToken(env: WorkerEnv, account: any): Promise<strin
     throw error;
   }
 }
+
+/**
+ * Returns a token only when this exact seller account has explicitly granted
+ * eBay Fulfillment write permission. The existing lease-based refresh flow is
+ * reused so tracking sync cannot create a parallel token-refresh mechanism.
+ */
+export async function getSellerAccessTokenForTracking(env: WorkerEnv, account: any): Promise<string> {
+  const admin = createServiceClient(env);
+  const { data: credential, error } = await admin.from('marketplace_credentials')
+    .select('scopes,revoked_at')
+    .eq('marketplace_account_id', account.id)
+    .eq('organization_id', account.organization_id)
+    .maybeSingle();
+  if (error || !credential || credential.revoked_at) {
+    throw new Error('This eBay seller account has no active authorization. Reconnect it with eBay.');
+  }
+  if (!hasEbayFulfillmentWriteScope(credential.scopes)) {
+    throw new Error('EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED: Reauthorize this seller account with eBay Fulfillment write permission.');
+  }
+  return getSellerAccessToken(env, account);
+}
+
 async function notifyNewEbayOrder(admin: any, account: any, externalOrderId: string, env: WorkerEnv): Promise<void> {
   // Never surface Sandbox or demo orders as live business notifications.
   if (account.is_demo || account.environment !== 'PRODUCTION') return;
