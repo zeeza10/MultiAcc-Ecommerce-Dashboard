@@ -35,6 +35,22 @@ export type RoyalMailReadOnlySyncSummary = {
   pagesTruncated: number;
 };
 
+/** Select a deterministic rotating window so mappings beyond the batch limit are not starved. */
+export function selectRotatingMappingBatch<T>(
+  mappings: T[],
+  nowMs: number,
+  batchSize = 20,
+  intervalMs = 5 * 60 * 1000,
+): T[] {
+  if (!Number.isFinite(nowMs) || !Number.isInteger(batchSize) || batchSize < 1 ||
+      !Number.isFinite(intervalMs) || intervalMs < 1 || mappings.length <= batchSize) {
+    return mappings.slice(0, Math.max(0, batchSize));
+  }
+  const slot = Math.floor(nowMs / intervalMs);
+  const start = ((slot * batchSize) % mappings.length + mappings.length) % mappings.length;
+  return Array.from({ length: batchSize }, (_, index) => mappings[(start + index) % mappings.length]);
+}
+
 /** Fail closed if a mapping crosses an organization or seller-profile boundary. */
 export function isEligibleRoyalMailMapping(
   mapping: Mapping,
@@ -81,7 +97,8 @@ export async function runScheduledRoyalMailReadOnlySync(env: WorkerEnv): Promise
   const admin = createServiceClient(env);
   const { data: mappings, error: mappingsError } = await admin.from('seller_shipping_account_mappings')
     .select('id,organization_id,seller_profile_id,marketplace_account_id,royal_mail_connection_id')
-    .eq('status', 'ACTIVE');
+    .eq('status', 'ACTIVE')
+    .order('id', { ascending: true });
   if (mappingsError) {
     console.warn('Royal Mail read-only sync could not load active seller mappings.');
     return summary;
@@ -93,9 +110,10 @@ export async function runScheduledRoyalMailReadOnlySync(env: WorkerEnv): Promise
     accountMappingCounts.set(key, (accountMappingCounts.get(key) || 0) + 1);
   }
 
-  // Limit work per Cron invocation. A continuation token is surfaced as a
-  // truncation signal; no cursor is persisted until a dedicated cursor schema exists.
-  for (const mapping of activeMappings.slice(0, 20)) {
+  // Rotate the 20-mapping window on each five-minute cron slot; stable ordering
+  // prevents the first 20 records from permanently starving later sellers.
+  const selectedMappings = selectRotatingMappingBatch(activeMappings, Date.now());
+  for (const mapping of selectedMappings) {
     summary.mappingsChecked++;
     const [profileResult, connectionResult, accountResult] = await Promise.all([
       admin.from('seller_shipping_profiles').select('id,organization_id,status,data_environment')
