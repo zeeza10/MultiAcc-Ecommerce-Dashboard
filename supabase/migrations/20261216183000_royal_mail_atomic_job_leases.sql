@@ -67,7 +67,7 @@ BEGIN
   SET
     status = 'PROCESSING',
     attempt_count = j.attempt_count + 1,
-    claim_token = gen_random_uuid(),
+    claim_token = pg_catalog.gen_random_uuid(),
     locked_until = pg_catalog.now() + pg_catalog.make_interval(secs => p_lease_seconds),
     updated_at = pg_catalog.now()
   FROM candidates AS c
@@ -94,7 +94,7 @@ BEGIN
   IF p_job_id IS NULL OR p_claim_token IS NULL THEN
     RAISE EXCEPTION 'job id and claim token are required';
   END IF;
-  IF p_status NOT IN ('SUCCESS', 'FAILED', 'CANCELLED') THEN
+  IF p_status IS NULL OR p_status NOT IN ('SUCCESS', 'FAILED', 'CANCELLED') THEN
     RAISE EXCEPTION 'unsupported final job status';
   END IF;
   IF p_status <> 'FAILED' AND p_next_retry_at IS NOT NULL THEN
