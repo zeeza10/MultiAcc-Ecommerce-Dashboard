@@ -56,13 +56,19 @@ test('does not upload tracking unless eBay confirms payment', () => {
   }
 });
 
-test('holds partially fulfilled, fulfilled, and unknown line-item states', () => {
+test('requires order-level and line-level fulfillment states to be NOT_STARTED', () => {
   for (const status of ['FULFILLED', 'IN_PROGRESS', null]) {
-    const order = {
-      ...ebayOrder,
-      lineItems: [{ ...ebayOrder.lineItems[0], lineItemFulfillmentStatus: status }],
-    };
-    assert.deepEqual(planRoyalMailTrackingSync(royalMailOrder, order), { status: 'FULFILLMENT_REVIEW' });
+    assert.deepEqual(
+      planRoyalMailTrackingSync(royalMailOrder, { ...ebayOrder, orderFulfillmentStatus: status }),
+      { status: 'FULFILLMENT_REVIEW' },
+    );
+    assert.deepEqual(
+      planRoyalMailTrackingSync(royalMailOrder, {
+        ...ebayOrder,
+        lineItems: [{ ...ebayOrder.lineItems[0], lineItemFulfillmentStatus: status }],
+      }),
+      { status: 'FULFILLMENT_REVIEW' },
+    );
   }
 });
 
