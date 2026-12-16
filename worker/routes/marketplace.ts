@@ -299,6 +299,26 @@ export async function getSellerAccessTokenForTracking(env: WorkerEnv, account: a
   return getSellerAccessToken(env, account);
 }
 
+
+/** Reuses the existing account-scoped token refresh flow for read-only Royal Mail inspection. */
+export async function getSellerAccessTokenForRoyalMailRead(env: WorkerEnv, account: any): Promise<string> {
+  const admin = createServiceClient(env);
+  const { data: credential, error } = await admin.from('marketplace_credentials')
+    .select('scopes,revoked_at')
+    .eq('marketplace_account_id', account.id)
+    .eq('organization_id', account.organization_id)
+    .maybeSingle();
+  if (error || !credential || credential.revoked_at) {
+    throw new Error('This eBay seller account has no active authorization.');
+  }
+  const scopes = credential.scopes;
+  const hasReadScope = Array.isArray(scopes) && scopes.some((scope: unknown) =>
+    typeof scope === 'string' && scope.trim() === 'https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly',
+  );
+  if (!hasReadScope) throw new Error('EBAY_FULFILLMENT_READ_SCOPE_REQUIRED');
+  return getSellerAccessToken(env, account);
+}
+
 async function notifyNewEbayOrder(admin: any, account: any, externalOrderId: string, env: WorkerEnv): Promise<void> {
   // Never surface Sandbox or demo orders as live business notifications.
   if (account.is_demo || account.environment !== 'PRODUCTION') return;

@@ -5,6 +5,7 @@
  */
 import { handleApiRequest } from './api';
 import { runScheduledMarketplaceSync } from './routes/marketplace';
+import { runScheduledRoyalMailReadOnlySync } from './royal-mail-readonly-sync';
 import type { RateLimitBinding } from './types';
 import { exceedsApiRequestBodyLimit, MAX_API_REQUEST_BODY_BYTES } from './request-limits';
 import { withBrowserSecurityHeaders } from './security-headers';
@@ -39,6 +40,7 @@ export interface Env {
   SUPABASE_SECRET_KEY?: string;
   EBAY_TOKEN_ENCRYPTION_KEY?: string;
   EBAY_PRODUCTION_OAUTH_ENABLED?: string;
+  ROYAL_MAIL_READONLY_SYNC_ENABLED?: string;
   EBAY_ACCOUNT_DELETION_VERIFICATION_TOKEN?: string;
   PLATFORM_SUPER_ADMIN_USER_IDS?: string;
   VAPID_PUBLIC_KEY?: string;
@@ -59,6 +61,9 @@ export interface ExecutionContext {
 export default {
   async scheduled(_controller: { cron: string; scheduledTime: number }, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(runScheduledMarketplaceSync(env));
+    if (env.ROYAL_MAIL_READONLY_SYNC_ENABLED === 'true') {
+      ctx.waitUntil(runScheduledRoyalMailReadOnlySync(env));
+    }
   },
 
   async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
