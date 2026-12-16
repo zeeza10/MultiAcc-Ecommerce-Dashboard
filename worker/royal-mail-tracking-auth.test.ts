@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EBAY_FULFILLMENT_WRITE_SCOPE, hasEbayFulfillmentWriteScope } from './royal-mail-tracking-auth';
+import { EBAY_FULFILLMENT_READ_SCOPE, EBAY_FULFILLMENT_WRITE_SCOPE, hasEbayFulfillmentReadScope, hasEbayFulfillmentWriteScope } from './royal-mail-tracking-auth';
 
 test('accepts the exact eBay fulfillment write scope', () => {
   assert.equal(hasEbayFulfillmentWriteScope([EBAY_FULFILLMENT_WRITE_SCOPE]), true);
@@ -19,4 +19,12 @@ test('fails closed for missing or malformed scope data', () => {
   assert.equal(hasEbayFulfillmentWriteScope(undefined), false);
   assert.equal(hasEbayFulfillmentWriteScope('sell.fulfillment'), false);
   assert.equal(hasEbayFulfillmentWriteScope([]), false);
+});
+
+test('accepts the exact eBay fulfillment readonly scope for inspection', () => {
+  assert.equal(hasEbayFulfillmentReadScope([EBAY_FULFILLMENT_READ_SCOPE]), true);
+});
+
+test('does not treat readonly scope as write permission', () => {
+  assert.equal(hasEbayFulfillmentWriteScope([EBAY_FULFILLMENT_READ_SCOPE]), false);
 });
