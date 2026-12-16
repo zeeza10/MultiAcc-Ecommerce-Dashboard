@@ -38,6 +38,16 @@ BEGIN
     RAISE EXCEPTION 'p_lease_seconds must be between 30 and 900';
   END IF;
 
+  -- Do not leave an exhausted job in PROCESSING forever after its final lease expires.
+  UPDATE public.shipping_sync_jobs AS exhausted
+  SET status = 'FAILED', claim_token = NULL, locked_until = NULL,
+      last_error_code = COALESCE(exhausted.last_error_code, 'MAX_ATTEMPTS_EXCEEDED'),
+      updated_at = pg_catalog.now()
+  WHERE exhausted.status = 'PROCESSING'
+    AND exhausted.locked_until IS NOT NULL
+    AND exhausted.locked_until <= pg_catalog.now()
+    AND exhausted.attempt_count >= exhausted.max_attempts;
+
   RETURN QUERY
   WITH candidates AS (
     SELECT j.id
