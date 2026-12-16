@@ -330,6 +330,8 @@ export const api = {
   getRoyalMailConnections: () => request<{ connections: any[] }>('/shipping/royal-mail-connections'),
   createRoyalMailConnection: (payload: { sellerProfileId: string; connectionName: string; apiKey: string }) =>
     request<{ connection: any; verification: string }>('/shipping/royal-mail-connections', { method: 'POST', body: JSON.stringify(payload) }),
+  verifyRoyalMailConnection: (connectionId: string) =>
+    request<{ connection: { id: string; status: string; verifiedAt: string } }>(`/shipping/royal-mail-connections/${encodeURIComponent(connectionId)}/verify`, { method: 'POST' }),
   assignEbayAccountToSeller: (payload: { sellerProfileId: string; marketplaceAccountId: string }) =>
     request<{ success: boolean }>('/shipping/assign-ebay-account', { method: 'POST', body: JSON.stringify(payload) }),
   getSellerShippingMappings: () => request<{ mappings: any[] }>('/shipping/account-mappings'),
