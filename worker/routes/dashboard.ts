@@ -75,7 +75,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       const currency = String(row.currency || 'GBP').trim();
       currencyCounts.set(currency, (currencyCounts.get(currency) || 0) + 1);
     }
-    const currency = [...currencyCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'GBP';
+    const currency = [...currencyCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
     const revenueMinor = activeOrders
       .filter(row => String(row.currency || 'GBP').trim() === currency)
       .reduce((sum, row) => sum + Number(row.total_minor || 0), 0);
