@@ -42,6 +42,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const [period, setPeriod] = useState('30D');
   const [kpis, setKpis] = useState<any>(null);
+  const [orderKpis, setOrderKpis] = useState<any>(null);
   const [charts, setCharts] = useState<any>(null);
   const [exceptions, setExceptions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,11 +51,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     let active = true;
     setLoading(true);
     setKpis(null);
+    setOrderKpis(null);
     setCharts(null);
     setExceptions([]);
 
     // Each dashboard section hydrates independently. A slow chart or exception
     // query must never delay the order and financial KPI cards.
+    api.getOrderKPIs(period, selectedStoreId, selectedEnvironment)
+      .then((result) => {
+        if (active && result?.orderKpis) setOrderKpis(result.orderKpis);
+      })
+      .catch((error) => console.error('Dashboard order KPI request failed:', error));
+
     api.getKPIs(period, selectedStoreId, selectedEnvironment)
       .then((result) => {
         if (active && result?.kpis) setKpis(result.kpis);
@@ -83,7 +91,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const formatMoney = (amountMinor: number | null) => amountMinor == null ? '—' : new Intl.NumberFormat('en-GB', {
       style: 'currency',
-      currency: kpis?.currency || config.baseCurrency || 'GBP',
+      currency: orderKpis?.currency || kpis?.currency || config.baseCurrency || 'GBP',
     }).format((Number(amountMinor) || 0) / 100);
 
   return (
@@ -163,7 +171,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <ShoppingCart className="w-4 h-4 text-indigo-600 group-hover:scale-110 transition" />
             </div>
             <div className="mt-2 text-2xl font-bold text-gray-900">
-              {kpis ? kpis.totalOrders : '...'}
+              {orderKpis ? orderKpis.totalOrders : kpis ? kpis.totalOrders : '...'}
             </div>
             <div className="mt-1 flex items-center text-[11px] text-emerald-600">
               <TrendingUp className="w-3 h-3 mr-0.5" />
@@ -181,7 +189,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <Clock className="w-4 h-4 text-amber-600 group-hover:scale-110 transition" />
             </div>
             <div className="mt-2 text-2xl font-bold text-gray-900">
-              {kpis ? kpis.pendingOrders : '...'}
+              {orderKpis ? orderKpis.pendingOrders : kpis ? kpis.pendingOrders : '...'}
             </div>
             <div className="mt-1 text-[11px] text-amber-700">
               <span>New, Confirmed, Picked, Packed</span>
@@ -198,7 +206,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <PoundSterling className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition" />
             </div>
             <div className="mt-2 text-2xl font-bold text-gray-900">
-              {kpis ? formatMoney(kpis.revenueMinor) : '—'}
+              {orderKpis ? formatMoney(orderKpis.revenueMinor) : kpis ? formatMoney(kpis.revenueMinor) : '—'}
             </div>
             <div className="mt-1 text-[11px] text-gray-500">
               <span>Item totals excl. tax</span>

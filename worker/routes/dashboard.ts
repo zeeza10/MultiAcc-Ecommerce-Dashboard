@@ -3,6 +3,94 @@ import type { AuthContext } from '../types';
 import { json } from '../http';
 
 export async function handleDashboardRoute(path: string, request: Request, url: URL, auth: AuthContext): Promise<Response | null> {
+  if (path === '/dashboard/order-kpis' && request.method === 'GET') {
+    const period = url.searchParams.get('period') || '30D';
+    if (!['7D', '30D', '90D', 'YTD'].includes(period)) return json({ error: 'Invalid dashboard period.' }, 400);
+    const accountId = url.searchParams.get('accountId');
+    const requestedEnvironment = url.searchParams.get('environment') || 'PRODUCTION';
+    if (!['DEMO', 'SANDBOX', 'PRODUCTION'].includes(requestedEnvironment)) return json({ error: 'Invalid data environment.' }, 400);
+    const dataEnvironment = requestedEnvironment as 'DEMO' | 'SANDBOX' | 'PRODUCTION';
+
+    if (accountId && accountId !== 'ALL') {
+      const { data: selectedAccount, error } = await auth.repositoryContext.supabase
+        .from('marketplace_accounts').select('id,is_demo,environment')
+        .eq('id', accountId).eq('organization_id', auth.organizationId).maybeSingle();
+      if (error) throw error;
+      if (!selectedAccount) return json({ error: 'The selected marketplace account was not found.' }, 404);
+      const accountEnvironment = selectedAccount.is_demo ? 'DEMO' : selectedAccount.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
+      if (accountEnvironment !== dataEnvironment) return json({ error: 'The selected account does not belong to this data environment.' }, 400);
+    }
+
+    const start = new Date();
+    if (period === '7D') start.setDate(start.getDate() - 7);
+    else if (period === '90D') start.setDate(start.getDate() - 90);
+    else if (period === 'YTD') start.setMonth(0, 1);
+    else start.setDate(start.getDate() - 30);
+
+    const applyOrderScope = (query: any) => {
+      let scoped = query
+        .eq('organization_id', auth.organizationId)
+        .eq('data_environment', dataEnvironment);
+      if (accountId && accountId !== 'ALL') scoped = scoped.eq('marketplace_account_id', accountId);
+      if (auth.user.role === 'CLIENT_USER' && auth.user.clientId) scoped = scoped.eq('client_3pl_id', auth.user.clientId);
+      return scoped;
+    };
+
+    const allTimeCountQuery = applyOrderScope(
+      auth.repositoryContext.supabase.from('orders').select('id', { count: 'exact', head: true }),
+    );
+    const firstPeriodPageQuery = applyOrderScope(
+      auth.repositoryContext.supabase.from('orders')
+        .select('status,total_minor,currency,created_at', { count: 'exact' })
+        .gte('created_at', start.toISOString())
+        .order('created_at', { ascending: false })
+        .range(0, 999),
+    );
+
+    const [allTimeResult, firstPage] = await Promise.all([allTimeCountQuery, firstPeriodPageQuery]);
+    if (allTimeResult.error || firstPage.error) throw new Error('Order KPI source records could not be loaded.');
+
+    const periodCount = firstPage.count ?? (firstPage.data || []).length;
+    const remainingPageCount = Math.ceil(Math.max(0, periodCount - 1000) / 1000);
+    const remainingPages = await Promise.all(Array.from({ length: remainingPageCount }, (_, pageIndex) => {
+      const from = (pageIndex + 1) * 1000;
+      return applyOrderScope(
+        auth.repositoryContext.supabase.from('orders')
+          .select('status,total_minor,currency,created_at')
+          .gte('created_at', start.toISOString())
+          .order('created_at', { ascending: false })
+          .range(from, from + 999),
+      );
+    }));
+    if (remainingPages.some(result => result.error)) throw new Error('Order KPI pages could not be loaded.');
+
+    const orders = [
+      ...(firstPage.data || []),
+      ...remainingPages.flatMap(result => result.data || []),
+    ];
+    const activeOrders = orders.filter(row => !['CANCELLED', 'VOID', 'REFUNDED'].includes(String(row.status).toUpperCase()));
+    const pendingOrders = orders.filter(row => ['NEW', 'PENDING', 'CONFIRMED', 'ALLOCATED', 'PICKED', 'PACKED'].includes(String(row.status).toUpperCase()));
+    const currencyCounts = new Map<string, number>();
+    for (const row of activeOrders) {
+      const currency = String(row.currency || 'GBP').trim();
+      currencyCounts.set(currency, (currencyCounts.get(currency) || 0) + 1);
+    }
+    const currency = [...currencyCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    const revenueMinor = activeOrders
+      .filter(row => String(row.currency || 'GBP').trim() === currency)
+      .reduce((sum, row) => sum + Number(row.total_minor || 0), 0);
+
+    return json({
+      orderKpis: {
+        totalOrders: allTimeResult.count ?? 0,
+        periodOrders: activeOrders.length,
+        pendingOrders: pendingOrders.length,
+        revenueMinor,
+        currency,
+      },
+    });
+  }
+
   if (path === '/dashboard/kpis' && request.method === 'GET') {
     const period = url.searchParams.get('period') || '30D';
     const accountId = url.searchParams.get('accountId');
