@@ -54,7 +54,7 @@ export function isEligibleRoyalMailMapping(
     profile.data_environment === 'PRODUCTION' &&
     connection.status === 'CONNECTED' &&
     Boolean(connection.verified_at) &&
-    account.marketplace === 'EBAY' &&
+    ['EBAY_UK', 'EBAY_US', 'EBAY_DE'].includes(account.marketplace) &&
     account.environment === 'PRODUCTION' &&
     account.is_demo === false &&
     account.auth_status === 'CONNECTED'
