@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isEligibleRoyalMailMapping } from './royal-mail-readonly-sync';
+import { isEligibleRoyalMailMapping, selectRotatingMappingBatch } from './royal-mail-readonly-sync';
 
 const mapping = {
   id: 'mapping-1',
@@ -60,8 +60,23 @@ test('rejects cross-organization or cross-seller mappings', () => {
 test('rejects unverified, inactive, demo, and non-production connections', () => {
   assert.equal(isEligibleRoyalMailMapping(mapping, { ...profile, status: 'INACTIVE' }, connection, account), false);
   assert.equal(isEligibleRoyalMailMapping(mapping, { ...profile, data_environment: 'SANDBOX' }, connection, account), false);
-  assert.equal(isEligibleRoyalMailMapping(mapping, { ...profile }, { ...connection, verified_at: null }, account), false);
+  assert.equal(isEligibleRoyalMailMapping(mapping, profile, { ...connection, verified_at: null }, account), false);
   assert.equal(isEligibleRoyalMailMapping(mapping, profile, { ...connection, status: 'PENDING' }, account), false);
   assert.equal(isEligibleRoyalMailMapping(mapping, profile, connection, { ...account, is_demo: true }), false);
   assert.equal(isEligibleRoyalMailMapping(mapping, profile, connection, { ...account, environment: 'SANDBOX' }), false);
+});
+
+test('rotates through mappings in deterministic five-minute windows', () => {
+  const mappings = Array.from({ length: 45 }, (_, index) => index);
+  assert.deepEqual(selectRotatingMappingBatch(mappings, 0), mappings.slice(0, 20));
+  assert.deepEqual(selectRotatingMappingBatch(mappings, 5 * 60 * 1000), mappings.slice(20, 40));
+  assert.deepEqual(selectRotatingMappingBatch(mappings, 10 * 60 * 1000), [40, 41, 42, 43, 44, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+});
+
+test('returns all mappings when the active set fits within the batch', () => {
+  assert.deepEqual(selectRotatingMappingBatch([1, 2, 3], 1234), [1, 2, 3]);
+});
+
+test('handles invalid batch size without throwing', () => {
+  assert.deepEqual(selectRotatingMappingBatch([1, 2, 3], 1234, 0), []);
 });
