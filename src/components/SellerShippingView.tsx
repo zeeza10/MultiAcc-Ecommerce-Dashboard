@@ -127,11 +127,24 @@ export const SellerShippingView: React.FC = () => {
 
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="font-semibold text-slate-900">2. Royal Mail Accounts</h2>
-          <p className="mt-1 text-xs text-slate-500">API keys are encrypted in the Worker and never returned to the browser.</p>
-          <form className="mt-4 space-y-2" onSubmit={e => { e.preventDefault(); void run(async () => { await api.createRoyalMailConnection({ sellerProfileId: sellerId, connectionName, apiKey }); setConnectionName(''); setApiKey(''); }, 'Royal Mail connection saved as pending verification.'); }}>
+          <p className="mt-1 text-xs text-slate-500">Connect Click & Drop with its API authorisation key. OAuth and redirect URLs are not used.</p>
+          <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+            <div className="font-semibold text-slate-900">Get your Click & Drop API key</div>
+            <ol className="mt-2 list-decimal space-y-1 pl-4">
+              <li>Open <a className="font-semibold text-indigo-700 underline" href="https://auth.parcel.royalmail.com/account/login" target="_blank" rel="noreferrer">Royal Mail Click & Drop</a> and sign in.</li>
+              <li>Go to Settings → Integrations → Add a new integration.</li>
+              <li>Choose Click & Drop API, select the trading name and save the integration.</li>
+              <li>Open the new integration row and copy its API authorisation key.</li>
+              <li>Paste that key below, save it, then press Verify.</li>
+            </ol>
+            <p className="mt-2">Do not create an OAuth application in the Royal Mail API Portal for this connection. Leave its OAuth Redirect URL(s) empty; OriaFuture uses the Click & Drop API key.</p>
+            <a className="mt-2 inline-block font-semibold text-indigo-700 underline" href="https://help.parcel.royalmail.com/hc/en-gb/articles/360011462338-Integrating-with-the-Click-Drop-API" target="_blank" rel="noreferrer">Royal Mail official API key instructions</a>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Your key is encrypted server-side before it is stored. It is never returned to the browser or displayed again.</p>
+          <form className="mt-3 space-y-2" onSubmit={e => { e.preventDefault(); void run(async () => { await api.createRoyalMailConnection({ sellerProfileId: sellerId, connectionName, apiKey }); setConnectionName(''); setApiKey(''); }, 'Royal Mail connection saved as pending verification.'); }}>
             <input value={connectionName} onChange={e => setConnectionName(e.target.value)} required minLength={2} maxLength={100} placeholder="Connection name" className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" />
-            <input value={apiKey} onChange={e => setApiKey(e.target.value)} required type="password" autoComplete="new-password" maxLength={2048} placeholder="Royal Mail API key" className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" />
-            <button disabled={busy || !sellerId} className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"><ShieldCheck className="h-4 w-4" /> Save Securely</button>
+            <input value={apiKey} onChange={e => setApiKey(e.target.value)} required type="password" autoComplete="new-password" maxLength={2048} placeholder="Paste Click & Drop API authorisation key" className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" />
+            <button disabled={busy || !sellerId} className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"><ShieldCheck className="h-4 w-4" /> Save API Key Securely</button>
           </form>
           <div className="mt-3 space-y-2">{sellerConnections.map(c => <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 p-3"><div className="min-w-0"><div className="truncate text-sm font-medium">{c.connection_name}</div><div className="text-xs text-slate-500">{c.credential_masked}</div></div><div className="flex items-center gap-2"><span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${c.status === 'CONNECTED' ? 'bg-emerald-50 text-emerald-700' : c.status === 'ERROR' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{c.status}</span><button type="button" disabled={busy} onClick={() => void run(() => api.verifyRoyalMailConnection(c.id), 'Royal Mail connection verified successfully.')} className="inline-flex h-8 items-center gap-1 rounded-lg border border-indigo-200 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"><ShieldCheck className="h-3.5 w-3.5" />{c.status === 'CONNECTED' ? 'Recheck' : 'Verify'}</button></div></div>)}</div>
         </section>
