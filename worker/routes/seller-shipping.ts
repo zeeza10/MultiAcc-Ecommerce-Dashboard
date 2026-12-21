@@ -200,18 +200,32 @@ export async function handleSellerShippingRoute(
   }
 
   if (path === '/shipping/shipments' && request.method === 'GET') {
-    const { data: shipments, error } = await admin.from('order_shipments')
-      .select('id,order_id,organization_id,seller_profile_id,royal_mail_connection_id,carrier,tracking_number,status,shipped_at,delivered_at,ebay_tracking_sync_status,ebay_tracking_sync_error,ebay_order_fulfillment_status')
-      .eq('organization_id', org).eq('data_environment', 'PRODUCTION')
-      .in('seller_profile_id', safeIds).order('shipped_at', { ascending: false }).limit(250);
-    if (error) throw new Error('Seller shipments could not be loaded.');
-    const orderIds = [...new Set((shipments || []).map(row => row.order_id))];
-    const { data: orders, error: orderError } = orderIds.length
-      ? await admin.from('orders').select('id,order_number,marketplace_account_id,customer_name').eq('organization_id', org).in('id', orderIds)
-      : { data: [], error: null };
-    if (orderError) throw new Error('Shipment order details could not be loaded.');
-    const byId = new Map((orders || []).map(row => [row.id, row]));
-    return json({ shipments: (shipments || []).map(row => ({ ...row, order: byId.get(row.order_id) || null })) });
+    // Fetch every production shipment for the selected seller profiles. A fixed
+    // 250-row limit silently hid older Royal Mail dispatches from the dashboard.
+    const shipments: any[] = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: page, error } = await admin.from('order_shipments')
+        .select('id,order_id,organization_id,seller_profile_id,royal_mail_connection_id,carrier,tracking_number,status,shipped_at,delivered_at,ebay_tracking_sync_status,ebay_tracking_sync_error,ebay_order_fulfillment_status,royal_mail_order_reference')
+        .eq('organization_id', org).eq('data_environment', 'PRODUCTION')
+        .in('seller_profile_id', safeIds).order('shipped_at', { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw new Error('Seller shipments could not be loaded.');
+      shipments.push(...(page || []));
+      if (!page || page.length < pageSize) break;
+    }
+    const orderIds = [...new Set(shipments.map(row => row.order_id))];
+    const orders: any[] = [];
+    for (let offset = 0; offset < orderIds.length; offset += 500) {
+      const batch = orderIds.slice(offset, offset + 500);
+      const { data, error: orderError } = await admin.from('orders')
+        .select('id,order_number,marketplace_account_id,customer_name,external_order_id')
+        .eq('organization_id', org).in('id', batch);
+      if (orderError) throw new Error('Shipment order details could not be loaded.');
+      orders.push(...(data || []));
+    }
+    const byId = new Map(orders.map(row => [row.id, row]));
+    return json({ shipments: shipments.map(row => ({ ...row, order: byId.get(row.order_id) || null })) });
   }
 
   const uploadMatch = path.match(/^\/shipping\/shipments\/([0-9a-f-]{36})\/upload-ebay$/i);
