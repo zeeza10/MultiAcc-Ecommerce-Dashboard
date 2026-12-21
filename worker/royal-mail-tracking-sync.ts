@@ -155,7 +155,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
 
           // Exact match only. Do not prepend, normalize, or synthesize an eBay order ID.
           const { data: localOrders, error: localError } = await admin.from('orders')
-            .select('id,external_order_id,order_number')
+            .select('id,external_order_id,order_number,tracking_number')
             .eq('organization_id', mapping.organization_id)
             .eq('marketplace_account_id', account!.id)
             .eq('sales_source', 'EBAY')
@@ -163,7 +163,8 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             .eq('external_order_id', reference)
             .limit(2);
           if (localError || !localOrders || localOrders.length !== 1 ||
-              localOrders[0].external_order_id !== reference) {
+              localOrders[0].external_order_id !== reference ||
+              (localOrders[0].tracking_number && localOrders[0].tracking_number !== tracking.trim())) {
             summary.heldForReview++;
             continue;
           }
@@ -182,7 +183,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
           // Reuse an existing Royal Mail shipment row if this exact Click & Drop
           // order was already imported. Never overwrite a different tracking number.
           const { data: prior, error: priorError } = await admin.from('order_shipments')
-            .select('id,tracking_number,ebay_tracking_sync_status')
+            .select('id,tracking_number,royal_mail_order_identifier')
             .eq('organization_id', mapping.organization_id)
             .eq('royal_mail_connection_id', connection!.id)
             .eq('royal_mail_order_identifier', royalOrder.orderIdentifier)
@@ -197,6 +198,40 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             continue;
           }
           if (!prior) {
+            // Reuse a matching shipment created manually before automatic import.
+            const { data: sameOrderShipments, error: sameOrderError } = await admin.from('order_shipments')
+              .select('id,tracking_number,royal_mail_order_identifier')
+              .eq('organization_id', mapping.organization_id)
+              .eq('order_id', localOrders[0].id)
+              .limit(10);
+            if (sameOrderError) {
+              summary.heldForReview++;
+              continue;
+            }
+            const sameTracking = (sameOrderShipments || []).filter((row: any) => row.tracking_number === plan.trackingNumber);
+            const conflicting = (sameOrderShipments || []).some((row: any) =>
+              row.tracking_number && row.tracking_number !== plan.trackingNumber);
+            if (sameTracking.length > 1 || (!sameTracking.length && conflicting)) {
+              summary.heldForReview++;
+              continue;
+            }
+            if (sameTracking.length === 1) {
+              shipmentId = sameTracking[0].id;
+              const { error: linkError } = await admin.from('order_shipments').update({
+                royal_mail_order_identifier: royalOrder.orderIdentifier,
+                royal_mail_order_reference: reference,
+                royal_mail_connection_id: connection!.id,
+                seller_profile_id: mapping.seller_profile_id,
+                ebay_tracking_sync_status: 'PENDING',
+              }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
+              if (linkError) {
+                summary.heldForReview++;
+                continue;
+              }
+              summary.alreadyImported++;
+            }
+          }
+          if (!shipmentId) {
             const { data: inserted, error: insertError } = await admin.from('order_shipments').insert({
               organization_id: mapping.organization_id,
               order_id: localOrders[0].id,
@@ -227,9 +262,15 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
               shipmentId = inserted.id;
               summary.shipmentsImported++;
             }
-          } else {
+          } else if (prior) {
             summary.alreadyImported++;
           }
+
+          // Keep the eBay order's tracking fields in step with the imported
+          // Royal Mail shipment, even when write authorization still needs renewal.
+          await admin.from('orders').update({
+            carrier: 'ROYAL_MAIL', tracking_number: plan.trackingNumber,
+          }).eq('id', localOrders[0].id).eq('organization_id', mapping.organization_id);
 
           // If the eBay seller has not re-authorized with write scope, keep the
           // Royal Mail tracking visible and explicitly mark reauthorization.
