@@ -7,6 +7,9 @@ type Connection = { id: string; seller_profile_id: string; connection_name: stri
 type Mapping = { id: string; seller_profile_id: string; marketplace_account_id: string; royal_mail_connection_id: string; is_default: boolean };
 type Shipment = { id: string; tracking_number: string; status: string; ebay_tracking_sync_status: string; created_at: string; order?: { order_number: string; customer_name: string } | null };
 
+const syncStatusLabel = (status: string) => status === 'NOT_REQUIRED' ? 'Not required · already fulfilled' : status.replaceAll('_', ' ');
+const syncStatusClass = (status: string) => status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-700' : status === 'NOT_REQUIRED' ? 'bg-slate-100 text-slate-700' : status === 'FAILED' || status === 'REAUTH_REQUIRED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700';
+
 export const SellerShippingView: React.FC = () => {
   const [sellers, setSellers] = useState<Seller[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -173,7 +176,7 @@ export const SellerShippingView: React.FC = () => {
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold text-slate-900">All Seller Shipments</h2><p className="mt-1 text-xs text-slate-500">Production shipments only · latest 250 records</p></div>
-        {loading ? <div className="p-8 text-center text-sm text-slate-500">Loading shipments…</div> : shipments.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No seller shipments recorded yet.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Order</th><th className="px-4 py-3">Tracking</th><th className="px-4 py-3">Carrier</th><th className="px-4 py-3">Shipment</th><th className="px-4 py-3">eBay Sync</th></tr></thead><tbody className="divide-y divide-slate-100">{shipments.map(s => <tr key={s.id}><td className="px-4 py-3 font-medium">{s.order?.order_number || '—'}</td><td className="px-4 py-3 font-mono text-xs">{s.tracking_number}</td><td className="px-4 py-3">Royal Mail</td><td className="px-4 py-3">{s.status}</td><td className="px-4 py-3"><span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">{s.ebay_tracking_sync_status}</span></td></tr>)}</tbody></table></div>}
+        {loading ? <div className="p-8 text-center text-sm text-slate-500">Loading shipments…</div> : shipments.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No seller shipments recorded yet.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Order</th><th className="px-4 py-3">Tracking</th><th className="px-4 py-3">Carrier</th><th className="px-4 py-3">Shipment</th><th className="px-4 py-3">eBay Sync</th></tr></thead><tbody className="divide-y divide-slate-100">{shipments.map(s => <tr key={s.id}><td className="px-4 py-3 font-medium">{s.order?.order_number || '—'}</td><td className="px-4 py-3 font-mono text-xs">{s.tracking_number}</td><td className="px-4 py-3">Royal Mail</td><td className="px-4 py-3">{s.status}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${syncStatusClass(s.ebay_tracking_sync_status)}`}>{syncStatusLabel(s.ebay_tracking_sync_status)}</span></td></tr>)}</tbody></table></div>}
       </section>
     </div>
   );
