@@ -340,8 +340,6 @@ export const api = {
   getSellerShippingShipments: () => request<{ shipments: any[] }>('/shipping/shipments'),
   uploadRoyalMailTrackingToEbay: (shipmentId: string) =>
     request<{ success: boolean; status: 'CREATED' | 'ALREADY_EXISTS'; shipmentId: string }>(`/shipping/shipments/${encodeURIComponent(shipmentId)}/upload-ebay`, { method: 'POST' }),
-  saveManualShipmentTracking: (payload: { orderId: string; sellerProfileId: string; royalMailConnectionId: string; trackingNumber: string }) =>
-    request<{ shipment: any; ebaySync: any }>('/shipping/manual-tracking', { method: 'POST', body: JSON.stringify(payload) }),
 
   // Phase 3: Warehouse Services
   getWarehouseServicesSummary: (accountId?: string) => request<any>(`/warehouse-services/summary${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
