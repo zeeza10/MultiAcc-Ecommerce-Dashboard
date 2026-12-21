@@ -84,7 +84,6 @@ export const SellerShippingView: React.FC = () => {
   };
 
   const sellerConnections = connections.filter(item => item.seller_profile_id === sellerId);
-  const sellerAccounts = accounts.filter(item => item.sellerProfileId === sellerId);
   // Mapping can start with either an account already assigned to this seller or an unassigned Production account.
   const mappingAccounts = accounts.filter(item => item.environment === 'PRODUCTION' && !item.isDemo && (!item.sellerProfileId || item.sellerProfileId === sellerId));
 
