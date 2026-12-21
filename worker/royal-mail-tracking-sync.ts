@@ -225,12 +225,11 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             ebayUploadAllowed?: boolean;
             ebayOrderFulfillmentStatus?: 'FULFILLED' | 'NOT_STARTED' | 'UNKNOWN';
           };
-          let ebayLookupFound = false;
           try {
             const ebayLookup = await getEbayOrderForTracking(readToken, reference);
             if (ebayLookup.status === 'FOUND') {
-              ebayLookupFound = true;
-              plan = planRoyalMailTrackingSync(royalOrder, ebayLookup.order);
+              const candidate = planRoyalMailTrackingSync(royalOrder, ebayLookup.order);
+              plan = candidate.status === 'READY' ? candidate : { status: 'REVIEW' };
             } else {
               plan = { status: 'REVIEW' };
             }
