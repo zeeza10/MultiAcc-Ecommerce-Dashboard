@@ -16,16 +16,13 @@ export const SellerShippingView: React.FC = () => {
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
-  const [orders, setOrders] = useState<any[]>([]);
   const [sellerId, setSellerId] = useState('');
   const [connectionId, setConnectionId] = useState('');
   const [accountId, setAccountId] = useState('');
-  const [orderId, setOrderId] = useState('');
   const [sellerName, setSellerName] = useState('');
   const [sellerCode, setSellerCode] = useState('');
   const [connectionName, setConnectionName] = useState('');
   const [apiKey, setApiKey] = useState('');
-  const [trackingNumber, setTrackingNumber] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,11 +37,10 @@ export const SellerShippingView: React.FC = () => {
       api.getSellerShippingMappings(),
       api.getSellerShippingShipments(),
       api.getEbayAccounts(),
-      api.getOrders({ environment: 'PRODUCTION', limit: 100 }),
     ] as const);
 
     const failures: string[] = [];
-    const [sellerResult, connectionResult, mappingResult, shipmentResult, accountResult, orderResult] = tasks;
+    const [sellerResult, connectionResult, mappingResult, shipmentResult, accountResult] = tasks;
 
     if (sellerResult.status === 'fulfilled') {
       const profiles = Array.isArray(sellerResult.value.profiles) ? sellerResult.value.profiles : [];
@@ -73,8 +69,6 @@ export const SellerShippingView: React.FC = () => {
     if (accountResult.status === 'fulfilled') setAccounts(Array.isArray(accountResult.value.accounts) ? accountResult.value.accounts : []);
     else { failures.push(`eBay account list: ${accountResult.reason instanceof Error ? accountResult.reason.message : 'could not load'}`); setAccounts([]); }
 
-    if (orderResult.status === 'fulfilled') setOrders(Array.isArray(orderResult.value.orders) ? orderResult.value.orders : []);
-    else { failures.push('Production orders could not load'); setOrders([]); }
 
     if (failures.length) setError(failures.join(' · '));
     setLoading(false);
@@ -93,7 +87,6 @@ export const SellerShippingView: React.FC = () => {
   const sellerAccounts = accounts.filter(item => item.sellerProfileId === sellerId);
   // Mapping can start with either an account already assigned to this seller or an unassigned Production account.
   const mappingAccounts = accounts.filter(item => item.environment === 'PRODUCTION' && !item.isDemo && (!item.sellerProfileId || item.sellerProfileId === sellerId));
-  const sellerOrders = orders.filter(item => sellerAccounts.some(account => account.id === item.marketplaceAccountId || account.id === item.marketplace_account_id));
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-6">
@@ -163,16 +156,6 @@ export const SellerShippingView: React.FC = () => {
           <div className="mt-3 space-y-2">{mappings.filter(m => m.seller_profile_id === sellerId).map(m => <div key={m.id} className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{accounts.find(a => a.id === m.marketplace_account_id)?.name || m.marketplace_account_id} → {connections.find(c => c.id === m.royal_mail_connection_id)?.connection_name || 'Royal Mail'} {m.is_default ? '· Default' : ''}</div>)}</div>
         </section>
       </div>
-
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-indigo-600" /><h2 className="font-semibold text-slate-900">Manual Tracking Entry</h2></div>
-        <p className="mt-1 text-xs text-slate-500">Enter a tracking number after dispatch in Royal Mail Click & Drop. eBay sync remains disabled until write authorization is configured.</p>
-        <form className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4" onSubmit={e => { e.preventDefault(); void run(async () => { await api.saveManualShipmentTracking({ orderId, sellerProfileId: sellerId, royalMailConnectionId: connectionId, trackingNumber }); setTrackingNumber(''); }, 'Tracking number saved against the order.'); }}>
-          <select required value={orderId} onChange={e => setOrderId(e.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm md:col-span-2"><option value="">Select seller eBay order</option>{sellerOrders.map(o => <option key={o.id} value={o.id}>{o.orderNumber || o.order_number} · {o.customerName || o.customer_name || 'Customer'}</option>)}</select>
-          <input required minLength={5} maxLength={100} value={trackingNumber} onChange={e => setTrackingNumber(e.target.value)} placeholder="Royal Mail tracking number" className="h-10 rounded-lg border border-slate-200 px-3 text-sm" />
-          <button disabled={busy || !sellerId || !connectionId} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"><Plus className="h-4 w-4" /> Save Tracking</button>
-        </form>
-      </section>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold text-slate-900">All Seller Shipments</h2><p className="mt-1 text-xs text-slate-500">Production Royal Mail shipments · latest 250 records</p></div>
