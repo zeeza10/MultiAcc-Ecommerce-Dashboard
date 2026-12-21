@@ -42,7 +42,8 @@ export type RoyalMailTrackingSyncSummary = {
 };
 
 const MAX_PAGES_PER_MAPPING = 5;
-const LOOKBACK_DAYS = 30;
+const MAX_SHIPPED_ORDERS_PER_MAPPING = 20;
+const LOOKBACK_DAYS = 60;
 
 export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: SellerProfile | null, connection: Connection | null, account: Account | null): boolean {
   return Boolean(
@@ -132,6 +133,8 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
       const end = new Date();
       const startDate = new Date(end.getTime() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
       let continuationToken: string | undefined;
+      let inspectedShippedOrders = 0;
+      let stopMappingScan = false;
       for (let pageNo = 0; pageNo < MAX_PAGES_PER_MAPPING; pageNo++) {
         const page = await getRoyalMailOrdersPage(apiKey, {
           pageSize: 100,
@@ -144,6 +147,12 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
         for (const royalOrder of page.orders) {
           if (!royalOrder.shippedOn) continue;
           summary.shippedOrdersSeen++;
+          if (inspectedShippedOrders >= MAX_SHIPPED_ORDERS_PER_MAPPING) {
+            summary.pagesTruncated++;
+            stopMappingScan = true;
+            break;
+          }
+          inspectedShippedOrders++;
           const reference = typeof royalOrder.orderReference === 'string' ? royalOrder.orderReference.trim() : '';
           const tracking = (royalOrder.packages?.length === 1
             ? royalOrder.packages[0]?.trackingNumber
@@ -314,7 +323,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             else summary.heldForReview++;
           }
         }
-        if (!page.continuationToken) break;
+        if (stopMappingScan || !page.continuationToken) break;
         continuationToken = page.continuationToken;
         if (pageNo === MAX_PAGES_PER_MAPPING - 1) summary.pagesTruncated++;
       }
