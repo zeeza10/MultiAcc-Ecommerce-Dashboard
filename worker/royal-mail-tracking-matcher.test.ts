@@ -46,6 +46,17 @@ test('returns exact eBay line IDs and quantities for one dispatched package', ()
   }
 });
 
+test('allows manifest-only tracking only when caller confirms fulfilled eBay state', () => {
+  const manifestedOnly = { ...base, shippedOn: null, manifestedOn: '2026-12-16T11:00:00Z' };
+  assert.deepEqual(resolveSinglePackageTracking(manifestedOnly, lines), { status: 'NOT_DISPATCHED' });
+  const result = resolveSinglePackageTracking(manifestedOnly, lines, true);
+  assert.equal(result.status, 'READY');
+  if (result.status === 'READY') {
+    assert.equal(result.trackingNumber, 'RM123456789GB');
+    assert.equal(result.shippedDate, null);
+  }
+});
+
 test('does not allocate line items across multiple packages without contents', () => {
   assert.deepEqual(resolveSinglePackageTracking({
     ...base,
