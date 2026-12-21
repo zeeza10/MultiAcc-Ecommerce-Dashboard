@@ -126,9 +126,17 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
 
     let apiKey = '';
     let readToken = '';
+    let writeToken = '';
+    let writeAuthUnavailable: 'REAUTH_REQUIRED' | 'FAILED' | null = null;
     try {
       apiKey = await decryptEbayValue(connection!.credential_ciphertext, env);
       readToken = await getSellerAccessTokenForRoyalMailRead(env, account!);
+      try {
+        writeToken = await getSellerAccessTokenForTracking(env, account!);
+      } catch (authError) {
+        writeAuthUnavailable = authError instanceof Error && authError.message.includes('EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED')
+          ? 'REAUTH_REQUIRED' : 'FAILED';
+      }
       const { data: savedCursor, error: cursorReadError } = await admin.from('royal_mail_sync_cursors')
         .select('window_start_at,window_end_at,continuation_token,last_completed_at')
         .eq('mapping_id', mapping.id).eq('organization_id', mapping.organization_id).maybeSingle();
@@ -279,18 +287,16 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             carrier: 'ROYAL_MAIL', tracking_number: plan.trackingNumber,
           }).eq('id', localOrders[0].id).eq('organization_id', mapping.organization_id);
 
-          // If the eBay seller has not re-authorized with write scope, keep the
-          // Royal Mail tracking visible and explicitly mark reauthorization.
-          let writeToken = '';
-          try {
-            writeToken = await getSellerAccessTokenForTracking(env, account!);
-          } catch (authError) {
-            const isScope = authError instanceof Error && authError.message.includes('EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED');
+          // A single seller-scoped token is reused for this mapping's bounded page.
+          // If write scope is absent, the Royal Mail shipment is still imported,
+          // but the eBay upload is held and visibly marked for reauthorization.
+          if (!writeToken) {
+            const requiresReauth = writeAuthUnavailable === 'REAUTH_REQUIRED';
             await admin.from('order_shipments').update({
-              ebay_tracking_sync_status: isScope ? 'REAUTH_REQUIRED' : 'FAILED',
-              ebay_tracking_sync_error: isScope ? 'EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED' : 'EBAY_AUTHORIZATION_UNAVAILABLE',
+              ebay_tracking_sync_status: requiresReauth ? 'REAUTH_REQUIRED' : 'FAILED',
+              ebay_tracking_sync_error: requiresReauth ? 'EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED' : 'EBAY_AUTHORIZATION_UNAVAILABLE',
             }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
-            if (isScope) summary.reauthorizationRequired++;
+            if (requiresReauth) summary.reauthorizationRequired++;
             else summary.heldForReview++;
             continue;
           }
@@ -298,7 +304,6 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
           const upload = await uploadEbayShippingTracking(
             writeToken, plan.orderId, plan.trackingNumber, plan.lineItems, plan.shippedDate,
           );
-          writeToken = '';
           if (upload.status === 'CREATED' || upload.status === 'ALREADY_EXISTS') {
             await admin.from('order_shipments').update({
               ebay_fulfillment_id: upload.fulfillmentId,
@@ -339,6 +344,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
     } finally {
       apiKey = '';
       readToken = '';
+      writeToken = '';
     }
   }
 
