@@ -33,6 +33,7 @@ test('creates a ready plan only for an exact, paid, undispatched, single-package
       { lineItemId: 'LINE-1', quantity: 2 },
       { lineItemId: 'LINE-2', quantity: 1 },
     ],
+    ebayUploadAllowed: true,
   });
 });
 
@@ -56,8 +57,27 @@ test('does not upload tracking unless eBay confirms payment', () => {
   }
 });
 
-test('requires order-level and line-level fulfillment states to be NOT_STARTED', () => {
-  for (const status of ['FULFILLED', 'IN_PROGRESS', null]) {
+test('allows already-fulfilled orders for local tracking import without eBay write', () => {
+  const fulfilled = {
+    ...ebayOrder,
+    orderFulfillmentStatus: 'FULFILLED',
+    lineItems: ebayOrder.lineItems.map(item => ({ ...item, lineItemFulfillmentStatus: 'FULFILLED' })),
+  };
+  assert.deepEqual(planRoyalMailTrackingSync(royalMailOrder, fulfilled), {
+    status: 'READY',
+    orderId: 'EBAY-ORDER-1',
+    trackingNumber: 'RM123456789GB',
+    shippedDate: '2026-12-16T09:30:00.000Z',
+    lineItems: [
+      { lineItemId: 'LINE-1', quantity: 2 },
+      { lineItemId: 'LINE-2', quantity: 1 },
+    ],
+    ebayUploadAllowed: false,
+  });
+});
+
+test('requires order-level and line-level fulfillment states to be consistently NOT_STARTED or FULFILLED', () => {
+  for (const status of ['IN_PROGRESS', null]) {
     assert.deepEqual(
       planRoyalMailTrackingSync(royalMailOrder, { ...ebayOrder, orderFulfillmentStatus: status }),
       { status: 'FULFILLMENT_REVIEW' },
