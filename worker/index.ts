@@ -6,6 +6,7 @@
 import { handleApiRequest } from './api';
 import { runScheduledMarketplaceSync } from './routes/marketplace';
 import { runScheduledRoyalMailReadOnlySync } from './royal-mail-readonly-sync';
+import { runScheduledRoyalMailTrackingSync } from './royal-mail-tracking-sync';
 import type { RateLimitBinding } from './types';
 import { exceedsApiRequestBodyLimit, MAX_API_REQUEST_BODY_BYTES } from './request-limits';
 import { withBrowserSecurityHeaders } from './security-headers';
@@ -41,6 +42,7 @@ export interface Env {
   EBAY_TOKEN_ENCRYPTION_KEY?: string;
   EBAY_PRODUCTION_OAUTH_ENABLED?: string;
   ROYAL_MAIL_READONLY_SYNC_ENABLED?: string;
+  ROYAL_MAIL_TRACKING_SYNC_ENABLED?: string;
   EBAY_ACCOUNT_DELETION_VERIFICATION_TOKEN?: string;
   PLATFORM_SUPER_ADMIN_USER_IDS?: string;
   VAPID_PUBLIC_KEY?: string;
@@ -63,6 +65,9 @@ export default {
     ctx.waitUntil(runScheduledMarketplaceSync(env));
     if (env.ROYAL_MAIL_READONLY_SYNC_ENABLED === 'true') {
       ctx.waitUntil(runScheduledRoyalMailReadOnlySync(env));
+    }
+    if (env.ROYAL_MAIL_TRACKING_SYNC_ENABLED === 'true') {
+      ctx.waitUntil(runScheduledRoyalMailTrackingSync(env));
     }
   },
 
