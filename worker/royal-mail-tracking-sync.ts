@@ -211,13 +211,45 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             continue;
           }
 
-          const ebayLookup = await getEbayOrderForTracking(readToken, reference);
-          if (ebayLookup.status !== 'FOUND') {
-            summary.heldForReview++;
-            continue;
+          // A dispatched Royal Mail parcel must remain visible even when the
+          // eBay read API cannot currently confirm payment/fulfilment state.
+          // Exact seller-scoped local order matching above is still mandatory.
+          // In this fallback the eBay state is UNKNOWN and the manual upload
+          // endpoint must revalidate eBay before allowing any write.
+          let plan: {
+            status: 'READY' | 'REVIEW';
+            orderId?: string;
+            trackingNumber?: string;
+            shippedDate?: string | null;
+            lineItems?: any[];
+            ebayUploadAllowed?: boolean;
+            ebayOrderFulfillmentStatus?: 'FULFILLED' | 'NOT_STARTED' | 'UNKNOWN';
+          };
+          try {
+            const ebayLookup = await getEbayOrderForTracking(readToken, reference);
+            if (ebayLookup.status === 'FOUND') {
+              const candidate = planRoyalMailTrackingSync(royalOrder, ebayLookup.order);
+              plan = candidate.status === 'READY' ? candidate : { status: 'REVIEW' };
+            } else {
+              plan = { status: 'REVIEW' };
+            }
+          } catch {
+            plan = { status: 'REVIEW' };
           }
-          const plan = planRoyalMailTrackingSync(royalOrder, ebayLookup.order);
-          if (plan.status !== 'READY') {
+          if (plan.status !== 'READY' && tracking.trim()) {
+            const shippedDate = royalOrder.shippedOn || royalOrder.manifestedOn || null;
+            plan = {
+              status: 'READY',
+              orderId: reference,
+              trackingNumber: tracking.trim(),
+              shippedDate,
+              lineItems: [],
+              ebayUploadAllowed: false,
+              ebayOrderFulfillmentStatus: 'UNKNOWN',
+            };
+            summary.heldForReview++;
+          }
+          if (plan.status !== 'READY' || !plan.trackingNumber) {
             summary.heldForReview++;
             continue;
           }
@@ -287,7 +319,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
               shipped_at: plan.shippedDate,
               data_environment: 'PRODUCTION',
               ebay_tracking_sync_status: 'PENDING',
-              ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus,
+              ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus || 'UNKNOWN',
             }).select('id').single();
             if (insertError || !inserted) {
               // A concurrent scheduled invocation may have inserted this order.
