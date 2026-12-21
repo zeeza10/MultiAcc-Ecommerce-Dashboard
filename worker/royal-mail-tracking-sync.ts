@@ -179,15 +179,14 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             ? royalOrder.packages[0]?.trackingNumber
             : royalOrder.packages?.length ? null : royalOrder.trackingNumber) || '';
 
-          // Royal Mail may expose a manifest timestamp and tracking number
-          // without shippedOn. Keep that distinct from a confirmed dispatch:
-          // only continue to eBay lookup when the exact reference and tracking
-          // data exist; the planner will allow it only if eBay is already fully
-          // fulfilled. Never substitute manifestedOn for shippedOn.
+          // Click & Drop can provide tracking while omitting shippedOn and
+          // manifestedOn. Continue only with an exact order reference + tracking;
+          // the planner then permits timestamp-free import only for orders that
+          // eBay authoritatively confirms are fully fulfilled.
           const missingShippedOn = !royalOrder.shippedOn;
           if (missingShippedOn) {
             summary.ordersMissingShippedOn++;
-            if (royalOrder.manifestedOn && tracking.trim() && reference) {
+            if (tracking.trim() && reference) {
               summary.manifestedWithTrackingMissingShippedOn++;
             } else {
               continue;
@@ -328,7 +327,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
           // fulfillment record on eBay. Preserve the seller's existing state.
           if (!plan.ebayUploadAllowed) {
             await admin.from('order_shipments').update({
-              ebay_tracking_sync_status: 'NOT_REQUESTED',
+              ebay_tracking_sync_status: 'NOT_REQUIRED',
               ebay_tracking_sync_error: null,
             }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
             continue;
