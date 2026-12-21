@@ -63,11 +63,12 @@ export interface ExecutionContext {
 export default {
   async scheduled(_controller: { cron: string; scheduledTime: number }, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(runScheduledMarketplaceSync(env));
-    if (env.ROYAL_MAIL_READONLY_SYNC_ENABLED === 'true') {
-      ctx.waitUntil(runScheduledRoyalMailReadOnlySync(env));
-    }
     if (env.ROYAL_MAIL_TRACKING_SYNC_ENABLED === 'true') {
+      // The full sync supersedes the diagnostic-only scan; do not fetch the same
+      // Royal Mail pages twice in one scheduled invocation.
       ctx.waitUntil(runScheduledRoyalMailTrackingSync(env));
+    } else if (env.ROYAL_MAIL_READONLY_SYNC_ENABLED === 'true') {
+      ctx.waitUntil(runScheduledRoyalMailReadOnlySync(env));
     }
   },
 
