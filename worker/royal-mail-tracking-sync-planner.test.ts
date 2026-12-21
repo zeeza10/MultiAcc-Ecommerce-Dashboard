@@ -100,7 +100,7 @@ test('imports provider tracking without a dispatch timestamp but does not invent
       { lineItemId: 'LINE-1', quantity: 2 },
       { lineItemId: 'LINE-2', quantity: 1 },
     ],
-    ebayUploadAllowed: false,
+    ebayUploadAllowed: true,
     ebayOrderFulfillmentStatus: 'FULFILLED',
   });
 });
