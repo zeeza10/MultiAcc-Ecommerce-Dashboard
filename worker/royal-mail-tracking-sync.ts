@@ -283,7 +283,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
               royal_mail_order_reference: reference,
               carrier: 'ROYAL_MAIL',
               tracking_number: plan.trackingNumber,
-              status: 'SHIPPED',
+              status: plan.shippedDate ? 'SHIPPED' : 'TRACKING_AVAILABLE',
               shipped_at: plan.shippedDate,
               data_environment: 'PRODUCTION',
               ebay_tracking_sync_status: 'PENDING',
@@ -311,7 +311,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
 
           const { error: fulfillmentStateError } = await admin.from('order_shipments').update({
             ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus,
-            ...(plan.shippedDate ? { shipped_at: plan.shippedDate } : {}),
+            ...(plan.shippedDate ? { shipped_at: plan.shippedDate, status: 'SHIPPED' } : {}),
           }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
           if (fulfillmentStateError) {
             summary.heldForReview++;
