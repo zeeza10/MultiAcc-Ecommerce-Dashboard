@@ -34,6 +34,7 @@ test('creates a ready plan only for an exact, paid, undispatched, single-package
       { lineItemId: 'LINE-2', quantity: 1 },
     ],
     ebayUploadAllowed: true,
+    ebayOrderFulfillmentStatus: 'NOT_STARTED',
   });
 });
 
@@ -73,6 +74,7 @@ test('allows already-fulfilled orders for local tracking import without eBay wri
       { lineItemId: 'LINE-2', quantity: 1 },
     ],
     ebayUploadAllowed: false,
+    ebayOrderFulfillmentStatus: 'FULFILLED',
   });
 });
 
