@@ -24,6 +24,7 @@ interface NavbarProps {
   config: SystemConfig;
   onUpdateConfig: (cfg: Partial<SystemConfig>) => void;
   notifications: NotificationItem[];
+  unreadNotificationCount: number;
   onDismissNotification: (id: string) => void;
   onOpenNotificationMenu: () => void;
   onNavigate: (tab: any) => void;
@@ -57,6 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   config,
   onUpdateConfig,
   notifications,
+  unreadNotificationCount,
   onDismissNotification,
   onOpenNotificationMenu,
   onNavigate,
@@ -219,9 +221,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               title="Live eBay Order Notifications"
             >
               <Bell className="w-5 h-5" />
-              {unreadNotifications.length > 0 && (
+              {unreadNotificationCount > 0 && (
                 <span className="absolute top-1 right-1 w-4 h-4 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                  {unreadNotifications.length}
+                  {unreadNotificationCount}
                 </span>
               )}
             </button>
