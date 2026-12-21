@@ -43,7 +43,9 @@ export type RoyalMailTrackingSyncSummary = {
 };
 
 const PAGE_SIZE = 100;
-const LOOKBACK_DAYS = 30;
+// Re-scan a full two years on every completed sync so older Royal Mail
+// dispatches remain discoverable; first-time backfill still starts in 2000.
+const LOOKBACK_DAYS = 730;
 const HISTORICAL_BACKFILL_START = '2000-01-01T00:00:00.000Z';
 
 export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: SellerProfile | null, connection: Connection | null, account: Account | null): boolean {
