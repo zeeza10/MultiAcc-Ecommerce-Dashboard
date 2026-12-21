@@ -1,0 +1,293 @@
+import { createServiceClient, decryptEbayValue } from './ebay-security';
+import { getRoyalMailOrdersPage } from './royal-mail-client';
+import { getEbayOrderForTracking } from './ebay-order-lookup';
+import { planRoyalMailTrackingSync } from './royal-mail-tracking-sync-planner';
+import { uploadEbayShippingTracking } from './ebay-fulfillment-client';
+import {
+  getSellerAccessTokenForRoyalMailRead,
+  getSellerAccessTokenForTracking,
+} from './routes/marketplace';
+import type { WorkerEnv } from './types';
+
+type Mapping = {
+  id: string;
+  organization_id: string;
+  seller_profile_id: string;
+  marketplace_account_id: string;
+  royal_mail_connection_id: string;
+};
+type SellerProfile = { id: string; organization_id: string; status: string; data_environment: string };
+type Connection = {
+  id: string; organization_id: string; seller_profile_id: string;
+  credential_ciphertext: string; status: string; verified_at: string | null;
+};
+type Account = {
+  id: string; organization_id: string; seller_profile_id: string | null;
+  marketplace: string; environment: string; is_demo: boolean; auth_status: string;
+};
+
+export type RoyalMailTrackingSyncSummary = {
+  mappingsChecked: number;
+  ordersRead: number;
+  shippedOrdersSeen: number;
+  shipmentsImported: number;
+  alreadyImported: number;
+  ebayUploadsCreated: number;
+  ebayUploadsAlreadyPresent: number;
+  reauthorizationRequired: number;
+  heldForReview: number;
+  pagesRead: number;
+  pagesTruncated: number;
+  mappingErrors: number;
+};
+
+const MAX_PAGES_PER_MAPPING = 5;
+const LOOKBACK_DAYS = 30;
+
+function isEligible(mapping: Mapping, profile: SellerProfile | null, connection: Connection | null, account: Account | null): boolean {
+  return Boolean(
+    profile && connection && account &&
+    mapping.organization_id === profile.organization_id &&
+    mapping.organization_id === connection.organization_id &&
+    mapping.organization_id === account.organization_id &&
+    mapping.seller_profile_id === profile.id &&
+    mapping.seller_profile_id === connection.seller_profile_id &&
+    mapping.seller_profile_id === account.seller_profile_id &&
+    profile.status === 'ACTIVE' && profile.data_environment === 'PRODUCTION' &&
+    connection.status === 'CONNECTED' && Boolean(connection.verified_at) &&
+    ['EBAY_UK', 'EBAY_US', 'EBAY_DE'].includes(account.marketplace) &&
+    account.environment === 'PRODUCTION' && account.is_demo === false &&
+    account.auth_status === 'CONNECTED'
+  );
+}
+
+/**
+ * Imports only already-dispatched Click & Drop orders. It never creates labels,
+ * applies postage, changes Royal Mail orders, or touches the 3PL shipping flow.
+ * eBay upload is attempted only after exact seller + external order ID matching,
+ * authoritative eBay order validation, and an explicit write-scope check.
+ */
+export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise<RoyalMailTrackingSyncSummary> {
+  const summary: RoyalMailTrackingSyncSummary = {
+    mappingsChecked: 0, ordersRead: 0, shippedOrdersSeen: 0, shipmentsImported: 0,
+    alreadyImported: 0, ebayUploadsCreated: 0, ebayUploadsAlreadyPresent: 0,
+    reauthorizationRequired: 0, heldForReview: 0, pagesRead: 0, pagesTruncated: 0,
+    mappingErrors: 0,
+  };
+  if (env.ROYAL_MAIL_TRACKING_SYNC_ENABLED !== 'true') return summary;
+  if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY || !env.EBAY_TOKEN_ENCRYPTION_KEY) return summary;
+
+  const admin = createServiceClient(env);
+  const { data: mappings, error } = await admin.from('seller_shipping_account_mappings')
+    .select('id,organization_id,seller_profile_id,marketplace_account_id,royal_mail_connection_id')
+    .eq('status', 'ACTIVE').order('id', { ascending: true });
+  if (error) {
+    console.warn('Royal Mail tracking sync could not load mappings.');
+    return summary;
+  }
+
+  const active = (mappings || []) as Mapping[];
+  const accountCounts = new Map<string, number>();
+  for (const mapping of active) {
+    const key = mapping.organization_id + ':' + mapping.marketplace_account_id;
+    accountCounts.set(key, (accountCounts.get(key) || 0) + 1);
+  }
+
+  // Keep each invocation bounded; deterministic rotation prevents starvation.
+  const batchSize = 20;
+  const start = active.length > batchSize
+    ? (Math.floor(Date.now() / (5 * 60 * 1000)) * batchSize) % active.length
+    : 0;
+  const selected = active.length <= batchSize ? active : Array.from(
+    { length: batchSize }, (_, i) => active[(start + i) % active.length],
+  );
+
+  for (const mapping of selected) {
+    summary.mappingsChecked++;
+    const [profileResult, connectionResult, accountResult] = await Promise.all([
+      admin.from('seller_shipping_profiles').select('id,organization_id,status,data_environment')
+        .eq('id', mapping.seller_profile_id).eq('organization_id', mapping.organization_id).maybeSingle(),
+      admin.from('royal_mail_connections').select('id,organization_id,seller_profile_id,credential_ciphertext,status,verified_at')
+        .eq('id', mapping.royal_mail_connection_id).eq('organization_id', mapping.organization_id)
+        .eq('seller_profile_id', mapping.seller_profile_id).maybeSingle(),
+      admin.from('marketplace_accounts').select('id,organization_id,seller_profile_id,marketplace,environment,is_demo,auth_status')
+        .eq('id', mapping.marketplace_account_id).eq('organization_id', mapping.organization_id)
+        .eq('seller_profile_id', mapping.seller_profile_id).maybeSingle(),
+    ]);
+    const profile = profileResult.data as SellerProfile | null;
+    const connection = connectionResult.data as Connection | null;
+    const account = accountResult.data as Account | null;
+    if (profileResult.error || connectionResult.error || accountResult.error ||
+        !isEligible(mapping, profile, connection, account) ||
+        accountCounts.get(mapping.organization_id + ':' + mapping.marketplace_account_id) !== 1) {
+      summary.mappingErrors++;
+      continue;
+    }
+
+    let apiKey = '';
+    let readToken = '';
+    try {
+      apiKey = await decryptEbayValue(connection!.credential_ciphertext, env);
+      readToken = await getSellerAccessTokenForRoyalMailRead(env, account!);
+      const end = new Date();
+      const startDate = new Date(end.getTime() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
+      let continuationToken: string | undefined;
+      for (let pageNo = 0; pageNo < MAX_PAGES_PER_MAPPING; pageNo++) {
+        const page = await getRoyalMailOrdersPage(apiKey, {
+          pageSize: 100,
+          startDateTime: startDate.toISOString(),
+          endDateTime: end.toISOString(),
+          continuationToken,
+        });
+        summary.pagesRead++;
+        summary.ordersRead += page.orders.length;
+        for (const royalOrder of page.orders) {
+          if (!royalOrder.shippedOn) continue;
+          summary.shippedOrdersSeen++;
+          const reference = typeof royalOrder.orderReference === 'string' ? royalOrder.orderReference.trim() : '';
+          const tracking = (royalOrder.packages?.length === 1
+            ? royalOrder.packages[0]?.trackingNumber
+            : royalOrder.packages?.length ? null : royalOrder.trackingNumber) || '';
+          if (!reference || !tracking.trim()) {
+            summary.heldForReview++;
+            continue;
+          }
+
+          // Exact match only. Do not prepend, normalize, or synthesize an eBay order ID.
+          const { data: localOrders, error: localError } = await admin.from('orders')
+            .select('id,external_order_id,order_number')
+            .eq('organization_id', mapping.organization_id)
+            .eq('marketplace_account_id', account!.id)
+            .eq('sales_source', 'EBAY')
+            .eq('data_environment', 'PRODUCTION')
+            .eq('external_order_id', reference)
+            .limit(2);
+          if (localError || !localOrders || localOrders.length !== 1 ||
+              localOrders[0].external_order_id !== reference) {
+            summary.heldForReview++;
+            continue;
+          }
+
+          const ebayLookup = await getEbayOrderForTracking(readToken, reference);
+          if (ebayLookup.status !== 'FOUND') {
+            summary.heldForReview++;
+            continue;
+          }
+          const plan = planRoyalMailTrackingSync(royalOrder, ebayLookup.order);
+          if (plan.status !== 'READY') {
+            summary.heldForReview++;
+            continue;
+          }
+
+          // Reuse an existing Royal Mail shipment row if this exact Click & Drop
+          // order was already imported. Never overwrite a different tracking number.
+          const { data: prior, error: priorError } = await admin.from('order_shipments')
+            .select('id,tracking_number,ebay_tracking_sync_status')
+            .eq('organization_id', mapping.organization_id)
+            .eq('royal_mail_connection_id', connection!.id)
+            .eq('royal_mail_order_identifier', royalOrder.orderIdentifier)
+            .maybeSingle();
+          if (priorError) {
+            summary.heldForReview++;
+            continue;
+          }
+          let shipmentId = prior?.id as string | undefined;
+          if (prior && prior.tracking_number !== plan.trackingNumber) {
+            summary.heldForReview++;
+            continue;
+          }
+          if (!prior) {
+            const { data: inserted, error: insertError } = await admin.from('order_shipments').insert({
+              organization_id: mapping.organization_id,
+              order_id: localOrders[0].id,
+              seller_profile_id: mapping.seller_profile_id,
+              royal_mail_connection_id: connection!.id,
+              royal_mail_order_identifier: royalOrder.orderIdentifier,
+              royal_mail_order_reference: reference,
+              carrier: 'ROYAL_MAIL',
+              tracking_number: plan.trackingNumber,
+              status: 'SHIPPED',
+              shipped_at: plan.shippedDate,
+              data_environment: 'PRODUCTION',
+              ebay_tracking_sync_status: 'PENDING',
+            }).select('id').single();
+            if (insertError || !inserted) {
+              // A concurrent scheduled invocation may have inserted this order.
+              const { data: raced } = await admin.from('order_shipments')
+                .select('id,tracking_number').eq('organization_id', mapping.organization_id)
+                .eq('royal_mail_connection_id', connection!.id)
+                .eq('royal_mail_order_identifier', royalOrder.orderIdentifier).maybeSingle();
+              if (!raced || raced.tracking_number !== plan.trackingNumber) {
+                summary.heldForReview++;
+                continue;
+              }
+              shipmentId = raced.id;
+              summary.alreadyImported++;
+            } else {
+              shipmentId = inserted.id;
+              summary.shipmentsImported++;
+            }
+          } else {
+            summary.alreadyImported++;
+          }
+
+          // If the eBay seller has not re-authorized with write scope, keep the
+          // Royal Mail tracking visible and explicitly mark reauthorization.
+          let writeToken = '';
+          try {
+            writeToken = await getSellerAccessTokenForTracking(env, account!);
+          } catch (authError) {
+            const isScope = authError instanceof Error && authError.message.includes('EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED');
+            await admin.from('order_shipments').update({
+              ebay_tracking_sync_status: isScope ? 'REAUTH_REQUIRED' : 'FAILED',
+              ebay_tracking_sync_error: isScope ? 'EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED' : 'EBAY_AUTHORIZATION_UNAVAILABLE',
+            }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
+            if (isScope) summary.reauthorizationRequired++;
+            else summary.heldForReview++;
+            continue;
+          }
+
+          const upload = await uploadEbayShippingTracking(
+            writeToken, plan.orderId, plan.trackingNumber, plan.lineItems, plan.shippedDate,
+          );
+          writeToken = '';
+          if (upload.status === 'CREATED' || upload.status === 'ALREADY_EXISTS') {
+            await admin.from('order_shipments').update({
+              ebay_fulfillment_id: upload.fulfillmentId,
+              ebay_tracking_sync_status: 'SUCCESS',
+              ebay_tracking_sync_error: null,
+              tracking_last_synced_at: new Date().toISOString(),
+            }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
+            await admin.from('orders').update({
+              carrier: 'ROYAL_MAIL', tracking_number: plan.trackingNumber,
+            }).eq('id', localOrders[0].id).eq('organization_id', mapping.organization_id);
+            if (upload.status === 'CREATED') summary.ebayUploadsCreated++;
+            else summary.ebayUploadsAlreadyPresent++;
+          } else {
+            const requiresAuth = upload.code === 'AUTH_REQUIRED' || upload.code === 'WRITE_SCOPE_REQUIRED';
+            await admin.from('order_shipments').update({
+              ebay_tracking_sync_status: requiresAuth ? 'REAUTH_REQUIRED' : 'FAILED',
+              ebay_tracking_sync_error: upload.code,
+            }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
+            if (requiresAuth) summary.reauthorizationRequired++;
+            else summary.heldForReview++;
+          }
+        }
+        if (!page.continuationToken) break;
+        continuationToken = page.continuationToken;
+        if (pageNo === MAX_PAGES_PER_MAPPING - 1) summary.pagesTruncated++;
+      }
+    } catch (syncError) {
+      summary.mappingErrors++;
+      const safeCode = syncError instanceof Error && syncError.message.includes('EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED')
+        ? 'WRITE_SCOPE_REQUIRED' : 'ROYAL_MAIL_SYNC_FAILED';
+      console.warn('Royal Mail seller sync failed safely.', { code: safeCode });
+    } finally {
+      apiKey = '';
+      readToken = '';
+    }
+  }
+
+  console.info('Royal Mail tracking sync completed.', summary);
+  return summary;
+}
