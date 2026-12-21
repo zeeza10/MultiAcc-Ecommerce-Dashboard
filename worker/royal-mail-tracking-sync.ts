@@ -294,6 +294,17 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             carrier: 'ROYAL_MAIL', tracking_number: plan.trackingNumber,
           }).eq('id', localOrders[0].id).eq('organization_id', mapping.organization_id);
 
+          // If eBay already marks this order fully fulfilled, Click & Drop's
+          // tracking is still imported locally, but we must not create a second
+          // fulfillment record on eBay. Preserve the seller's existing state.
+          if (!plan.ebayUploadAllowed) {
+            await admin.from('order_shipments').update({
+              ebay_tracking_sync_status: 'NOT_REQUESTED',
+              ebay_tracking_sync_error: null,
+            }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
+            continue;
+          }
+
           // A single seller-scoped token is reused for this mapping's bounded page.
           // If write scope is absent, the Royal Mail shipment is still imported,
           // but the eBay upload is held and visibly marked for reauthorization.
