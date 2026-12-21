@@ -311,6 +311,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
 
           const { error: fulfillmentStateError } = await admin.from('order_shipments').update({
             ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus,
+            ...(plan.shippedDate ? { shipped_at: plan.shippedDate } : {}),
           }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
           if (fulfillmentStateError) {
             summary.heldForReview++;
