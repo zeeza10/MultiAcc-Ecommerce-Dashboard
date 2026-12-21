@@ -70,6 +70,7 @@ export default function App() {
   const [configLoaded, setConfigLoaded] = useState(false);
   const [initError, setInitError] = useState('');
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [exceptionsCount, setExceptionsCount] = useState(0);
   const [ordersCount, setOrdersCount] = useState(0);
   const [activeTab, setActiveTab] = useState<NavItem>(() => {
@@ -171,6 +172,9 @@ export default function App() {
               ? current
               : [notification, ...current]
           );
+          if (!row.is_read && !row.is_dismissed) {
+            setUnreadNotificationCount((count) => count + 1);
+          }
         }
       )
       .subscribe((status) => {
@@ -298,6 +302,7 @@ export default function App() {
 
       if (notifRes.status === 'fulfilled') {
         setNotifications(notifRes.value.notifications || []);
+        setUnreadNotificationCount(notifRes.value.unreadCount || 0);
       } else {
         console.error('Failed to load notifications:', notifRes.reason);
       }
@@ -361,6 +366,7 @@ export default function App() {
           : Promise.resolve({ exceptions: [] }),
       ]);
       setNotifications(notifRes.notifications);
+      setUnreadNotificationCount(notifRes.unreadCount || 0);
       setExceptionsCount(excRes.exceptions.filter((e) => e.status === 'PENDING').length);
       alert('eBay order synchronization completed. Idempotent check verified.');
     } catch (err: any) {
@@ -504,17 +510,23 @@ export default function App() {
         config={config}
         onUpdateConfig={(cfg) => setConfig({ ...config, ...cfg })}
         notifications={notifications}
+        unreadNotificationCount={unreadNotificationCount}
         onOpenNotificationMenu={async () => {
           try {
             await api.markNotificationsRead();
             setNotifications((current) => current.map((notification) => ({ ...notification, isRead: true })));
+            setUnreadNotificationCount(0);
           } catch (error) {
             console.error('Could not mark notifications as read:', error);
           }
         }}
         onDismissNotification={async (id) => {
           await api.dismissNotification(id);
-          setNotifications(notifications.filter((n) => n.id !== id));
+          const dismissed = notifications.find((notification) => notification.id === id);
+          setNotifications((current) => current.filter((notification) => notification.id !== id));
+          if (dismissed && !dismissed.isRead && !dismissed.isDismissed) {
+            setUnreadNotificationCount((count) => Math.max(0, count - 1));
+          }
         }}
         onNavigate={handleNavigate}
         onOpenNewAdjustment={() => setShowNewAdjustmentModal(true)}
@@ -550,7 +562,7 @@ export default function App() {
           currentUser={currentUser}
           permissions={permissions}
           config={config}
-          unreadAlertCount={notifications.filter((n) => !n.isRead && !n.isDismissed).length}
+          unreadAlertCount={unreadNotificationCount}
           pendingExceptionsCount={exceptionsCount}
           ordersCount={ordersCount}
           isMobileOpen={isMobileSidebarOpen}

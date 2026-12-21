@@ -135,30 +135,41 @@ export async function handleSystemRoute(path: string, request: Request, auth: Au
   }
 
   if (path === '/notifications' && request.method === 'GET') {
-    let notificationsQuery = auth.repositoryContext.supabase.from('notifications')
-      .select('id,notification_type,title,message,severity,reference_url,is_read,is_dismissed,created_at,user_id,source')
-      .eq('organization_id', auth.organizationId)
-      .eq('is_dismissed', false).eq('source', 'EBAY').eq('notification_type', 'NEW_EBAY_ORDER').order('created_at', { ascending: false }).limit(500);
-    if (auth.user.role === 'CLIENT_USER') notificationsQuery = notificationsQuery.eq('user_id', auth.user.id);
-    else notificationsQuery = notificationsQuery.or(`user_id.is.null,user_id.eq.${auth.user.id}`);
-    const { data, error } = await notificationsQuery;
+    const applyNotificationScope = (query: any) => {
+      query = query.eq('organization_id', auth.organizationId)
+        .eq('is_dismissed', false).eq('source', 'EBAY').eq('notification_type', 'NEW_EBAY_ORDER');
+      return auth.user.role === 'CLIENT_USER'
+        ? query.eq('user_id', auth.user.id)
+        : query.or(`user_id.is.null,user_id.eq.${auth.user.id}`);
+    };
+    const [listResult, totalResult, unreadResult] = await Promise.all([
+      applyNotificationScope(auth.repositoryContext.supabase.from('notifications')
+        .select('id,notification_type,title,message,severity,reference_url,is_read,is_dismissed,created_at,user_id,source')
+        .order('created_at', { ascending: false }).limit(500)),
+      applyNotificationScope(auth.repositoryContext.supabase.from('notifications')
+        .select('id', { count: 'exact', head: true })),
+      applyNotificationScope(auth.repositoryContext.supabase.from('notifications')
+        .select('id', { count: 'exact', head: true }).eq('is_read', false)),
+    ]);
+    const error = listResult.error || totalResult.error || unreadResult.error;
     if (error) {
-      // PR #152's provenance column is delivered by a separately approved
-      // database migration. Until it exists, keep the workspace API healthy
-      // and do not expose legacy/unverified notifications as live eBay alerts.
       const missingSourceColumn = error.code === '42703' || error.code === 'PGRST204' ||
         /column .*source.* does not exist|source.*schema cache/i.test(error.message || '');
       if (missingSourceColumn) {
         console.warn('Live eBay notifications are unavailable until the notification provenance migration is applied.');
-        return json({ notifications: [] });
+        return json({ notifications: [], totalCount: 0, unreadCount: 0 });
       }
       throw new Error('Notifications could not be loaded.');
     }
-    return json({ notifications: (data || []).map(row => ({
-      id: row.id, type: row.notification_type, title: row.title, message: row.message,
-      severity: row.severity, referenceUrl: row.reference_url || '', isRead: row.is_read, source: row.source,
-      isDismissed: row.is_dismissed, createdAt: row.created_at,
-    })) });
+    return json({
+      notifications: (listResult.data || []).map((row: any) => ({
+        id: row.id, type: row.notification_type, title: row.title, message: row.message,
+        severity: row.severity, referenceUrl: row.reference_url || '', isRead: row.is_read, source: row.source,
+        isDismissed: row.is_dismissed, createdAt: row.created_at,
+      })),
+      totalCount: totalResult.count || 0,
+      unreadCount: unreadResult.count || 0,
+    });
   }
 
   if (path === '/notifications/read-all' && request.method === 'POST') {
