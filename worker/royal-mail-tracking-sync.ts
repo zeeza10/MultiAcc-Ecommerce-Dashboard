@@ -44,7 +44,7 @@ export type RoyalMailTrackingSyncSummary = {
 const MAX_PAGES_PER_MAPPING = 5;
 const LOOKBACK_DAYS = 30;
 
-function isEligible(mapping: Mapping, profile: SellerProfile | null, connection: Connection | null, account: Account | null): boolean {
+export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: SellerProfile | null, connection: Connection | null, account: Account | null): boolean {
   return Boolean(
     profile && connection && account &&
     mapping.organization_id === profile.organization_id &&
@@ -118,7 +118,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
     const connection = connectionResult.data as Connection | null;
     const account = accountResult.data as Account | null;
     if (profileResult.error || connectionResult.error || accountResult.error ||
-        !isEligible(mapping, profile, connection, account) ||
+        !isEligibleRoyalMailTrackingMapping(mapping, profile, connection, account) ||
         accountCounts.get(mapping.organization_id + ':' + mapping.marketplace_account_id) !== 1) {
       summary.mappingErrors++;
       continue;
