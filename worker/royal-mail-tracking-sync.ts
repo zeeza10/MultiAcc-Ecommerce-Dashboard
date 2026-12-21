@@ -154,6 +154,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
         ? new Date(savedCursor.window_start_at)
         : new Date((savedCursor?.last_completed_at ? Date.parse(savedCursor.last_completed_at) : end.getTime()) - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
       const continuationToken = savedCursor?.continuation_token || undefined;
+      const mappingMetricsBefore = { ...summary };
       const page = await getRoyalMailOrdersPage(apiKey, {
         pageSize: PAGE_SIZE,
         startDateTime: startDate.toISOString(),
@@ -162,7 +163,6 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
       });
       summary.pagesRead++;
       summary.ordersRead += page.orders.length;
-      const mappingMetricsBefore = { ...summary };
       for (const royalOrder of page.orders) {
         if (!royalOrder.shippedOn) continue;
         summary.shippedOrdersSeen++;
