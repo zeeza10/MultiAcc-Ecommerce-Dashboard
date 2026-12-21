@@ -218,7 +218,7 @@ export async function handleSellerShippingRoute(
   if (uploadMatch && request.method === 'POST') {
     const shipmentId = uploadMatch[1];
     const { data: shipment, error: shipmentError } = await admin.from('order_shipments')
-      .select('id,organization_id,order_id,seller_profile_id,royal_mail_connection_id,tracking_number,shipped_at,ebay_tracking_sync_status,royal_mail_order_reference,ebay_order_fulfillment_status')
+      .select('id,organization_id,order_id,seller_profile_id,royal_mail_connection_id,carrier,tracking_number,shipped_at,ebay_tracking_sync_status,royal_mail_order_reference,ebay_order_fulfillment_status')
       .eq('id', shipmentId).eq('organization_id', org).eq('data_environment', 'PRODUCTION')
       .in('seller_profile_id', safeIds).maybeSingle();
     if (shipmentError || !shipment) return json({ error: 'Royal Mail shipment was not found in this workspace.' }, 404);
