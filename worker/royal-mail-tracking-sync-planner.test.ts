@@ -97,6 +97,7 @@ test('imports tracking without Royal Mail timestamps only when eBay is already f
       { lineItemId: 'LINE-2', quantity: 1 },
     ],
     ebayUploadAllowed: false,
+    ebayOrderFulfillmentStatus: 'FULFILLED',
   });
 });
 
