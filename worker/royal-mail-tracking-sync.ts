@@ -43,10 +43,10 @@ export type RoyalMailTrackingSyncSummary = {
 };
 
 const PAGE_SIZE = 100;
-// Re-scan a full two years on every completed sync so older Royal Mail
-// dispatches remain discoverable; first-time backfill still starts in 2000.
-const LOOKBACK_DAYS = 730;
-const HISTORICAL_BACKFILL_START = '2000-01-01T00:00:00.000Z';
+// Import at least two years on the first run. Once that historical backfill
+// completes, continue from the last successful sync with a one-day overlap.
+const INITIAL_BACKFILL_DAYS = 730;
+const INCREMENTAL_OVERLAP_DAYS = 1;
 
 export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: SellerProfile | null, connection: Connection | null, account: Account | null): boolean {
   return Boolean(
@@ -152,8 +152,8 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
       const startDate = savedCursor?.continuation_token && savedCursor.window_start_at
         ? new Date(savedCursor.window_start_at)
         : savedCursor?.last_completed_at
-          ? new Date(Date.parse(savedCursor.last_completed_at) - LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
-          : new Date(HISTORICAL_BACKFILL_START);
+          ? new Date(Date.parse(savedCursor.last_completed_at) - INCREMENTAL_OVERLAP_DAYS * 24 * 60 * 60 * 1000)
+          : new Date(Date.now() - INITIAL_BACKFILL_DAYS * 24 * 60 * 60 * 1000);
       let continuationToken = savedCursor?.continuation_token || undefined;
       const mappingMetricsBefore = { ...summary };
       // Continue through several bounded pages in one cron invocation so a
