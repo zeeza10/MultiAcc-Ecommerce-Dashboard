@@ -297,57 +297,6 @@ export async function handleSellerShippingRoute(
     return json({ error: reauth ? 'Reconnect this eBay seller with Fulfillment write permission, then retry.' : 'eBay did not accept this tracking. No existing fulfillment was overwritten.', code }, 409);
   }
 
-  if (path === '/shipping/manual-tracking' && request.method === 'POST') {
-    const body = await request.json() as Record<string, unknown>;
-    const orderId = clean(body.orderId, 64);
-    const trackingNumber = clean(body.trackingNumber, 100);
-    const sellerProfileId = clean(body.sellerProfileId, 64);
-    const connectionId = clean(body.royalMailConnectionId, 64);
-    if (![orderId, sellerProfileId, connectionId].every(value => UUID.test(value)) || !accessibleIds.includes(sellerProfileId) || !(await canManageSeller(auth, admin, sellerProfileId)) ||
-        trackingNumber.length < 5 || /[\u0000-\u001f\u007f]/.test(trackingNumber)) {
-      return json({ error: 'Enter a valid order, seller, Royal Mail connection and tracking number.' }, 400);
-    }
-    const { data: order, error: orderError } = await admin.from('orders')
-      .select('id,marketplace_account_id,data_environment').eq('id', orderId)
-      .eq('organization_id', org).maybeSingle();
-    if (orderError || !order || order.data_environment !== 'PRODUCTION' || !order.marketplace_account_id) {
-      return json({ error: 'The selected Production eBay order could not be verified.' }, 404);
-    }
-    const [account, mapping] = await Promise.all([
-      admin.from('marketplace_accounts').select('id,seller_profile_id,environment,is_demo')
-        .eq('id', order.marketplace_account_id).eq('organization_id', org).maybeSingle(),
-      admin.from('seller_shipping_account_mappings').select('id')
-        .eq('organization_id', org).eq('seller_profile_id', sellerProfileId)
-        .eq('marketplace_account_id', order.marketplace_account_id).eq('royal_mail_connection_id', connectionId)
-        .eq('status', 'ACTIVE').eq('is_default', true).maybeSingle(),
-    ]);
-    if (account.error || mapping.error || !account.data || !mapping.data ||
-        account.data.seller_profile_id !== sellerProfileId || account.data.environment !== 'PRODUCTION' || account.data.is_demo) {
-      return json({ error: 'The order, seller and default Royal Mail mapping do not match.' }, 400);
-    }
-    const { data: connection } = await admin.from('royal_mail_connections')
-      .select('id,status').eq('id', connectionId).eq('organization_id', org).maybeSingle();
-    if (!connection || connection.status === 'DISABLED') return json({ error: 'The Royal Mail connection is unavailable.' }, 400);
-    const { data: shipment, error: shipmentError } = await admin.from('order_shipments').insert({
-      organization_id: org, order_id: orderId, seller_profile_id: sellerProfileId,
-      royal_mail_connection_id: connectionId, carrier: 'ROYAL_MAIL', tracking_number: trackingNumber,
-      status: 'SHIPPED', shipped_at: new Date().toISOString(), data_environment: 'PRODUCTION',
-      ebay_tracking_sync_status: 'NOT_CONFIGURED',
-    }).select('id,order_id,tracking_number,status,shipped_at,ebay_tracking_sync_status').single();
-    if (shipmentError) return json({ error: 'Tracking details could not be saved.' }, 400);
-    await admin.from('orders').update({ carrier: 'ROYAL_MAIL', tracking_number: trackingNumber })
-      .eq('id', orderId).eq('organization_id', org);
-    await admin.from('shipment_tracking_events').insert({
-      organization_id: org, shipment_id: shipment.id, event_code: 'MANUAL_TRACKING_ENTERED',
-      event_description: 'Tracking number entered manually by seller.', event_time: new Date().toISOString(),
-      idempotency_key: `manual:${shipment.id}`,
-    });
-    await admin.from('shipping_integration_audit').insert({
-      organization_id: org, seller_profile_id: sellerProfileId, actor_id: auth.user.id,
-      action: 'MANUAL_TRACKING_SAVED', metadata: { shipmentId: shipment.id, orderId },
-    });
-    return json({ shipment, ebaySync: { status: 'NOT_CONFIGURED', reason: 'eBay fulfillment write authorization and provider sync worker are not enabled yet.' } }, 201);
-  }
 
   return json({ error: 'Shipping route not found.' }, 404);
 }
