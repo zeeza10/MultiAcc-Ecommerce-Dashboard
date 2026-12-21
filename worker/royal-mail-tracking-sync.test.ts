@@ -13,7 +13,7 @@ const connection = {
 };
 const account = {
   id: 'account-1', organization_id: 'org-1', seller_profile_id: 'seller-1',
-  marketplace: 'EBAY_UK', environment: 'PRODUCTION', is_demo: false, auth_status: 'CONNECTED',
+  marketplace: 'EBAY_UK', environment: 'PRODUCTION', is_demo: false,
 };
 
 test('allows a fully verified production seller mapping', () => {
