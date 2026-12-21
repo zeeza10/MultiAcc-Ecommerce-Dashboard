@@ -269,7 +269,17 @@ export async function handleSellerShippingRoute(
     if (!allNotStarted || !ebayOrder.order.lineItems.length) {
       return json({ error: 'The eBay fulfillment state needs review. No tracking was uploaded.' }, 409);
     }
-    const writeToken = await getSellerAccessTokenForTracking(env, account);
+    let writeToken: string;
+    try {
+      writeToken = await getSellerAccessTokenForTracking(env, account);
+    } catch (authError) {
+      const needsWriteScope = authError instanceof Error && authError.message.includes('EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED');
+      await admin.from('order_shipments').update({
+        ebay_tracking_sync_status: 'REAUTH_REQUIRED',
+        ebay_tracking_sync_error: needsWriteScope ? 'EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED' : 'EBAY_AUTHORIZATION_UNAVAILABLE',
+      }).eq('id', shipment.id).eq('organization_id', org);
+      return json({ error: needsWriteScope ? 'Reconnect this eBay seller with Fulfillment write permission, then retry.' : 'The eBay seller authorization is unavailable.' }, 403);
+    }
     const upload = await uploadEbayShippingTracking(
       writeToken, ebayOrder.order.orderId, shipment.tracking_number,
       ebayOrder.order.lineItems.map(item => ({ lineItemId: item.lineItemId, quantity: item.quantity })),
