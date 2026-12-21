@@ -13,8 +13,8 @@ export type RoyalMailTrackingSyncPlan =
  * organization + seller mapping before calling this function.
  *
  * Click & Drop's orderReference is required to equal the eBay orderId exactly.
- * This relationship must be confirmed against the seller's real Click & Drop
- * data before enabling automatic uploads for that connection.
+ * Tracking is imported locally only after authoritative eBay order validation;
+ * eBay upload is a separate user-confirmed action.
  */
 export function planRoyalMailTrackingSync(
   royalMailOrder: RoyalMailOrder,
