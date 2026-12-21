@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { isEligibleRoyalMailTrackingMapping } from './royal-mail-tracking-sync';
+
+const mapping = {
+  id: 'map-1', organization_id: 'org-1', seller_profile_id: 'seller-1',
+  marketplace_account_id: 'account-1', royal_mail_connection_id: 'connection-1',
+};
+const profile = { id: 'seller-1', organization_id: 'org-1', status: 'ACTIVE', data_environment: 'PRODUCTION' };
+const connection = {
+  id: 'connection-1', organization_id: 'org-1', seller_profile_id: 'seller-1',
+  credential_ciphertext: 'ciphertext', status: 'CONNECTED', verified_at: '2026-12-20T00:00:00.000Z',
+};
+const account = {
+  id: 'account-1', organization_id: 'org-1', seller_profile_id: 'seller-1',
+  marketplace: 'EBAY_UK', environment: 'PRODUCTION', is_demo: false, auth_status: 'CONNECTED',
+};
+
+test('allows a fully verified production seller mapping', () => {
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, account), true);
+});
+
+test('rejects cross-organization and cross-seller mappings', () => {
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, { ...account, organization_id: 'org-2' }), false);
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, { ...account, seller_profile_id: 'seller-2' }), false);
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, { ...connection, seller_profile_id: 'seller-2' }, account), false);
+});
+
+test('rejects unverified, inactive, demo and non-production records', () => {
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, { ...profile, status: 'INACTIVE' }, connection, account), false);
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, { ...profile, data_environment: 'SANDBOX' }, connection, account), false);
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, { ...connection, verified_at: null }, account), false);
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, { ...connection, status: 'DISABLED' }, account), false);
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, { ...account, is_demo: true }), false);
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, { ...account, environment: 'SANDBOX' }), false);
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, { ...account, marketplace: 'AMAZON_UK' }), false);
+});
