@@ -4,7 +4,7 @@ import { resolveSinglePackageTracking } from './royal-mail-tracking-matcher';
 import type { EbayFulfillmentLineItem } from './ebay-fulfillment-client';
 
 export type RoyalMailTrackingSyncPlan =
-  | { status: 'READY'; orderId: string; trackingNumber: string; shippedDate: string | null; lineItems: EbayFulfillmentLineItem[]; ebayUploadAllowed: boolean }
+  | { status: 'READY'; orderId: string; trackingNumber: string; shippedDate: string | null; lineItems: EbayFulfillmentLineItem[]; ebayUploadAllowed: boolean; ebayOrderFulfillmentStatus: 'FULFILLED' | 'NOT_STARTED' }
   | { status: 'MISSING_REFERENCE' | 'ORDER_REFERENCE_MISMATCH' | 'PAYMENT_NOT_CONFIRMED' | 'FULFILLMENT_REVIEW' | 'NOT_DISPATCHED' | 'TRACKING_NOT_AVAILABLE' | 'MULTI_PACKAGE_REVIEW' | 'INVALID_EBAY_LINE_ITEMS' };
 
 /**
@@ -51,5 +51,6 @@ export function planRoyalMailTrackingSync(
     shippedDate: resolution.shippedDate,
     lineItems: resolution.lineItems,
     ebayUploadAllowed: allNotStarted,
+    ebayOrderFulfillmentStatus: allFulfilled ? 'FULFILLED' : 'NOT_STARTED',
   };
 }

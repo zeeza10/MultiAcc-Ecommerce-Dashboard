@@ -44,15 +44,15 @@ export type RoyalMailPackageResolution =
 export function resolveSinglePackageTracking(
   royalMailOrder: RoyalMailOrder,
   ebayLineItems: unknown[],
-  allowManifestedTrackingForFulfilledOrder = false,
+  allowTrackingWithoutShippedOnForFulfilledOrder = false,
 ): RoyalMailPackageResolution {
   const shippedOn = typeof royalMailOrder.shippedOn === 'string' && Number.isFinite(Date.parse(royalMailOrder.shippedOn))
     ? royalMailOrder.shippedOn
     : null;
-  const manifestedOn = typeof royalMailOrder.manifestedOn === 'string' && Number.isFinite(Date.parse(royalMailOrder.manifestedOn))
-    ? royalMailOrder.manifestedOn
-    : null;
-  if (!shippedOn && !(allowManifestedTrackingForFulfilledOrder && manifestedOn)) {
+  // A tracking number may be present even when Click & Drop omits both
+  // shippedOn and manifestedOn. Only an authoritative, fully fulfilled eBay
+  // order may use this fallback; unfulfilled orders still require shippedOn.
+  if (!shippedOn && !allowTrackingWithoutShippedOnForFulfilledOrder) {
     return { status: 'NOT_DISPATCHED' };
   }
 

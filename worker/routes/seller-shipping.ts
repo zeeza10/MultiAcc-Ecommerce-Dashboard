@@ -198,7 +198,7 @@ export async function handleSellerShippingRoute(
 
   if (path === '/shipping/shipments' && request.method === 'GET') {
     const { data: shipments, error } = await admin.from('order_shipments')
-      .select('id,order_id,organization_id,seller_profile_id,royal_mail_connection_id,carrier,tracking_number,status,shipped_at,delivered_at,ebay_tracking_sync_status,ebay_tracking_sync_error')
+      .select('id,order_id,organization_id,seller_profile_id,royal_mail_connection_id,carrier,tracking_number,status,shipped_at,delivered_at,ebay_tracking_sync_status,ebay_tracking_sync_error,ebay_order_fulfillment_status')
       .eq('organization_id', org).eq('data_environment', 'PRODUCTION')
       .in('seller_profile_id', safeIds).order('shipped_at', { ascending: false }).limit(250);
     if (error) throw new Error('Seller shipments could not be loaded.');
