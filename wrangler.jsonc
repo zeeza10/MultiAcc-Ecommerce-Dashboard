@@ -42,6 +42,8 @@
   ],
   "vars": {
     "EBAY_PRODUCTION_OAUTH_ENABLED": "true",
+    "ROYAL_MAIL_TRACKING_SYNC_ENABLED": "true",
+    "ROYAL_MAIL_TRACKING_SYNC_ACCOUNT_ID": "516694da-ee53-4133-a0df-05b6e7ed2476",
     "SUPABASE_URL": "https://nmlwnezlsqystjrvszcd.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_nWi20G57zq7F1aryRHEIjg_UEcyrZeI"
   },
