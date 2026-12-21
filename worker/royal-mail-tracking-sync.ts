@@ -154,6 +154,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
         ? new Date(savedCursor.window_start_at)
         : new Date((savedCursor?.last_completed_at ? Date.parse(savedCursor.last_completed_at) : end.getTime()) - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
       const continuationToken = savedCursor?.continuation_token || undefined;
+      const mappingMetricsBefore = { ...summary };
       const page = await getRoyalMailOrdersPage(apiKey, {
         pageSize: PAGE_SIZE,
         startDateTime: startDate.toISOString(),
@@ -343,11 +344,30 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
         updated_at: new Date().toISOString(),
       }, { onConflict: 'mapping_id' });
       if (cursorWriteError) throw new Error('ROYAL_MAIL_CURSOR_WRITE_FAILED');
+      console.info('Royal Mail seller tracking sync metrics.', {
+        marketplaceAccountId: mapping.marketplace_account_id,
+        mappingId: mapping.id,
+        ordersRead: summary.ordersRead - mappingMetricsBefore.ordersRead,
+        shippedOrdersSeen: summary.shippedOrdersSeen - mappingMetricsBefore.shippedOrdersSeen,
+        imported: summary.shipmentsImported - mappingMetricsBefore.shipmentsImported,
+        alreadyImported: summary.alreadyImported - mappingMetricsBefore.alreadyImported,
+        heldForReview: summary.heldForReview - mappingMetricsBefore.heldForReview,
+        reauthorizationRequired: summary.reauthorizationRequired - mappingMetricsBefore.reauthorizationRequired,
+        ebayUploadsCreated: summary.ebayUploadsCreated - mappingMetricsBefore.ebayUploadsCreated,
+        ebayUploadsAlreadyPresent: summary.ebayUploadsAlreadyPresent - mappingMetricsBefore.ebayUploadsAlreadyPresent,
+        pagesRead: summary.pagesRead - mappingMetricsBefore.pagesRead,
+        mappingErrors: summary.mappingErrors - mappingMetricsBefore.mappingErrors,
+      });
     } catch (syncError) {
       summary.mappingErrors++;
       const safeCode = syncError instanceof Error && syncError.message.includes('EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED')
         ? 'WRITE_SCOPE_REQUIRED' : 'ROYAL_MAIL_SYNC_FAILED';
-      console.warn('Royal Mail seller sync failed safely.', { code: safeCode });
+      console.warn('Royal Mail seller sync failed safely.', {
+        marketplaceAccountId: mapping.marketplace_account_id,
+        mappingId: mapping.id,
+        mappingErrors: 1,
+        code: safeCode,
+      });
     } finally {
       apiKey = '';
       readToken = '';
