@@ -41,7 +41,7 @@ export function planRoyalMailTrackingSync(
     && ebayOrder.lineItems.every(item => item.lineItemFulfillmentStatus === 'FULFILLED');
   if (!allNotStarted && !allFulfilled) return { status: 'FULFILLMENT_REVIEW' };
 
-  const resolution = resolveSinglePackageTracking(royalMailOrder, ebayOrder.lineItems, allFulfilled);
+  const resolution = resolveSinglePackageTracking(royalMailOrder, ebayOrder.lineItems, true);
   if (resolution.status !== 'READY') return resolution;
 
   return {
