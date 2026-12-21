@@ -21,8 +21,10 @@ test('allows a fully verified production seller mapping', () => {
 });
 
 test('does not block Royal Mail import when eBay OAuth needs reconnection', () => {
-  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, { ...account, auth_status: 'EXPIRED' }), true);
-  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, { ...account, auth_status: 'DISCONNECTED' }), true);
+  const expiredAccount = { ...account, auth_status: 'EXPIRED' };
+  const disconnectedAccount = { ...account, auth_status: 'DISCONNECTED' };
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, expiredAccount), true);
+  assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, disconnectedAccount), true);
 });
 
 test('rejects cross-organization and cross-seller mappings', () => {
