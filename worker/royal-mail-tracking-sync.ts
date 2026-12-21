@@ -162,6 +162,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
       });
       summary.pagesRead++;
       summary.ordersRead += page.orders.length;
+      const mappingMetricsBefore = { ...summary };
       for (const royalOrder of page.orders) {
         if (!royalOrder.shippedOn) continue;
         summary.shippedOrdersSeen++;
@@ -343,6 +344,20 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
         updated_at: new Date().toISOString(),
       }, { onConflict: 'mapping_id' });
       if (cursorWriteError) throw new Error('ROYAL_MAIL_CURSOR_WRITE_FAILED');
+      console.info('Royal Mail seller tracking sync metrics.', {
+        marketplaceAccountId: mapping.marketplace_account_id,
+        mappingId: mapping.id,
+        ordersRead: summary.ordersRead - mappingMetricsBefore.ordersRead,
+        shippedOrdersSeen: summary.shippedOrdersSeen - mappingMetricsBefore.shippedOrdersSeen,
+        imported: summary.shipmentsImported - mappingMetricsBefore.shipmentsImported,
+        alreadyImported: summary.alreadyImported - mappingMetricsBefore.alreadyImported,
+        heldForReview: summary.heldForReview - mappingMetricsBefore.heldForReview,
+        reauthorizationRequired: summary.reauthorizationRequired - mappingMetricsBefore.reauthorizationRequired,
+        ebayUploadsCreated: summary.ebayUploadsCreated - mappingMetricsBefore.ebayUploadsCreated,
+        ebayUploadsAlreadyPresent: summary.ebayUploadsAlreadyPresent - mappingMetricsBefore.ebayUploadsAlreadyPresent,
+        pagesRead: summary.pagesRead - mappingMetricsBefore.pagesRead,
+        mappingErrors: summary.mappingErrors - mappingMetricsBefore.mappingErrors,
+      });
     } catch (syncError) {
       summary.mappingErrors++;
       const safeCode = syncError instanceof Error && syncError.message.includes('EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED')
