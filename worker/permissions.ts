@@ -56,7 +56,7 @@ export const permissionByRoute = (method: string, path: string): string | null |
   if (method === 'POST' && /^\/returns\/[^/]+\/disposition$/.test(path)) return 'returns.manage';
   if (method === 'GET' && /^\/shipping\/(seller-profiles|royal-mail-connections|account-mappings|shipments)$/.test(path)) return 'marketplace.view';
   if (method === 'POST' && /^\/shipping\/royal-mail-connections\/[^/]+\/verify$/.test(path)) return 'marketplace.manage';
-  if (method === 'POST' && /^\/shipping\/(seller-profiles|royal-mail-connections|account-mappings|manual-tracking|assign-ebay-account|seller-members)$/.test(path)) return 'marketplace.manage';
+  if (method === 'POST' && /^\/shipping\/(seller-profiles|royal-mail-connections|account-mappings|assign-ebay-account|seller-members)$/.test(path)) return 'marketplace.manage';
   if (method === 'POST' && /^\/shipping\/shipments\/[^/]+\/upload-ebay$/.test(path)) return 'marketplace.manage';
   if (method === 'GET' && path === '/3pl/clients') return 'fulfilment.view';
   if (method === 'GET' && path === '/3pl/storage-snapshots') return 'fulfilment.view';
