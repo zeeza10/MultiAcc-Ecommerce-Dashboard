@@ -321,7 +321,6 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             else summary.heldForReview++;
           }
         }
-      }
       const { error: cursorWriteError } = await admin.from('royal_mail_sync_cursors').upsert({
         mapping_id: mapping.id,
         organization_id: mapping.organization_id,
