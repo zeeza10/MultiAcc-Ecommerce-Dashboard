@@ -460,7 +460,7 @@ async function syncSellerOrders(account: any, env: WorkerEnv, progress: EbaySync
         // order. Re-seeing an existing order must not create fresh exceptions.
         const items = lineResult.items;
         const payload = {
-          external_order_id: externalId, order_number: `EB-${account.id.slice(0, 6)}-${externalId}`,
+          external_order_id: externalId, order_number: externalId,
           customer_name: String(shipping?.fullName || order.buyer?.username || 'eBay buyer').slice(0, 160), customer_email: null,
           shipping_address: { name: shipping?.fullName || null, addressLine1: address.addressLine1 || null, addressLine2: address.addressLine2 || null, city: address.city || null, stateOrProvince: address.stateOrProvince || null, postalCode: address.postalCode || null, countryCode: address.countryCode || null },
           status: orderStatus(order.orderFulfillmentStatus, order.orderPaymentStatus),
