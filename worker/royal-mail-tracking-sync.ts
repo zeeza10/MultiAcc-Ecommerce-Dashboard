@@ -362,7 +362,12 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
       summary.mappingErrors++;
       const safeCode = syncError instanceof Error && syncError.message.includes('EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED')
         ? 'WRITE_SCOPE_REQUIRED' : 'ROYAL_MAIL_SYNC_FAILED';
-      console.warn('Royal Mail seller sync failed safely.', { code: safeCode });
+      console.warn('Royal Mail seller sync failed safely.', {
+        marketplaceAccountId: mapping.marketplace_account_id,
+        mappingId: mapping.id,
+        mappingErrors: 1,
+        code: safeCode,
+      });
     } finally {
       apiKey = '';
       readToken = '';
