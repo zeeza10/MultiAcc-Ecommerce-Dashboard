@@ -30,6 +30,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   onNavigate,
 }) => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
@@ -66,6 +67,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
     try {
       const res = await api.getNotifications();
       setNotifications(res.notifications);
+      setTotalCount(res.totalCount || res.notifications.length);
     } catch (err) {
       console.error('Failed to load notifications:', err);
     } finally {
@@ -143,8 +145,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 tracking-tight">Live eBay Order Notifications <span className="text-sm font-medium text-gray-500">({notifications.length})</span></h1>
-          <p className="text-xs text-gray-500">Only verified new orders imported from connected live eBay seller accounts are shown here. Legacy and unverified alerts are hidden.</p>
+          <h1 className="text-xl font-bold text-gray-900 tracking-tight">Live eBay Order Notifications <span className="text-sm font-medium text-gray-500">({totalCount.toLocaleString()})</span></h1>
+          <p className="text-xs text-gray-500">Showing the latest {notifications.length.toLocaleString()} of {totalCount.toLocaleString()} verified live eBay order notifications. Legacy and unverified alerts are hidden.</p>
         </div>
         <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
           <button type="button" onClick={pushEnabled ? handleDisablePush : handleEnablePush} disabled={pushBusy}
