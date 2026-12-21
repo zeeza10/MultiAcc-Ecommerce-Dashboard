@@ -179,29 +179,22 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             ? royalOrder.packages[0]?.trackingNumber
             : royalOrder.packages?.length ? null : royalOrder.trackingNumber) || '';
 
-          // Read-only diagnostics for manifested Click & Drop orders that the
-          // current dispatch gate would skip. Log counts only; never identifiers
-          // or tracking values. Do not treat manifestedOn as shippedOn.
-          if (!royalOrder.shippedOn) {
+          // Royal Mail may expose a manifest timestamp and tracking number
+          // without shippedOn. Keep that distinct from a confirmed dispatch:
+          // only continue to eBay lookup when the exact reference and tracking
+          // data exist; the planner will allow it only if eBay is already fully
+          // fulfilled. Never substitute manifestedOn for shippedOn.
+          const missingShippedOn = !royalOrder.shippedOn;
+          if (missingShippedOn) {
             summary.ordersMissingShippedOn++;
             if (royalOrder.manifestedOn && tracking.trim() && reference) {
               summary.manifestedWithTrackingMissingShippedOn++;
-              const { data: diagnosticMatches, error: diagnosticError } = await admin.from('orders')
-                .select('id,external_order_id')
-                .eq('organization_id', mapping.organization_id)
-                .eq('marketplace_account_id', account!.id)
-                .eq('sales_source', 'EBAY')
-                .eq('data_environment', 'PRODUCTION')
-                .eq('external_order_id', reference)
-                .limit(2);
-              if (!diagnosticError && diagnosticMatches?.length === 1 &&
-                  diagnosticMatches[0].external_order_id === reference) {
-                summary.exactLocalOrderMatchesMissingShippedOn++;
-              }
+            } else {
+              continue;
             }
-            continue;
+          } else {
+            summary.shippedOrdersSeen++;
           }
-          summary.shippedOrdersSeen++;
           if (!reference || !tracking.trim()) {
             summary.heldForReview++;
             continue;
@@ -217,8 +210,12 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             .eq('external_order_id', reference)
             .limit(2);
           if (localError || !localOrders || localOrders.length !== 1 ||
-              localOrders[0].external_order_id !== reference ||
-              (localOrders[0].tracking_number && localOrders[0].tracking_number !== tracking.trim())) {
+              localOrders[0].external_order_id !== reference) {
+            summary.heldForReview++;
+            continue;
+          }
+          if (missingShippedOn) summary.exactLocalOrderMatchesMissingShippedOn++;
+          if (localOrders[0].tracking_number && localOrders[0].tracking_number !== tracking.trim()) {
             summary.heldForReview++;
             continue;
           }
@@ -334,6 +331,13 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
               ebay_tracking_sync_status: 'NOT_REQUESTED',
               ebay_tracking_sync_error: null,
             }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
+            continue;
+          }
+          // eBay writes require a real Royal Mail dispatch timestamp. A
+          // manifest-only record is imported locally only for already-fulfilled
+          // eBay orders, so it must never reach this upload path.
+          if (!plan.shippedDate) {
+            summary.heldForReview++;
             continue;
           }
 
