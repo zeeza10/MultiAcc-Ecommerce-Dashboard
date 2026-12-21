@@ -367,7 +367,7 @@ export const api = {
 
   // System
   getAuditLogs: () => request<{ logs: AuditLogEntry[] }>('/audit-logs'),
-  getNotifications: () => request<{ notifications: NotificationItem[] }>('/notifications'),
+  getNotifications: () => request<{ notifications: NotificationItem[]; totalCount: number; unreadCount: number }>('/notifications'),
   dismissNotification: (id: string) =>
     request<{ success: boolean }>(`/notifications/${id}/dismiss`, { method: 'POST' }),
   markNotificationsRead: () =>
