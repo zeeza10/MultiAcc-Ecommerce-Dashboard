@@ -78,9 +78,13 @@ test('allows already-fulfilled orders for local tracking import without eBay wri
   });
 });
 
-test('imports tracking without Royal Mail timestamps only when eBay is already fully fulfilled', () => {
+test('imports provider tracking without a dispatch timestamp but does not invent an eBay shipped date', () => {
   const trackingWithoutDispatchTimestamp = { ...royalMailOrder, shippedOn: null, manifestedOn: null };
-  assert.deepEqual(planRoyalMailTrackingSync(trackingWithoutDispatchTimestamp, ebayOrder), { status: 'NOT_DISPATCHED' });
+  assert.deepEqual(planRoyalMailTrackingSync(trackingWithoutDispatchTimestamp, ebayOrder), {
+    status: 'READY', orderId: 'EBAY-ORDER-1', trackingNumber: 'RM123456789GB', shippedDate: null,
+    lineItems: [{ lineItemId: 'LINE-1', quantity: 2 }, { lineItemId: 'LINE-2', quantity: 1 }],
+    ebayUploadAllowed: true, ebayOrderFulfillmentStatus: 'NOT_STARTED',
+  });
 
   const fulfilled = {
     ...ebayOrder,
@@ -117,11 +121,7 @@ test('requires order-level and line-level fulfillment states to be consistently 
   }
 });
 
-test('holds unshipped orders, missing tracking, and multi-package orders', () => {
-  assert.deepEqual(
-    planRoyalMailTrackingSync({ ...royalMailOrder, shippedOn: null }, ebayOrder),
-    { status: 'NOT_DISPATCHED' },
-  );
+test('holds missing tracking and multi-package orders, but preserves provider tracking without shippedOn', () => {
   assert.deepEqual(
     planRoyalMailTrackingSync({ ...royalMailOrder, trackingNumber: null, packages: [] }, ebayOrder),
     { status: 'TRACKING_NOT_AVAILABLE' },
