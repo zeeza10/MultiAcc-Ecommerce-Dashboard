@@ -4,7 +4,7 @@ import { resolveSinglePackageTracking } from './royal-mail-tracking-matcher';
 import type { EbayFulfillmentLineItem } from './ebay-fulfillment-client';
 
 export type RoyalMailTrackingSyncPlan =
-  | { status: 'READY'; orderId: string; trackingNumber: string; shippedDate: string; lineItems: EbayFulfillmentLineItem[] }
+  | { status: 'READY'; orderId: string; trackingNumber: string; shippedDate: string; lineItems: EbayFulfillmentLineItem[]; ebayUploadAllowed: boolean }
   | { status: 'MISSING_REFERENCE' | 'ORDER_REFERENCE_MISMATCH' | 'PAYMENT_NOT_CONFIRMED' | 'FULFILLMENT_REVIEW' | 'NOT_DISPATCHED' | 'TRACKING_NOT_AVAILABLE' | 'MULTI_PACKAGE_REVIEW' | 'INVALID_EBAY_LINE_ITEMS' };
 
 /**
@@ -30,13 +30,16 @@ export function planRoyalMailTrackingSync(
     return { status: 'PAYMENT_NOT_CONFIRMED' };
   }
 
-  // Require both order-level and every line-level state to be explicitly
-  // undispatched. Unknown, partial, or fulfilled orders are held for review.
-  if (ebayOrder.orderFulfillmentStatus !== 'NOT_STARTED'
-    || !ebayOrder.lineItems.length
-    || ebayOrder.lineItems.some(item => item.lineItemFulfillmentStatus !== 'NOT_STARTED')) {
-    return { status: 'FULFILLMENT_REVIEW' };
-  }
+  // Click & Drop is commonly dispatched after the seller has already marked
+  // the eBay order shipped. In that case eBay reports FULFILLED even when the
+  // local order has no tracking. Import Royal Mail tracking locally, but do not
+  // attempt a second eBay fulfillment write. Unknown/partial states stay held.
+  if (!ebayOrder.lineItems.length) return { status: 'FULFILLMENT_REVIEW' };
+  const allNotStarted = ebayOrder.orderFulfillmentStatus === 'NOT_STARTED'
+    && ebayOrder.lineItems.every(item => item.lineItemFulfillmentStatus === 'NOT_STARTED');
+  const allFulfilled = ebayOrder.orderFulfillmentStatus === 'FULFILLED'
+    && ebayOrder.lineItems.every(item => item.lineItemFulfillmentStatus === 'FULFILLED');
+  if (!allNotStarted && !allFulfilled) return { status: 'FULFILLMENT_REVIEW' };
 
   const resolution = resolveSinglePackageTracking(royalMailOrder, ebayOrder.lineItems);
   if (resolution.status !== 'READY') return resolution;
@@ -47,5 +50,6 @@ export function planRoyalMailTrackingSync(
     trackingNumber: resolution.trackingNumber,
     shippedDate: resolution.shippedDate,
     lineItems: resolution.lineItems,
+    ebayUploadAllowed: allNotStarted,
   };
 }
