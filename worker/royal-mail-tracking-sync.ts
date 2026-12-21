@@ -317,10 +317,11 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             if (upload.status === 'CREATED') summary.ebayUploadsCreated++;
             else summary.ebayUploadsAlreadyPresent++;
           } else {
-            const requiresAuth = upload.code === 'AUTH_REQUIRED' || upload.code === 'WRITE_SCOPE_REQUIRED';
+            const failureCode = upload.status === 'FAILED' ? upload.code : 'EXISTING_FULFILLMENT_CONFLICT';
+            const requiresAuth = failureCode === 'AUTH_REQUIRED' || failureCode === 'WRITE_SCOPE_REQUIRED';
             await admin.from('order_shipments').update({
               ebay_tracking_sync_status: requiresAuth ? 'REAUTH_REQUIRED' : 'FAILED',
-              ebay_tracking_sync_error: upload.code,
+              ebay_tracking_sync_error: failureCode,
             }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
             if (requiresAuth) summary.reauthorizationRequired++;
             else summary.heldForReview++;
