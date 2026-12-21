@@ -328,7 +328,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
           // user action from the shipment row; the scheduled worker never writes
           // a fulfillment to eBay.
           await admin.from('order_shipments').update({
-            ebay_tracking_sync_status: plan.ebayUploadAllowed ? 'PENDING' : 'NOT_REQUIRED',
+            ebay_tracking_sync_status: 'PENDING',
             ebay_tracking_sync_error: null,
           }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
         }

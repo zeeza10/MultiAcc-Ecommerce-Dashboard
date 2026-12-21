@@ -256,17 +256,9 @@ export async function handleSellerShippingRoute(
     if (ebayOrder.order.orderPaymentStatus !== 'PAID') return json({ error: 'The eBay order is not confirmed as paid.' }, 409);
     const allFulfilled = ebayOrder.order.orderFulfillmentStatus === 'FULFILLED' &&
       ebayOrder.order.lineItems.every(item => item.lineItemFulfillmentStatus === 'FULFILLED');
-    if (allFulfilled) {
-      await admin.from('order_shipments').update({
-        ebay_order_fulfillment_status: 'FULFILLED',
-        ebay_tracking_sync_status: 'NOT_REQUIRED',
-        ebay_tracking_sync_error: null,
-      }).eq('id', shipment.id).eq('organization_id', org);
-      return json({ error: 'eBay already marks this order fulfilled. A second fulfillment was not created.' }, 409);
-    }
     const allNotStarted = ebayOrder.order.orderFulfillmentStatus === 'NOT_STARTED' &&
       ebayOrder.order.lineItems.every(item => item.lineItemFulfillmentStatus === 'NOT_STARTED');
-    if (!allNotStarted || !ebayOrder.order.lineItems.length) {
+    if ((!allNotStarted && !allFulfilled) || !ebayOrder.order.lineItems.length) {
       return json({ error: 'The eBay fulfillment state needs review. No tracking was uploaded.' }, 409);
     }
     let writeToken: string;
@@ -284,11 +276,13 @@ export async function handleSellerShippingRoute(
       writeToken, ebayOrder.order.orderId, shipment.tracking_number,
       ebayOrder.order.lineItems.map(item => ({ lineItemId: item.lineItemId, quantity: item.quantity })),
       shipment.shipped_at,
+      fetch,
+      allFulfilled,
     );
     if (upload.status === 'CREATED' || upload.status === 'ALREADY_EXISTS') {
       const { error: updateError } = await admin.from('order_shipments').update({
         ebay_fulfillment_id: upload.fulfillmentId,
-        ebay_order_fulfillment_status: 'NOT_STARTED',
+        ebay_order_fulfillment_status: allFulfilled ? 'FULFILLED' : 'NOT_STARTED',
         ebay_tracking_sync_status: 'SUCCESS',
         ebay_tracking_sync_error: null,
         tracking_last_synced_at: new Date().toISOString(),

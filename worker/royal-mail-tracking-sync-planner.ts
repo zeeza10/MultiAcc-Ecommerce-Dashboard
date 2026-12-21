@@ -50,7 +50,7 @@ export function planRoyalMailTrackingSync(
     trackingNumber: resolution.trackingNumber,
     shippedDate: resolution.shippedDate,
     lineItems: resolution.lineItems,
-    ebayUploadAllowed: allNotStarted,
+    ebayUploadAllowed: true,
     ebayOrderFulfillmentStatus: allFulfilled ? 'FULFILLED' : 'NOT_STARTED',
   };
 }

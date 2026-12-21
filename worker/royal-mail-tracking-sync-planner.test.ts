@@ -73,7 +73,7 @@ test('allows already-fulfilled orders for local tracking import without eBay wri
       { lineItemId: 'LINE-1', quantity: 2 },
       { lineItemId: 'LINE-2', quantity: 1 },
     ],
-    ebayUploadAllowed: false,
+    ebayUploadAllowed: true,
     ebayOrderFulfillmentStatus: 'FULFILLED',
   });
 });
