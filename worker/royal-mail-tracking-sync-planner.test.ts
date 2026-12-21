@@ -76,16 +76,16 @@ test('allows already-fulfilled orders for local tracking import without eBay wri
   });
 });
 
-test('imports manifest-only tracking locally only when eBay is already fully fulfilled', () => {
-  const manifestedOnly = { ...royalMailOrder, shippedOn: null, manifestedOn: '2026-12-16T11:00:00Z' };
-  assert.deepEqual(planRoyalMailTrackingSync(manifestedOnly, ebayOrder), { status: 'NOT_DISPATCHED' });
+test('imports tracking without Royal Mail timestamps only when eBay is already fully fulfilled', () => {
+  const trackingWithoutDispatchTimestamp = { ...royalMailOrder, shippedOn: null, manifestedOn: null };
+  assert.deepEqual(planRoyalMailTrackingSync(trackingWithoutDispatchTimestamp, ebayOrder), { status: 'NOT_DISPATCHED' });
 
   const fulfilled = {
     ...ebayOrder,
     orderFulfillmentStatus: 'FULFILLED',
     lineItems: ebayOrder.lineItems.map(item => ({ ...item, lineItemFulfillmentStatus: 'FULFILLED' })),
   };
-  assert.deepEqual(planRoyalMailTrackingSync(manifestedOnly, fulfilled), {
+  assert.deepEqual(planRoyalMailTrackingSync(trackingWithoutDispatchTimestamp, fulfilled), {
     status: 'READY',
     orderId: 'EBAY-ORDER-1',
     trackingNumber: 'RM123456789GB',
