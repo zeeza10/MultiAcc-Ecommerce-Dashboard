@@ -75,15 +75,17 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
     mappingErrors: 0,
   };
   if (env.ROYAL_MAIL_TRACKING_SYNC_ENABLED !== 'true') return summary;
-  // Production sync is intentionally restricted to the explicitly selected eBay seller account.
-  if (!env.ROYAL_MAIL_TRACKING_SYNC_ACCOUNT_ID) return summary;
+  // Production sync is restricted to an explicit comma-separated allowlist of eBay seller accounts.
+  const allowedAccountIds = new Set((env.ROYAL_MAIL_TRACKING_SYNC_ACCOUNT_IDS || '')
+    .split(',').map((id) => id.trim()).filter(Boolean));
+  if (!allowedAccountIds.size) return summary;
   if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY || !env.EBAY_TOKEN_ENCRYPTION_KEY) return summary;
 
   const admin = createServiceClient(env);
   const { data: mappings, error } = await admin.from('seller_shipping_account_mappings')
     .select('id,organization_id,seller_profile_id,marketplace_account_id,royal_mail_connection_id')
     .eq('status', 'ACTIVE')
-    .eq('marketplace_account_id', env.ROYAL_MAIL_TRACKING_SYNC_ACCOUNT_ID)
+    .in('marketplace_account_id', Array.from(allowedAccountIds))
     .order('id', { ascending: true });
   if (error) {
     console.warn('Royal Mail tracking sync could not load mappings.');
