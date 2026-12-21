@@ -26,7 +26,7 @@ test('does not duplicate an existing matching tracking number', async () => {
   let postCalled = false;
   const result = await uploadEbayShippingTracking('token', 'ORDER-1', 'RM123456789GB', lineItems, shippedDate, async (_input, init) => {
     if (init?.method === 'POST') postCalled = true;
-    return Response.json({ fulfillments: [{ fulfillmentId: 'FUL-EXISTING', trackingNumber: 'RM123456789GB' }] });
+    return Response.json({ fulfillments: [{ fulfillmentId: 'FUL-EXISTING', shipmentTrackingNumber: 'RM123456789GB', lineItems: [{ lineItemId: 'line-1', quantity: 1 }] }] });
   });
   assert.deepEqual(result, { status: 'ALREADY_EXISTS', fulfillmentId: 'FUL-EXISTING' });
   assert.equal(postCalled, false);
@@ -36,8 +36,33 @@ test('does not add a second fulfillment when another tracking number already exi
   let postCalled = false;
   const result = await uploadEbayShippingTracking('token', 'ORDER-1', 'RM-NEW', lineItems, shippedDate, async (_input, init) => {
     if (init?.method === 'POST') postCalled = true;
-    return Response.json({ fulfillments: [{ trackingNumber: 'OTHER-TRACKING' }] });
+    return Response.json({ fulfillments: [{ shipmentTrackingNumber: 'OTHER-TRACKING', lineItems: [{ lineItemId: 'line-1', quantity: 1 }] }] });
   });
+  assert.deepEqual(result, { status: 'EXISTING_FULFILLMENT_CONFLICT' });
+  assert.equal(postCalled, false);
+});
+
+test('corrects tracking on the same existing package only when explicitly authorized', async () => {
+  const methods: string[] = [];
+  const result = await uploadEbayShippingTracking('token', 'ORDER-1', 'RM-NEW', lineItems, shippedDate, async (_input, init) => {
+    methods.push(String(init?.method));
+    if (init?.method === 'GET') return Response.json({
+      fulfillments: [{ fulfillmentId: 'FUL-EXISTING', shipmentTrackingNumber: 'RM-OLD', lineItems: [{ lineItemId: 'line-1', quantity: 1 }] }],
+    });
+    return new Response(null, { status: 201, headers: { Location: 'https://api.ebay.com/sell/fulfillment/v1/order/x/shipping_fulfillment/FUL-UPDATED' } });
+  }, true);
+  assert.deepEqual(methods, ['GET', 'POST']);
+  assert.deepEqual(result, { status: 'CREATED', fulfillmentId: 'FUL-UPDATED' });
+});
+
+test('does not correct a fulfillment when its line-item package differs', async () => {
+  let postCalled = false;
+  const result = await uploadEbayShippingTracking('token', 'ORDER-1', 'RM-NEW', lineItems, shippedDate, async (_input, init) => {
+    if (init?.method === 'POST') postCalled = true;
+    return Response.json({
+      fulfillments: [{ shipmentTrackingNumber: 'RM-OLD', lineItems: [{ lineItemId: 'different-line', quantity: 1 }] }],
+    });
+  }, true);
   assert.deepEqual(result, { status: 'EXISTING_FULFILLMENT_CONFLICT' });
   assert.equal(postCalled, false);
 });
