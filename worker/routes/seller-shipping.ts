@@ -1,6 +1,9 @@
 import type { AuthContext, WorkerEnv } from '../types';
 import { json } from '../http';
 import { createServiceClient, encryptEbayValue } from '../ebay-security';
+import { getEbayOrderForTracking } from '../ebay-order-lookup';
+import { uploadEbayShippingTracking } from '../ebay-fulfillment-client';
+import { getSellerAccessTokenForRoyalMailRead, getSellerAccessTokenForTracking } from './marketplace';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const clean = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -209,6 +212,89 @@ export async function handleSellerShippingRoute(
     if (orderError) throw new Error('Shipment order details could not be loaded.');
     const byId = new Map((orders || []).map(row => [row.id, row]));
     return json({ shipments: (shipments || []).map(row => ({ ...row, order: byId.get(row.order_id) || null })) });
+  }
+
+  const uploadMatch = path.match(/^\/shipping\/shipments\/([0-9a-f-]{36})\/upload-ebay$/i);
+  if (uploadMatch && request.method === 'POST') {
+    const shipmentId = uploadMatch[1];
+    const { data: shipment, error: shipmentError } = await admin.from('order_shipments')
+      .select('id,organization_id,order_id,seller_profile_id,royal_mail_connection_id,tracking_number,shipped_at,ebay_tracking_sync_status,royal_mail_order_reference,ebay_order_fulfillment_status')
+      .eq('id', shipmentId).eq('organization_id', org).eq('data_environment', 'PRODUCTION')
+      .in('seller_profile_id', safeIds).maybeSingle();
+    if (shipmentError || !shipment) return json({ error: 'Royal Mail shipment was not found in this workspace.' }, 404);
+    if (!(await canManageSeller(auth, admin, shipment.seller_profile_id))) return json({ error: 'Seller shipping management permission is required.' }, 403);
+    if (shipment.carrier && shipment.carrier !== 'ROYAL_MAIL') return json({ error: 'Only Royal Mail tracking can be uploaded from this action.' }, 400);
+    if (!shipment.tracking_number || !shipment.royal_mail_order_reference || !shipment.shipped_at) {
+      return json({ error: 'This shipment is missing its verified Royal Mail reference, tracking number or dispatch date.' }, 409);
+    }
+    const { data: order, error: orderError } = await admin.from('orders')
+      .select('id,external_order_id,marketplace_account_id,sales_source,data_environment')
+      .eq('id', shipment.order_id).eq('organization_id', org).maybeSingle();
+    if (orderError || !order || order.data_environment !== 'PRODUCTION' || order.sales_source !== 'EBAY' ||
+        !order.marketplace_account_id || order.external_order_id !== shipment.royal_mail_order_reference) {
+      return json({ error: 'The Royal Mail reference does not exactly match this Production eBay order.' }, 409);
+    }
+    const [accountResult, mappingResult] = await Promise.all([
+      admin.from('marketplace_accounts')
+        .select('id,organization_id,seller_profile_id,marketplace,environment,is_demo,auth_status')
+        .eq('id', order.marketplace_account_id).eq('organization_id', org).maybeSingle(),
+      admin.from('seller_shipping_account_mappings')
+        .select('id').eq('organization_id', org).eq('seller_profile_id', shipment.seller_profile_id)
+        .eq('marketplace_account_id', order.marketplace_account_id)
+        .eq('royal_mail_connection_id', shipment.royal_mail_connection_id)
+        .eq('status', 'ACTIVE').maybeSingle(),
+    ]);
+    const account = accountResult.data;
+    if (accountResult.error || mappingResult.error || !account || !mappingResult.data ||
+        account.seller_profile_id !== shipment.seller_profile_id || account.environment !== 'PRODUCTION' ||
+        account.is_demo || account.auth_status !== 'CONNECTED') {
+      return json({ error: 'The eBay account and Royal Mail seller mapping could not be verified.' }, 409);
+    }
+    const readToken = await getSellerAccessTokenForRoyalMailRead(env, account);
+    const ebayOrder = await getEbayOrderForTracking(readToken, order.external_order_id);
+    if (ebayOrder.status !== 'FOUND') return json({ error: 'The current eBay order could not be verified. No tracking was uploaded.' }, 409);
+    if (ebayOrder.order.orderPaymentStatus !== 'PAID') return json({ error: 'The eBay order is not confirmed as paid.' }, 409);
+    const allFulfilled = ebayOrder.order.orderFulfillmentStatus === 'FULFILLED' &&
+      ebayOrder.order.lineItems.every(item => item.lineItemFulfillmentStatus === 'FULFILLED');
+    if (allFulfilled) {
+      await admin.from('order_shipments').update({
+        ebay_order_fulfillment_status: 'FULFILLED',
+        ebay_tracking_sync_status: 'NOT_REQUIRED',
+        ebay_tracking_sync_error: null,
+      }).eq('id', shipment.id).eq('organization_id', org);
+      return json({ error: 'eBay already marks this order fulfilled. A second fulfillment was not created.' }, 409);
+    }
+    const allNotStarted = ebayOrder.order.orderFulfillmentStatus === 'NOT_STARTED' &&
+      ebayOrder.order.lineItems.every(item => item.lineItemFulfillmentStatus === 'NOT_STARTED');
+    if (!allNotStarted || !ebayOrder.order.lineItems.length) {
+      return json({ error: 'The eBay fulfillment state needs review. No tracking was uploaded.' }, 409);
+    }
+    const writeToken = await getSellerAccessTokenForTracking(env, account);
+    const upload = await uploadEbayShippingTracking(
+      writeToken, ebayOrder.order.orderId, shipment.tracking_number,
+      ebayOrder.order.lineItems.map(item => ({ lineItemId: item.lineItemId, quantity: item.quantity })),
+      shipment.shipped_at,
+    );
+    if (upload.status === 'CREATED' || upload.status === 'ALREADY_EXISTS') {
+      const { error: updateError } = await admin.from('order_shipments').update({
+        ebay_fulfillment_id: upload.fulfillmentId,
+        ebay_order_fulfillment_status: 'NOT_STARTED',
+        ebay_tracking_sync_status: 'SUCCESS',
+        ebay_tracking_sync_error: null,
+        tracking_last_synced_at: new Date().toISOString(),
+      }).eq('id', shipment.id).eq('organization_id', org);
+      if (updateError) return json({ error: 'eBay accepted the tracking, but the local confirmation could not be saved. Refresh before retrying.' }, 503);
+      await admin.from('orders').update({ carrier: 'ROYAL_MAIL', tracking_number: shipment.tracking_number })
+        .eq('id', order.id).eq('organization_id', org);
+      return json({ success: true, status: upload.status, shipmentId: shipment.id });
+    }
+    const code = upload.status === 'FAILED' ? upload.code : 'EXISTING_FULFILLMENT_CONFLICT';
+    const reauth = code === 'AUTH_REQUIRED' || code === 'WRITE_SCOPE_REQUIRED';
+    await admin.from('order_shipments').update({
+      ebay_tracking_sync_status: reauth ? 'REAUTH_REQUIRED' : 'FAILED',
+      ebay_tracking_sync_error: code,
+    }).eq('id', shipment.id).eq('organization_id', org);
+    return json({ error: reauth ? 'Reconnect this eBay seller with Fulfillment write permission, then retry.' : 'eBay did not accept this tracking. No existing fulfillment was overwritten.', code }, 409);
   }
 
   if (path === '/shipping/manual-tracking' && request.method === 'POST') {
