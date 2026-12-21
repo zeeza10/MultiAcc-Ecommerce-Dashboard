@@ -21,7 +21,7 @@ type Connection = {
 };
 type Account = {
   id: string; organization_id: string; seller_profile_id: string | null;
-  marketplace: string; environment: string; is_demo: boolean; auth_status: string;
+  marketplace: string; environment: string; is_demo: boolean;
 };
 
 export type RoyalMailTrackingSyncSummary = {
@@ -60,8 +60,7 @@ export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: Se
     profile.status === 'ACTIVE' && profile.data_environment === 'PRODUCTION' &&
     connection.status === 'CONNECTED' && Boolean(connection.verified_at) &&
     ['EBAY_UK', 'EBAY_US', 'EBAY_DE'].includes(account.marketplace) &&
-    account.environment === 'PRODUCTION' && account.is_demo === false &&
-    account.auth_status === 'CONNECTED'
+    account.environment === 'PRODUCTION' && account.is_demo === false
   );
 }
 
@@ -121,7 +120,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
       admin.from('royal_mail_connections').select('id,organization_id,seller_profile_id,credential_ciphertext,status,verified_at')
         .eq('id', mapping.royal_mail_connection_id).eq('organization_id', mapping.organization_id)
         .eq('seller_profile_id', mapping.seller_profile_id).maybeSingle(),
-      admin.from('marketplace_accounts').select('id,organization_id,seller_profile_id,marketplace,environment,is_demo,auth_status')
+      admin.from('marketplace_accounts').select('id,organization_id,seller_profile_id,marketplace,environment,is_demo')
         .eq('id', mapping.marketplace_account_id).eq('organization_id', mapping.organization_id)
         .eq('seller_profile_id', mapping.seller_profile_id).maybeSingle(),
     ]);
