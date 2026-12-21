@@ -84,9 +84,8 @@ export function resolveSinglePackageTracking(
   return {
     status: 'READY',
     trackingNumber: trackingNumber.trim(),
-    // A manifest date is not a dispatch date. Keep shippedDate null when
-    // eBay's authoritative state is already fully fulfilled and Click & Drop
-    // supplies tracking + a manifest timestamp but omits shippedOn.
+    // A manifest date is not a dispatch date. Never fabricate shippedDate;
+    // preserve it as null until Click & Drop supplies a real shippedOn value.
     shippedDate: shippedOn ? new Date(shippedOn).toISOString() : null,
     lineItems,
   };
