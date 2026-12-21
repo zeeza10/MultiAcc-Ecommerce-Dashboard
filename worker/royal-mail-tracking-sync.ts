@@ -137,7 +137,9 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
     let readToken = '';
     try {
       apiKey = await decryptEbayValue(connection!.credential_ciphertext, env);
-      readToken = await getSellerAccessTokenForRoyalMailRead(env, account!);
+      // Royal Mail ingestion must not depend on eBay OAuth being available.
+      // eBay read access is attempted lazily per matched order; failure leaves
+      // the shipment locally visible with UNKNOWN fulfilment and no upload permission.
       const { data: savedCursor, error: cursorReadError } = await admin.from('royal_mail_sync_cursors')
         .select('window_start_at,window_end_at,continuation_token,last_completed_at')
         .eq('mapping_id', mapping.id).eq('organization_id', mapping.organization_id).maybeSingle();
@@ -226,6 +228,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             ebayOrderFulfillmentStatus?: 'FULFILLED' | 'NOT_STARTED' | 'UNKNOWN';
           };
           try {
+            if (!readToken) readToken = await getSellerAccessTokenForRoyalMailRead(env, account!);
             const ebayLookup = await getEbayOrderForTracking(readToken, reference);
             if (ebayLookup.status === 'FOUND') {
               const candidate = planRoyalMailTrackingSync(royalOrder, ebayLookup.order);
