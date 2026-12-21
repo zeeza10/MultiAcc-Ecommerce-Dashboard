@@ -30,6 +30,9 @@ export type RoyalMailTrackingSyncSummary = {
   mappingsChecked: number;
   ordersRead: number;
   shippedOrdersSeen: number;
+  ordersMissingShippedOn: number;
+  manifestedWithTrackingMissingShippedOn: number;
+  exactLocalOrderMatchesMissingShippedOn: number;
   shipmentsImported: number;
   alreadyImported: number;
   ebayUploadsCreated: number;
@@ -69,7 +72,9 @@ export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: Se
  */
 export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise<RoyalMailTrackingSyncSummary> {
   const summary: RoyalMailTrackingSyncSummary = {
-    mappingsChecked: 0, ordersRead: 0, shippedOrdersSeen: 0, shipmentsImported: 0,
+    mappingsChecked: 0, ordersRead: 0, shippedOrdersSeen: 0,
+    ordersMissingShippedOn: 0, manifestedWithTrackingMissingShippedOn: 0,
+    exactLocalOrderMatchesMissingShippedOn: 0, shipmentsImported: 0,
     alreadyImported: 0, ebayUploadsCreated: 0, ebayUploadsAlreadyPresent: 0,
     reauthorizationRequired: 0, heldForReview: 0, pagesRead: 0, pagesTruncated: 0,
     mappingErrors: 0,
@@ -169,12 +174,34 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
         summary.pagesRead++;
         summary.ordersRead += page.orders.length;
         for (const royalOrder of page.orders) {
-        if (!royalOrder.shippedOn) continue;
-        summary.shippedOrdersSeen++;
           const reference = typeof royalOrder.orderReference === 'string' ? royalOrder.orderReference.trim() : '';
           const tracking = (royalOrder.packages?.length === 1
             ? royalOrder.packages[0]?.trackingNumber
             : royalOrder.packages?.length ? null : royalOrder.trackingNumber) || '';
+
+          // Read-only diagnostics for manifested Click & Drop orders that the
+          // current dispatch gate would skip. Log counts only; never identifiers
+          // or tracking values. Do not treat manifestedOn as shippedOn.
+          if (!royalOrder.shippedOn) {
+            summary.ordersMissingShippedOn++;
+            if (royalOrder.manifestedOn && tracking.trim() && reference) {
+              summary.manifestedWithTrackingMissingShippedOn++;
+              const { data: diagnosticMatches, error: diagnosticError } = await admin.from('orders')
+                .select('id,external_order_id')
+                .eq('organization_id', mapping.organization_id)
+                .eq('marketplace_account_id', account!.id)
+                .eq('sales_source', 'EBAY')
+                .eq('data_environment', 'PRODUCTION')
+                .eq('external_order_id', reference)
+                .limit(2);
+              if (!diagnosticError && diagnosticMatches?.length === 1 &&
+                  diagnosticMatches[0].external_order_id === reference) {
+                summary.exactLocalOrderMatchesMissingShippedOn++;
+              }
+            }
+            continue;
+          }
+          summary.shippedOrdersSeen++;
           if (!reference || !tracking.trim()) {
             summary.heldForReview++;
             continue;
@@ -368,6 +395,9 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
         mappingId: mapping.id,
         ordersRead: summary.ordersRead - mappingMetricsBefore.ordersRead,
         shippedOrdersSeen: summary.shippedOrdersSeen - mappingMetricsBefore.shippedOrdersSeen,
+        ordersMissingShippedOn: summary.ordersMissingShippedOn - mappingMetricsBefore.ordersMissingShippedOn,
+        manifestedWithTrackingMissingShippedOn: summary.manifestedWithTrackingMissingShippedOn - mappingMetricsBefore.manifestedWithTrackingMissingShippedOn,
+        exactLocalOrderMatchesMissingShippedOn: summary.exactLocalOrderMatchesMissingShippedOn - mappingMetricsBefore.exactLocalOrderMatchesMissingShippedOn,
         imported: summary.shipmentsImported - mappingMetricsBefore.shipmentsImported,
         alreadyImported: summary.alreadyImported - mappingMetricsBefore.alreadyImported,
         heldForReview: summary.heldForReview - mappingMetricsBefore.heldForReview,
