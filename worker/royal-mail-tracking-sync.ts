@@ -153,17 +153,22 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
       const startDate = savedCursor?.continuation_token && savedCursor.window_start_at
         ? new Date(savedCursor.window_start_at)
         : new Date((savedCursor?.last_completed_at ? Date.parse(savedCursor.last_completed_at) : end.getTime()) - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
-      const continuationToken = savedCursor?.continuation_token || undefined;
+      let continuationToken = savedCursor?.continuation_token || undefined;
       const mappingMetricsBefore = { ...summary };
-      const page = await getRoyalMailOrdersPage(apiKey, {
-        pageSize: PAGE_SIZE,
-        startDateTime: startDate.toISOString(),
-        endDateTime: end.toISOString(),
-        continuationToken,
-      });
-      summary.pagesRead++;
-      summary.ordersRead += page.orders.length;
-      for (const royalOrder of page.orders) {
+      // Continue through several bounded pages in one cron invocation so a
+      // shared Click & Drop account does not make a mapped seller wait hours
+      // behind orders belonging to other sales channels/sellers.
+      const MAX_PAGES_PER_MAPPING_PER_RUN = 5;
+      for (let pageNumber = 0; pageNumber < MAX_PAGES_PER_MAPPING_PER_RUN; pageNumber++) {
+        const page = await getRoyalMailOrdersPage(apiKey, {
+          pageSize: PAGE_SIZE,
+          startDateTime: startDate.toISOString(),
+          endDateTime: end.toISOString(),
+          continuationToken,
+        });
+        summary.pagesRead++;
+        summary.ordersRead += page.orders.length;
+        for (const royalOrder of page.orders) {
         if (!royalOrder.shippedOn) continue;
         summary.shippedOrdersSeen++;
           const reference = typeof royalOrder.orderReference === 'string' ? royalOrder.orderReference.trim() : '';
@@ -345,16 +350,19 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             else summary.heldForReview++;
           }
         }
-      const { error: cursorWriteError } = await admin.from('royal_mail_sync_cursors').upsert({
-        mapping_id: mapping.id,
-        organization_id: mapping.organization_id,
-        window_start_at: startDate.toISOString(),
-        window_end_at: end.toISOString(),
-        continuation_token: page.continuationToken || null,
-        last_completed_at: page.continuationToken ? (savedCursor?.last_completed_at || null) : end.toISOString(),
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'mapping_id' });
-      if (cursorWriteError) throw new Error('ROYAL_MAIL_CURSOR_WRITE_FAILED');
+        continuationToken = page.continuationToken || undefined;
+        const { error: cursorWriteError } = await admin.from('royal_mail_sync_cursors').upsert({
+          mapping_id: mapping.id,
+          organization_id: mapping.organization_id,
+          window_start_at: startDate.toISOString(),
+          window_end_at: end.toISOString(),
+          continuation_token: continuationToken || null,
+          last_completed_at: continuationToken ? (savedCursor?.last_completed_at || null) : end.toISOString(),
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'mapping_id' });
+        if (cursorWriteError) throw new Error('ROYAL_MAIL_CURSOR_WRITE_FAILED');
+        if (!continuationToken) break;
+      }
       console.info('Royal Mail seller tracking sync metrics.', {
         marketplaceAccountId: mapping.marketplace_account_id,
         mappingId: mapping.id,
