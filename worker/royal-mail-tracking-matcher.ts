@@ -33,7 +33,7 @@ export function matchRoyalMailOrderToEbayOrder(
 }
 
 export type RoyalMailPackageResolution =
-  | { status: 'READY'; trackingNumber: string; shippedDate: string; lineItems: EbayFulfillmentLineItem[] }
+  | { status: 'READY'; trackingNumber: string; shippedDate: string | null; lineItems: EbayFulfillmentLineItem[] }
   | { status: 'NOT_DISPATCHED' | 'TRACKING_NOT_AVAILABLE' | 'MULTI_PACKAGE_REVIEW' | 'INVALID_EBAY_LINE_ITEMS' };
 
 /**
@@ -44,8 +44,15 @@ export type RoyalMailPackageResolution =
 export function resolveSinglePackageTracking(
   royalMailOrder: RoyalMailOrder,
   ebayLineItems: unknown[],
+  allowManifestedTrackingForFulfilledOrder = false,
 ): RoyalMailPackageResolution {
-  if (!royalMailOrder.shippedOn || !Number.isFinite(Date.parse(royalMailOrder.shippedOn))) {
+  const shippedOn = typeof royalMailOrder.shippedOn === 'string' && Number.isFinite(Date.parse(royalMailOrder.shippedOn))
+    ? royalMailOrder.shippedOn
+    : null;
+  const manifestedOn = typeof royalMailOrder.manifestedOn === 'string' && Number.isFinite(Date.parse(royalMailOrder.manifestedOn))
+    ? royalMailOrder.manifestedOn
+    : null;
+  if (!shippedOn && !(allowManifestedTrackingForFulfilledOrder && manifestedOn)) {
     return { status: 'NOT_DISPATCHED' };
   }
 
@@ -77,7 +84,10 @@ export function resolveSinglePackageTracking(
   return {
     status: 'READY',
     trackingNumber: trackingNumber.trim(),
-    shippedDate: new Date(royalMailOrder.shippedOn).toISOString(),
+    // A manifest date is not a dispatch date. Keep shippedDate null when
+    // eBay's authoritative state is already fully fulfilled and Click & Drop
+    // supplies tracking + a manifest timestamp but omits shippedOn.
+    shippedDate: shippedOn ? new Date(shippedOn).toISOString() : null,
     lineItems,
   };
 }
