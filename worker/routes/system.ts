@@ -162,7 +162,7 @@ export async function handleSystemRoute(path: string, request: Request, auth: Au
       throw new Error('Notifications could not be loaded.');
     }
     return json({
-      notifications: (listResult.data || []).map(row => ({
+      notifications: (listResult.data || []).map((row: any) => ({
         id: row.id, type: row.notification_type, title: row.title, message: row.message,
         severity: row.severity, referenceUrl: row.reference_url || '', isRead: row.is_read, source: row.source,
         isDismissed: row.is_dismissed, createdAt: row.created_at,
