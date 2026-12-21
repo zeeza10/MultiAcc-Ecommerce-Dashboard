@@ -44,15 +44,15 @@ export type RoyalMailPackageResolution =
 export function resolveSinglePackageTracking(
   royalMailOrder: RoyalMailOrder,
   ebayLineItems: unknown[],
-  allowTrackingWithoutShippedOnForFulfilledOrder = false,
+  allowTrackingWithoutShippedOn = false,
 ): RoyalMailPackageResolution {
   const shippedOn = typeof royalMailOrder.shippedOn === 'string' && Number.isFinite(Date.parse(royalMailOrder.shippedOn))
     ? royalMailOrder.shippedOn
     : null;
-  // A tracking number may be present even when Click & Drop omits both
-  // shippedOn and manifestedOn. Only an authoritative, fully fulfilled eBay
-  // order may use this fallback; unfulfilled orders still require shippedOn.
-  if (!shippedOn && !allowTrackingWithoutShippedOnForFulfilledOrder) {
+  // Royal Mail can expose a genuine tracking number before it supplies shippedOn.
+  // Keep that provider-sourced tracking locally, but leave shippedDate null so
+  // the eBay upload action remains unavailable until Royal Mail supplies it.
+  if (!shippedOn && !allowTrackingWithoutShippedOn) {
     return { status: 'NOT_DISPATCHED' };
   }
 
@@ -84,9 +84,8 @@ export function resolveSinglePackageTracking(
   return {
     status: 'READY',
     trackingNumber: trackingNumber.trim(),
-    // A manifest date is not a dispatch date. Keep shippedDate null when
-    // eBay's authoritative state is already fully fulfilled and Click & Drop
-    // supplies tracking + a manifest timestamp but omits shippedOn.
+    // A manifest date is not a dispatch date. Never fabricate shippedDate;
+    // preserve it as null until Click & Drop supplies a real shippedOn value.
     shippedDate: shippedOn ? new Date(shippedOn).toISOString() : null,
     lineItems,
   };

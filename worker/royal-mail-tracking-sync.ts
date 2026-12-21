@@ -2,10 +2,8 @@ import { createServiceClient, decryptEbayValue } from './ebay-security';
 import { getRoyalMailOrdersPage } from './royal-mail-client';
 import { getEbayOrderForTracking } from './ebay-order-lookup';
 import { planRoyalMailTrackingSync } from './royal-mail-tracking-sync-planner';
-import { uploadEbayShippingTracking } from './ebay-fulfillment-client';
 import {
   getSellerAccessTokenForRoyalMailRead,
-  getSellerAccessTokenForTracking,
 } from './routes/marketplace';
 import type { WorkerEnv } from './types';
 
@@ -44,8 +42,9 @@ export type RoyalMailTrackingSyncSummary = {
   mappingErrors: number;
 };
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 100;
 const LOOKBACK_DAYS = 30;
+const HISTORICAL_BACKFILL_START = '2000-01-01T00:00:00.000Z';
 
 export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: SellerProfile | null, connection: Connection | null, account: Account | null): boolean {
   return Boolean(
@@ -67,8 +66,7 @@ export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: Se
 /**
  * Imports only already-dispatched Click & Drop orders. It never creates labels,
  * applies postage, changes Royal Mail orders, or touches the 3PL shipping flow.
- * eBay upload is attempted only after exact seller + external order ID matching,
- * authoritative eBay order validation, and an explicit write-scope check.
+ * eBay is read-only here. Seller-triggered upload is a separate authenticated action.
  */
 export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise<RoyalMailTrackingSyncSummary> {
   const summary: RoyalMailTrackingSyncSummary = {
@@ -137,17 +135,9 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
 
     let apiKey = '';
     let readToken = '';
-    let writeToken = '';
-    let writeAuthUnavailable: 'REAUTH_REQUIRED' | 'FAILED' | null = null;
     try {
       apiKey = await decryptEbayValue(connection!.credential_ciphertext, env);
       readToken = await getSellerAccessTokenForRoyalMailRead(env, account!);
-      try {
-        writeToken = await getSellerAccessTokenForTracking(env, account!);
-      } catch (authError) {
-        writeAuthUnavailable = authError instanceof Error && authError.message.includes('EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED')
-          ? 'REAUTH_REQUIRED' : 'FAILED';
-      }
       const { data: savedCursor, error: cursorReadError } = await admin.from('royal_mail_sync_cursors')
         .select('window_start_at,window_end_at,continuation_token,last_completed_at')
         .eq('mapping_id', mapping.id).eq('organization_id', mapping.organization_id).maybeSingle();
@@ -157,7 +147,9 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
         : new Date();
       const startDate = savedCursor?.continuation_token && savedCursor.window_start_at
         ? new Date(savedCursor.window_start_at)
-        : new Date((savedCursor?.last_completed_at ? Date.parse(savedCursor.last_completed_at) : end.getTime()) - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
+        : savedCursor?.last_completed_at
+          ? new Date(Date.parse(savedCursor.last_completed_at) - LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
+          : new Date(HISTORICAL_BACKFILL_START);
       let continuationToken = savedCursor?.continuation_token || undefined;
       const mappingMetricsBefore = { ...summary };
       // Continue through several bounded pages in one cron invocation so a
@@ -291,7 +283,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
               royal_mail_order_reference: reference,
               carrier: 'ROYAL_MAIL',
               tracking_number: plan.trackingNumber,
-              status: 'SHIPPED',
+              status: plan.shippedDate ? 'SHIPPED' : 'TRACKING_AVAILABLE',
               shipped_at: plan.shippedDate,
               data_environment: 'PRODUCTION',
               ebay_tracking_sync_status: 'PENDING',
@@ -319,6 +311,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
 
           const { error: fulfillmentStateError } = await admin.from('order_shipments').update({
             ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus,
+            ...(plan.shippedDate ? { shipped_at: plan.shippedDate, status: 'SHIPPED' } : {}),
           }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
           if (fulfillmentStateError) {
             summary.heldForReview++;
@@ -331,63 +324,13 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             carrier: 'ROYAL_MAIL', tracking_number: plan.trackingNumber,
           }).eq('id', localOrders[0].id).eq('organization_id', mapping.organization_id);
 
-          // If eBay already marks this order fully fulfilled, Click & Drop's
-          // tracking is still imported locally, but we must not create a second
-          // fulfillment record on eBay. Preserve the seller's existing state.
-          if (!plan.ebayUploadAllowed) {
-            await admin.from('order_shipments').update({
-              ebay_tracking_sync_status: 'NOT_REQUIRED',
-              ebay_tracking_sync_error: null,
-            }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
-            continue;
-          }
-          // eBay writes require a real Royal Mail dispatch timestamp. A
-          // manifest-only record is imported locally only for already-fulfilled
-          // eBay orders, so it must never reach this upload path.
-          if (!plan.shippedDate) {
-            summary.heldForReview++;
-            continue;
-          }
-
-          // A single seller-scoped token is reused for this mapping's bounded page.
-          // If write scope is absent, the Royal Mail shipment is still imported,
-          // but the eBay upload is held and visibly marked for reauthorization.
-          if (!writeToken) {
-            const requiresReauth = writeAuthUnavailable === 'REAUTH_REQUIRED';
-            await admin.from('order_shipments').update({
-              ebay_tracking_sync_status: requiresReauth ? 'REAUTH_REQUIRED' : 'FAILED',
-              ebay_tracking_sync_error: requiresReauth ? 'EBAY_FULFILLMENT_WRITE_SCOPE_REQUIRED' : 'EBAY_AUTHORIZATION_UNAVAILABLE',
-            }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
-            if (requiresReauth) summary.reauthorizationRequired++;
-            else summary.heldForReview++;
-            continue;
-          }
-
-          const upload = await uploadEbayShippingTracking(
-            writeToken, plan.orderId, plan.trackingNumber, plan.lineItems, plan.shippedDate,
-          );
-          if (upload.status === 'CREATED' || upload.status === 'ALREADY_EXISTS') {
-            await admin.from('order_shipments').update({
-              ebay_fulfillment_id: upload.fulfillmentId,
-              ebay_tracking_sync_status: 'SUCCESS',
-              ebay_tracking_sync_error: null,
-              tracking_last_synced_at: new Date().toISOString(),
-            }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
-            await admin.from('orders').update({
-              carrier: 'ROYAL_MAIL', tracking_number: plan.trackingNumber,
-            }).eq('id', localOrders[0].id).eq('organization_id', mapping.organization_id);
-            if (upload.status === 'CREATED') summary.ebayUploadsCreated++;
-            else summary.ebayUploadsAlreadyPresent++;
-          } else {
-            const failureCode = upload.status === 'FAILED' ? upload.code : 'EXISTING_FULFILLMENT_CONFLICT';
-            const requiresAuth = failureCode === 'AUTH_REQUIRED' || failureCode === 'WRITE_SCOPE_REQUIRED';
-            await admin.from('order_shipments').update({
-              ebay_tracking_sync_status: requiresAuth ? 'REAUTH_REQUIRED' : 'FAILED',
-              ebay_tracking_sync_error: failureCode,
-            }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
-            if (requiresAuth) summary.reauthorizationRequired++;
-            else summary.heldForReview++;
-          }
+          // Import is read-only with respect to eBay. Upload is an explicit
+          // user action from the shipment row; the scheduled worker never writes
+          // a fulfillment to eBay.
+          await admin.from('order_shipments').update({
+            ebay_tracking_sync_status: plan.ebayUploadAllowed ? 'PENDING' : 'NOT_REQUIRED',
+            ebay_tracking_sync_error: null,
+          }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
         }
         continuationToken = page.continuationToken || undefined;
         const { error: cursorWriteError } = await admin.from('royal_mail_sync_cursors').upsert({
@@ -432,7 +375,6 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
     } finally {
       apiKey = '';
       readToken = '';
-      writeToken = '';
     }
   }
 

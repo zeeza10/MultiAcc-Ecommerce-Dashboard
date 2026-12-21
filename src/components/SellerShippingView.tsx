@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Link2, PackageCheck, Plus, RefreshCw, ShieldCheck, Truck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Link2, PackageCheck, Plus, RefreshCw, ShieldCheck, Truck, Upload } from 'lucide-react';
 import { api } from '../services/api';
 
 type Seller = { id: string; seller_name: string; seller_code: string; status: string };
 type Connection = { id: string; seller_profile_id: string; connection_name: string; credential_masked: string; status: string };
 type Mapping = { id: string; seller_profile_id: string; marketplace_account_id: string; royal_mail_connection_id: string; is_default: boolean };
-type Shipment = { id: string; tracking_number: string; status: string; ebay_tracking_sync_status: string; ebay_order_fulfillment_status?: string | null; created_at: string; order?: { order_number: string; customer_name: string } | null };
+type Shipment = { id: string; tracking_number: string; status: string; shipped_at?: string | null; ebay_tracking_sync_status: string; ebay_order_fulfillment_status?: string | null; created_at: string; order?: { order_number: string; customer_name: string } | null };
 
 const syncStatusLabel = (status: string) => status === 'NOT_REQUIRED' ? 'Not required · already fulfilled' : status.replaceAll('_', ' ');
 const syncStatusClass = (status: string) => status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-700' : status === 'NOT_REQUIRED' ? 'bg-slate-100 text-slate-700' : status === 'FAILED' || status === 'REAUTH_REQUIRED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700';
@@ -16,16 +16,13 @@ export const SellerShippingView: React.FC = () => {
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
-  const [orders, setOrders] = useState<any[]>([]);
   const [sellerId, setSellerId] = useState('');
   const [connectionId, setConnectionId] = useState('');
   const [accountId, setAccountId] = useState('');
-  const [orderId, setOrderId] = useState('');
   const [sellerName, setSellerName] = useState('');
   const [sellerCode, setSellerCode] = useState('');
   const [connectionName, setConnectionName] = useState('');
   const [apiKey, setApiKey] = useState('');
-  const [trackingNumber, setTrackingNumber] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,11 +37,10 @@ export const SellerShippingView: React.FC = () => {
       api.getSellerShippingMappings(),
       api.getSellerShippingShipments(),
       api.getEbayAccounts(),
-      api.getOrders({ environment: 'PRODUCTION', limit: 100 }),
     ] as const);
 
     const failures: string[] = [];
-    const [sellerResult, connectionResult, mappingResult, shipmentResult, accountResult, orderResult] = tasks;
+    const [sellerResult, connectionResult, mappingResult, shipmentResult, accountResult] = tasks;
 
     if (sellerResult.status === 'fulfilled') {
       const profiles = Array.isArray(sellerResult.value.profiles) ? sellerResult.value.profiles : [];
@@ -73,8 +69,6 @@ export const SellerShippingView: React.FC = () => {
     if (accountResult.status === 'fulfilled') setAccounts(Array.isArray(accountResult.value.accounts) ? accountResult.value.accounts : []);
     else { failures.push(`eBay account list: ${accountResult.reason instanceof Error ? accountResult.reason.message : 'could not load'}`); setAccounts([]); }
 
-    if (orderResult.status === 'fulfilled') setOrders(Array.isArray(orderResult.value.orders) ? orderResult.value.orders : []);
-    else { failures.push('Production orders could not load'); setOrders([]); }
 
     if (failures.length) setError(failures.join(' · '));
     setLoading(false);
@@ -90,10 +84,8 @@ export const SellerShippingView: React.FC = () => {
   };
 
   const sellerConnections = connections.filter(item => item.seller_profile_id === sellerId);
-  const sellerAccounts = accounts.filter(item => item.sellerProfileId === sellerId);
   // Mapping can start with either an account already assigned to this seller or an unassigned Production account.
   const mappingAccounts = accounts.filter(item => item.environment === 'PRODUCTION' && !item.isDemo && (!item.sellerProfileId || item.sellerProfileId === sellerId));
-  const sellerOrders = orders.filter(item => sellerAccounts.some(account => account.id === item.marketplaceAccountId || account.id === item.marketplace_account_id));
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-6">
@@ -101,7 +93,7 @@ export const SellerShippingView: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 text-indigo-700"><Truck className="h-5 w-5" /><span className="text-xs font-bold uppercase tracking-wider">Shipping Integrations</span></div>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Seller Shipping & Tracking</h1>
-          <p className="mt-1 text-sm text-slate-500">Manage seller-specific Royal Mail connections, eBay mappings and manual tracking.</p>
+          <p className="mt-1 text-sm text-slate-500">Royal Mail tracking is imported automatically. Upload it to eBay only when you press the button.</p>
         </div>
         <button onClick={() => void load()} disabled={loading || busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><RefreshCw className="h-4 w-4" /> Refresh</button>
       </div>
@@ -164,19 +156,9 @@ export const SellerShippingView: React.FC = () => {
         </section>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-indigo-600" /><h2 className="font-semibold text-slate-900">Manual Tracking Entry</h2></div>
-        <p className="mt-1 text-xs text-slate-500">Enter a tracking number after dispatch in Royal Mail Click & Drop. eBay sync remains disabled until write authorization is configured.</p>
-        <form className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4" onSubmit={e => { e.preventDefault(); void run(async () => { await api.saveManualShipmentTracking({ orderId, sellerProfileId: sellerId, royalMailConnectionId: connectionId, trackingNumber }); setTrackingNumber(''); }, 'Tracking number saved against the order.'); }}>
-          <select required value={orderId} onChange={e => setOrderId(e.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm md:col-span-2"><option value="">Select seller eBay order</option>{sellerOrders.map(o => <option key={o.id} value={o.id}>{o.orderNumber || o.order_number} · {o.customerName || o.customer_name || 'Customer'}</option>)}</select>
-          <input required minLength={5} maxLength={100} value={trackingNumber} onChange={e => setTrackingNumber(e.target.value)} placeholder="Royal Mail tracking number" className="h-10 rounded-lg border border-slate-200 px-3 text-sm" />
-          <button disabled={busy || !sellerId || !connectionId} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"><Plus className="h-4 w-4" /> Save Tracking</button>
-        </form>
-      </section>
-
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold text-slate-900">All Seller Shipments</h2><p className="mt-1 text-xs text-slate-500">Production shipments only · latest 250 records</p></div>
-        {loading ? <div className="p-8 text-center text-sm text-slate-500">Loading shipments…</div> : shipments.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No seller shipments recorded yet.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Order</th><th className="px-4 py-3">Tracking</th><th className="px-4 py-3">Carrier</th><th className="px-4 py-3">Shipment</th><th className="px-4 py-3">eBay Fulfillment</th><th className="px-4 py-3">Tracking Sync</th></tr></thead><tbody className="divide-y divide-slate-100">{shipments.map(s => <tr key={s.id}><td className="px-4 py-3 font-medium">{s.order?.order_number || '—'}</td><td className="px-4 py-3 font-mono text-xs">{s.tracking_number}</td><td className="px-4 py-3">Royal Mail</td><td className="px-4 py-3">{s.status}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${s.ebay_order_fulfillment_status === 'FULFILLED' ? 'bg-emerald-50 text-emerald-700' : s.ebay_order_fulfillment_status === 'NOT_STARTED' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>{s.ebay_order_fulfillment_status === 'FULFILLED' ? 'Fulfilled' : s.ebay_order_fulfillment_status === 'NOT_STARTED' ? 'Not fulfilled' : 'Not verified'}</span></td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${syncStatusClass(s.ebay_tracking_sync_status)}`}>{syncStatusLabel(s.ebay_tracking_sync_status)}</span></td></tr>)}</tbody></table></div>}
+        <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold text-slate-900">All Seller Shipments</h2><p className="mt-1 text-xs text-slate-500">Production Royal Mail shipments · latest 250 records</p></div>
+        {loading ? <div className="p-8 text-center text-sm text-slate-500">Loading shipments…</div> : shipments.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No seller shipments recorded yet.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Order</th><th className="px-4 py-3">Tracking</th><th className="px-4 py-3">Carrier</th><th className="px-4 py-3">Shipment</th><th className="px-4 py-3">eBay Fulfillment</th><th className="px-4 py-3">Tracking Sync</th><th className="px-4 py-3">eBay Action</th></tr></thead><tbody className="divide-y divide-slate-100">{shipments.map(s => <tr key={s.id}><td className="px-4 py-3 font-medium">{s.order?.order_number || '—'}</td><td className="px-4 py-3 font-mono text-xs">{s.tracking_number}</td><td className="px-4 py-3">Royal Mail</td><td className="px-4 py-3">{s.status}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${s.ebay_order_fulfillment_status === 'FULFILLED' ? 'bg-emerald-50 text-emerald-700' : s.ebay_order_fulfillment_status === 'NOT_STARTED' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>{s.ebay_order_fulfillment_status === 'FULFILLED' ? 'Fulfilled' : s.ebay_order_fulfillment_status === 'NOT_STARTED' ? 'Not fulfilled' : 'Not verified'}</span></td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${syncStatusClass(s.ebay_tracking_sync_status)}`}>{syncStatusLabel(s.ebay_tracking_sync_status)}</span></td><td className="px-4 py-3">{s.ebay_tracking_sync_status === "SUCCESS" ? <span className="text-xs font-semibold text-emerald-700">Uploaded to eBay</span> : s.ebay_tracking_sync_status === "NOT_REQUIRED" ? <span className="text-xs text-slate-500">Already fulfilled</span> : <button type="button" disabled={busy || !s.tracking_number || !s.shipped_at} onClick={() => void run(() => api.uploadRoyalMailTrackingToEbay(s.id), "Royal Mail tracking uploaded to eBay successfully.")} className="inline-flex h-8 items-center gap-1 rounded-md bg-indigo-600 px-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><Upload className="h-3.5 w-3.5" /> Upload to eBay</button>}</td></tr>)}</tbody></table></div>}
       </section>
     </div>
   );

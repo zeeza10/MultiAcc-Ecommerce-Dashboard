@@ -338,8 +338,8 @@ export const api = {
   saveSellerShippingMapping: (payload: { sellerProfileId: string; marketplaceAccountId: string; royalMailConnectionId: string }) =>
     request<{ mapping: any }>('/shipping/account-mappings', { method: 'POST', body: JSON.stringify(payload) }),
   getSellerShippingShipments: () => request<{ shipments: any[] }>('/shipping/shipments'),
-  saveManualShipmentTracking: (payload: { orderId: string; sellerProfileId: string; royalMailConnectionId: string; trackingNumber: string }) =>
-    request<{ shipment: any; ebaySync: any }>('/shipping/manual-tracking', { method: 'POST', body: JSON.stringify(payload) }),
+  uploadRoyalMailTrackingToEbay: (shipmentId: string) =>
+    request<{ success: boolean; status: 'CREATED' | 'ALREADY_EXISTS'; shipmentId: string }>(`/shipping/shipments/${encodeURIComponent(shipmentId)}/upload-ebay`, { method: 'POST' }),
 
   // Phase 3: Warehouse Services
   getWarehouseServicesSummary: (accountId?: string) => request<any>(`/warehouse-services/summary${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
