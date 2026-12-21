@@ -19,6 +19,7 @@ export async function uploadEbayShippingTracking(
   lineItems: EbayFulfillmentLineItem[],
   shippedDate: string,
   fetchImpl: typeof fetch = fetch,
+  allowReplaceExistingSamePackage = false,
 ): Promise<EbayTrackingUploadResult> {
   if (!accessToken || !orderId || !trackingNumber || !lineItems.length ||
       lineItems.some(item => !item.lineItemId || !Number.isInteger(item.quantity) || item.quantity < 1) ||
@@ -49,12 +50,26 @@ export async function uploadEbayShippingTracking(
     return { status: 'FAILED', code: 'INVALID_RESPONSE' };
   }
   const fulfillments = (existingPayload as { fulfillments: Array<Record<string, unknown>> }).fulfillments;
-  const sameTracking = fulfillments.find(item => item.trackingNumber === trackingNumber);
-  if (sameTracking) {
-    return { status: 'ALREADY_EXISTS', fulfillmentId: typeof sameTracking.fulfillmentId === 'string' ? sameTracking.fulfillmentId : null };
+  if (fulfillments.length > 1) return { status: 'EXISTING_FULFILLMENT_CONFLICT' };
+  if (fulfillments.length === 1) {
+    const existing = fulfillments[0];
+    const existingLines = Array.isArray(existing.lineItems) ? existing.lineItems as Array<Record<string, unknown>> : [];
+    const samePackage = existingLines.length === lineItems.length &&
+      lineItems.every(expected => existingLines.some(actual =>
+        actual.lineItemId === expected.lineItemId && Number(actual.quantity) === expected.quantity));
+    if (!samePackage) return { status: 'EXISTING_FULFILLMENT_CONFLICT' };
+    const existingTracking = existing.shipmentTrackingNumber ?? existing.trackingNumber;
+    if (existingTracking === trackingNumber) {
+      return { status: 'ALREADY_EXISTS', fulfillmentId: typeof existing.fulfillmentId === 'string' ? existing.fulfillmentId : null };
+    }
+    // eBay documents createShippingFulfillment as the correction path for
+    // tracking on the same line-item package. Never use it to add another package.
+    if (!allowReplaceExistingSamePackage) return { status: 'EXISTING_FULFILLMENT_CONFLICT' };
+  } else if (allowReplaceExistingSamePackage) {
+    // An already-fulfilled order must have a known package to correct; do not
+    // create a new fulfillment when its existing package cannot be identified.
+    return { status: 'EXISTING_FULFILLMENT_CONFLICT' };
   }
-  // Never silently add a second package or overwrite an existing seller fulfillment.
-  if (fulfillments.length > 0) return { status: 'EXISTING_FULFILLMENT_CONFLICT' };
 
   let createResponse: Response;
   try {
