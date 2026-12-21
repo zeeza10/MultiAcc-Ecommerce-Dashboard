@@ -295,6 +295,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
               shipped_at: plan.shippedDate,
               data_environment: 'PRODUCTION',
               ebay_tracking_sync_status: 'PENDING',
+              ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus,
             }).select('id').single();
             if (insertError || !inserted) {
               // A concurrent scheduled invocation may have inserted this order.
@@ -314,6 +315,14 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             }
           } else if (prior) {
             summary.alreadyImported++;
+          }
+
+          const { error: fulfillmentStateError } = await admin.from('order_shipments').update({
+            ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus,
+          }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
+          if (fulfillmentStateError) {
+            summary.heldForReview++;
+            continue;
           }
 
           // Keep the eBay order's tracking fields in step with the imported
