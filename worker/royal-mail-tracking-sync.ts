@@ -64,7 +64,8 @@ export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: Se
 }
 
 /**
- * Imports only already-dispatched Click & Drop orders. It never creates labels,
+ * Imports every exact-reference Click & Drop order for an eligible mapped seller,
+ * including orders without tracking or a dispatch timestamp. It never creates labels,
  * applies postage, changes Royal Mail orders, or touches the 3PL shipping flow.
  * eBay is read-only here. Seller-triggered upload is a separate authenticated action.
  */
@@ -234,8 +235,8 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             continue;
           }
 
-          // A dispatched Royal Mail parcel must remain visible even when the
-          // eBay read API cannot currently confirm payment/fulfilment state.
+          // An exact-reference Royal Mail order must remain visible even when
+          // the eBay read API cannot currently confirm payment/fulfilment state.
           // Exact seller-scoped local order matching above is still mandatory.
           // In this fallback the eBay state is UNKNOWN and the manual upload
           // endpoint must revalidate eBay before allowing any write.
