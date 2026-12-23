@@ -248,10 +248,19 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             ebayUploadAllowed?: boolean;
             ebayOrderFulfillmentStatus?: 'FULFILLED' | 'NOT_STARTED' | null;
           };
+          let observedEbayFulfillmentStatus: 'FULFILLED' | 'NOT_STARTED' | null = null;
           try {
             if (!readToken) readToken = await getSellerAccessTokenForRoyalMailRead(env, account!);
             const ebayLookup = await getEbayOrderForTracking(readToken, reference);
             if (ebayLookup.status === 'FOUND') {
+              const hasLineItems = ebayLookup.order.lineItems.length > 0;
+              const allFulfilled = hasLineItems &&
+                ebayLookup.order.orderFulfillmentStatus === 'FULFILLED' &&
+                ebayLookup.order.lineItems.every(item => item.lineItemFulfillmentStatus === 'FULFILLED');
+              const allNotStarted = hasLineItems &&
+                ebayLookup.order.orderFulfillmentStatus === 'NOT_STARTED' &&
+                ebayLookup.order.lineItems.every(item => item.lineItemFulfillmentStatus === 'NOT_STARTED');
+              observedEbayFulfillmentStatus = allFulfilled ? 'FULFILLED' : allNotStarted ? 'NOT_STARTED' : null;
               const candidate = planRoyalMailTrackingSync(royalOrder, ebayLookup.order);
               plan = candidate.status === 'READY' ? candidate : { status: 'REVIEW' };
             } else {
@@ -272,7 +281,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
               shippedDate,
               lineItems: [],
               ebayUploadAllowed: false,
-              ebayOrderFulfillmentStatus: null,
+              ebayOrderFulfillmentStatus: observedEbayFulfillmentStatus,
             };
             summary.heldForReview++;
           }
