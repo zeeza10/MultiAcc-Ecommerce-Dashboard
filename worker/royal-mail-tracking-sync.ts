@@ -230,7 +230,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             continue;
           }
           if (missingShippedOn) summary.exactLocalOrderMatchesMissingShippedOn++;
-          if (localOrders[0].tracking_number && localOrders[0].tracking_number !== tracking.trim()) {
+          if (tracking.trim() && localOrders[0].tracking_number && localOrders[0].tracking_number !== tracking.trim()) {
             summary.heldForReview++;
             continue;
           }
@@ -238,7 +238,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
           // An exact-reference Royal Mail order must remain visible even when
           // the eBay read API cannot currently confirm payment/fulfilment state.
           // Exact seller-scoped local order matching above is still mandatory.
-          // In this fallback the eBay state is UNKNOWN and the manual upload
+          // If eBay state is not verified, it remains NULL; the manual upload
           // endpoint must revalidate eBay before allowing any write.
           let plan: {
             status: 'READY' | 'REVIEW';
