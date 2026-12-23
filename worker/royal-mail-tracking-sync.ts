@@ -59,7 +59,7 @@ export function getRoyalMailDispatchStatus(order: Pick<RoyalMailOrder, 'shippedO
   return 'NOT_DISPATCHED';
 }
 
-function getRoyalMailShippedDate(order: Pick<RoyalMailOrder, 'shippedOn'>): string | null {
+export function getRoyalMailShippedDate(order: Pick<RoyalMailOrder, 'shippedOn'>): string | null {
   return typeof order.shippedOn === 'string' && Number.isFinite(Date.parse(order.shippedOn))
     ? new Date(order.shippedOn).toISOString()
     : null;
