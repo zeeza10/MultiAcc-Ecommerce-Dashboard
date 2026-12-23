@@ -371,7 +371,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
 
           const { error: fulfillmentStateError } = await admin.from('order_shipments').update({
             ...(plan.trackingNumber ? { tracking_number: plan.trackingNumber, ebay_tracking_sync_status: 'PENDING' } : {}),
-            ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus || null,
+            ...(plan.ebayOrderFulfillmentStatus ? { ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus } : {}),
             royal_mail_dispatch_status: royalOrder.manifestedOn ? 'MANIFESTED' : royalOrder.shippedOn ? 'DISPATCHED' : 'NOT_DISPATCHED',
             ...(plan.shippedDate ? { shipped_at: plan.shippedDate, status: 'SHIPPED' } : {}),
           }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
@@ -392,7 +392,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
           // user action from the shipment row; the scheduled worker never writes
           // a fulfillment to eBay.
           await admin.from('order_shipments').update({
-            ebay_tracking_sync_status: plan.trackingNumber ? 'PENDING' : 'NOT_REQUESTED',
+            ebay_tracking_sync_status: (plan.trackingNumber || prior?.tracking_number) ? 'PENDING' : 'NOT_REQUESTED',
             ebay_tracking_sync_error: null,
           }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
         }
