@@ -5,7 +5,6 @@
  */
 import { handleApiRequest } from './api';
 import { runScheduledMarketplaceSync } from './routes/marketplace';
-import { runScheduledRoyalMailReadOnlySync } from './royal-mail-readonly-sync';
 import { runScheduledRoyalMailTrackingSync } from './royal-mail-tracking-sync';
 import type { RateLimitBinding } from './types';
 import { exceedsApiRequestBodyLimit, MAX_API_REQUEST_BODY_BYTES } from './request-limits';
@@ -43,7 +42,7 @@ export interface Env {
   EBAY_PRODUCTION_OAUTH_ENABLED?: string;
   ROYAL_MAIL_READONLY_SYNC_ENABLED?: string;
   ROYAL_MAIL_TRACKING_SYNC_ENABLED?: string;
-  ROYAL_MAIL_TRACKING_SYNC_ACCOUNT_ID?: string;
+  ROYAL_MAIL_TRACKING_SYNC_ACCOUNT_IDS?: string;
   EBAY_ACCOUNT_DELETION_VERIFICATION_TOKEN?: string;
   PLATFORM_SUPER_ADMIN_USER_IDS?: string;
   VAPID_PUBLIC_KEY?: string;
@@ -65,11 +64,9 @@ export default {
   async scheduled(_controller: { cron: string; scheduledTime: number }, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(runScheduledMarketplaceSync(env));
     if (env.ROYAL_MAIL_TRACKING_SYNC_ENABLED === 'true') {
-      // The full sync supersedes the diagnostic-only scan; do not fetch the same
-      // Royal Mail pages twice in one scheduled invocation.
+      // There is one canonical Royal Mail path: the persistent, cursor-based
+      // production importer. Never fall back to the diagnostic-only scanner.
       ctx.waitUntil(runScheduledRoyalMailTrackingSync(env));
-    } else if (env.ROYAL_MAIL_READONLY_SYNC_ENABLED === 'true') {
-      ctx.waitUntil(runScheduledRoyalMailReadOnlySync(env));
     }
   },
 
