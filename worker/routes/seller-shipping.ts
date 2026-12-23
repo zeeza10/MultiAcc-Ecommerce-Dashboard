@@ -206,7 +206,7 @@ export async function handleSellerShippingRoute(
     const pageSize = 1000;
     for (let offset = 0; ; offset += pageSize) {
       const { data: page, error } = await admin.from('order_shipments')
-        .select('id,order_id,organization_id,seller_profile_id,royal_mail_connection_id,carrier,tracking_number,status,shipped_at,delivered_at,ebay_tracking_sync_status,ebay_tracking_sync_error,ebay_order_fulfillment_status,royal_mail_order_reference')
+        .select('id,order_id,organization_id,seller_profile_id,royal_mail_connection_id,carrier,tracking_number,status,shipped_at,delivered_at,ebay_tracking_sync_status,ebay_tracking_sync_error,ebay_order_fulfillment_status,royal_mail_order_reference,royal_mail_dispatch_status')
         .eq('organization_id', org).eq('data_environment', 'PRODUCTION')
         .in('seller_profile_id', safeIds).order('shipped_at', { ascending: false })
         .range(offset, offset + pageSize - 1);
@@ -272,7 +272,15 @@ export async function handleSellerShippingRoute(
       ebayOrder.order.lineItems.every(item => item.lineItemFulfillmentStatus === 'FULFILLED');
     const allNotStarted = ebayOrder.order.orderFulfillmentStatus === 'NOT_STARTED' &&
       ebayOrder.order.lineItems.every(item => item.lineItemFulfillmentStatus === 'NOT_STARTED');
-    if ((!allNotStarted && !allFulfilled) || !ebayOrder.order.lineItems.length) {
+    if (allFulfilled) {
+      await admin.from('order_shipments').update({
+        ebay_order_fulfillment_status: 'FULFILLED',
+        ebay_tracking_sync_status: 'NOT_REQUIRED',
+        ebay_tracking_sync_error: null,
+      }).eq('id', shipment.id).eq('organization_id', org);
+      return json({ error: 'This eBay order is already fulfilled. Tracking will not be uploaded again.' }, 409);
+    }
+    if (!allNotStarted || !ebayOrder.order.lineItems.length) {
       return json({ error: 'The eBay fulfillment state needs review. No tracking was uploaded.' }, 409);
     }
     let writeToken: string;
@@ -291,7 +299,7 @@ export async function handleSellerShippingRoute(
       ebayOrder.order.lineItems.map(item => ({ lineItemId: item.lineItemId, quantity: item.quantity })),
       shipment.shipped_at,
       fetch,
-      allFulfilled,
+      false,
     );
     if (upload.status === 'CREATED' || upload.status === 'ALREADY_EXISTS') {
       const { error: updateError } = await admin.from('order_shipments').update({
