@@ -87,7 +87,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     }
     setRoyalMailLoading(true);
     try {
-      const res = await api.getSellerShippingShipments();
+      const res = await api.getSellerShippingShipments(true);
       setRoyalMailShipments(res.shipments || []);
     } catch (err) {
       console.warn('Failed to load Royal Mail orders in Orders Dashboard', err);
