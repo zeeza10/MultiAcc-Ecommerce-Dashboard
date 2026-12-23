@@ -400,7 +400,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
           const { error: fulfillmentStateError } = await admin.from('order_shipments').update({
             ...(plan.trackingNumber ? { tracking_number: plan.trackingNumber, ebay_tracking_sync_status: 'PENDING' } : {}),
             ...(plan.ebayOrderFulfillmentStatus ? { ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus } : {}),
-            royal_mail_dispatch_status: royalOrder.manifestedOn ? 'MANIFESTED' : royalOrder.shippedOn ? 'DISPATCHED' : 'NOT_DISPATCHED',
+            royal_mail_dispatch_status: getRoyalMailDispatchStatus(royalOrder),
             ...(plan.shippedDate ? { shipped_at: plan.shippedDate, status: 'SHIPPED' } : {}),
           }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
           if (fulfillmentStateError) {
