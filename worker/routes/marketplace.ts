@@ -402,7 +402,7 @@ async function syncSellerOrders(account: any, env: WorkerEnv, progress: EbaySync
   const mappingBySku = new Map((mappingsResult.data || []).map((row: any) => [row.external_sku, row.product_id]));
   const productById = new Map((productsResult.data || []).map((row: any) => [row.id, row]));
   const productBySku = new Map((productsResult.data || []).map((row: any) => [row.sku, row]));
-  const pageLimit = 50; // Bounded 50-order pages; the next offset is checkpointed for every scheduled continuation.
+  const pageLimit = 5; // Keep each scheduled page within the Worker subrequest budget; offset is checkpointed for the next run.
   let imported = 0, skipped = 0, exceptions = 0, fetched = 0;
   progress.stage = 'SYNC_RUN_CREATE';
   const { data: run, error: runError } = await admin.from('marketplace_sync_runs').insert({ organization_id: account.organization_id, marketplace_account_id: account.id, started_at: new Date().toISOString(), status: 'RUNNING', data_environment: dataEnvironment }).select('id').single();
