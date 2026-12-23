@@ -385,7 +385,7 @@ async function syncSellerOrders(account: any, env: WorkerEnv, progress: EbaySync
     const watermarkTime = Date.parse(checkpoint.watermark_at);
     if (Number.isFinite(watermarkTime)) requestedSince = new Date(watermarkTime - 3 * 86400000).toISOString();
   }
-  if (typeof requestedSince !== 'string') requestedSince = new Date(Date.now() - 365 * 86400000).toISOString();
+  if (typeof requestedSince !== 'string') requestedSince = new Date(Date.now() - 730 * 86400000).toISOString();
   const normalizedStart = normalizeEbayOrderStartDate(requestedSince);
   const since = normalizedStart.since;
   const filterField = savedCursor.filterField === 'lastmodifieddate' || savedCursor.filterField === 'creationdate'
@@ -402,7 +402,7 @@ async function syncSellerOrders(account: any, env: WorkerEnv, progress: EbaySync
   const mappingBySku = new Map((mappingsResult.data || []).map((row: any) => [row.external_sku, row.product_id]));
   const productById = new Map((productsResult.data || []).map((row: any) => [row.id, row]));
   const productBySku = new Map((productsResult.data || []).map((row: any) => [row.sku, row]));
-  const pageLimit = 5; // Bound DB RPCs and notification writes within the Cloudflare Worker subrequest budget.
+  const pageLimit = 50; // Bounded 50-order pages; the next offset is checkpointed for every scheduled continuation.
   let imported = 0, skipped = 0, exceptions = 0, fetched = 0;
   progress.stage = 'SYNC_RUN_CREATE';
   const { data: run, error: runError } = await admin.from('marketplace_sync_runs').insert({ organization_id: account.organization_id, marketplace_account_id: account.id, started_at: new Date().toISOString(), status: 'RUNNING', data_environment: dataEnvironment }).select('id').single();
