@@ -26,6 +26,8 @@ function validDate(value: string | null | undefined): string | null {
 }
 
 function toRawOrderRow(mapping: Mapping, connection: Connection, order: RoyalMailOrder) {
+  const createdOn = validDate(order.createdOn);
+  if (!createdOn) throw new Error('ROYAL_MAIL_ORDER_CREATED_DATE_INVALID');
   const packageTracking = order.packages?.length === 1
     ? order.packages[0]?.trackingNumber
     : order.packages?.length ? null : order.trackingNumber;
@@ -36,7 +38,7 @@ function toRawOrderRow(mapping: Mapping, connection: Connection, order: RoyalMai
     marketplace_account_id: mapping.marketplace_account_id,
     royal_mail_order_identifier: order.orderIdentifier,
     order_reference: order.orderReference?.trim() || null,
-    created_on: validDate(order.createdOn),
+    created_on: createdOn,
     order_date: validDate(order.orderDate),
     printed_on: validDate(order.printedOn),
     manifested_on: validDate(order.manifestedOn),
