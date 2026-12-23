@@ -355,7 +355,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
                 .select('id,tracking_number').eq('organization_id', mapping.organization_id)
                 .eq('royal_mail_connection_id', connection!.id)
                 .eq('royal_mail_order_identifier', royalOrder.orderIdentifier).maybeSingle();
-              if (!raced || raced.tracking_number !== plan.trackingNumber) {
+              if (!raced || (raced.tracking_number || null) !== (plan.trackingNumber || null)) {
                 summary.heldForReview++;
                 continue;
               }
@@ -370,6 +370,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
           }
 
           const { error: fulfillmentStateError } = await admin.from('order_shipments').update({
+            ...(plan.trackingNumber ? { tracking_number: plan.trackingNumber, ebay_tracking_sync_status: 'PENDING' } : {}),
             ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus || null,
             royal_mail_dispatch_status: royalOrder.manifestedOn ? 'MANIFESTED' : royalOrder.shippedOn ? 'DISPATCHED' : 'NOT_DISPATCHED',
             ...(plan.shippedDate ? { shipped_at: plan.shippedDate, status: 'SHIPPED' } : {}),
