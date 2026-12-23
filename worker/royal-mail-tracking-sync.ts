@@ -145,14 +145,20 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
         .select('window_start_at,window_end_at,continuation_token,last_completed_at')
         .eq('mapping_id', mapping.id).eq('organization_id', mapping.organization_id).maybeSingle();
       if (cursorReadError) throw new Error('ROYAL_MAIL_CURSOR_READ_FAILED');
+      // A null last_completed_at means the initial account-wide history scan has
+      // not finished. Royal Mail's GET /orders supports optional date filters;
+      // omitting them avoids silently narrowing the first import to a recent
+      // window and lets its continuation token walk the complete account history.
+      const initialHistoryScan = !savedCursor?.last_completed_at;
       const end = savedCursor?.continuation_token && savedCursor.window_end_at
         ? new Date(savedCursor.window_end_at)
         : new Date();
-      const startDate = savedCursor?.continuation_token && savedCursor.window_start_at
-        ? new Date(savedCursor.window_start_at)
-        : savedCursor?.last_completed_at
-          ? new Date(Date.parse(savedCursor.last_completed_at) - INCREMENTAL_OVERLAP_DAYS * 24 * 60 * 60 * 1000)
-          : new Date(Date.now() - INITIAL_BACKFILL_DAYS * 24 * 60 * 60 * 1000);
+      const startDate = initialHistoryScan
+        ? new Date('2000-01-01T00:00:00.000Z')
+        : new Date(Date.parse(savedCursor!.last_completed_at!) - INCREMENTAL_OVERLAP_DAYS * 24 * 60 * 60 * 1000);
+      if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(end.getTime()) || startDate >= end) {
+        throw new Error('ROYAL_MAIL_SYNC_WINDOW_INVALID');
+      }
       let continuationToken = savedCursor?.continuation_token || undefined;
       const mappingMetricsBefore = { ...summary };
       // Continue through several bounded pages in one cron invocation so a
@@ -162,12 +168,33 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
       for (let pageNumber = 0; pageNumber < MAX_PAGES_PER_MAPPING_PER_RUN; pageNumber++) {
         const page = await getRoyalMailOrdersPage(apiKey, {
           pageSize: PAGE_SIZE,
-          startDateTime: startDate.toISOString(),
-          endDateTime: end.toISOString(),
+          // Keep the same unfiltered query while walking the initial history
+          // token chain. Apply date filters only after the first scan completes.
+          ...(initialHistoryScan ? {} : {
+            startDateTime: startDate.toISOString(),
+            endDateTime: end.toISOString(),
+          }),
           continuationToken,
         });
         summary.pagesRead++;
         summary.ordersRead += page.orders.length;
+        const pageDiagnostics = {
+          marketplaceAccountId: mapping.marketplace_account_id,
+          pageNumber: pageNumber + 1,
+          pageOrderCount: page.orders.length,
+          continuationAvailable: Boolean(page.continuationToken),
+          initialHistoryScan,
+          requestedStartDateTime: initialHistoryScan ? null : startDate.toISOString(),
+          requestedEndDateTime: end.toISOString(),
+          ordersWithReference: page.orders.filter(order => Boolean(order.orderReference?.trim())).length,
+          ordersWithTracking: page.orders.filter(order => Boolean(
+            order.packages?.length === 1 ? order.packages[0]?.trackingNumber : order.packages?.length ? null : order.trackingNumber
+          )).length,
+          ordersWithShippedOn: page.orders.filter(order => Boolean(order.shippedOn)).length,
+          oldestCreatedOn: page.orders.map(order => order.createdOn).filter(Boolean).sort()[0] || null,
+          newestCreatedOn: page.orders.map(order => order.createdOn).filter(Boolean).sort().slice(-1)[0] || null,
+        };
+        console.info('Royal Mail API orders page received.', pageDiagnostics);
         for (const royalOrder of page.orders) {
           const reference = typeof royalOrder.orderReference === 'string' ? royalOrder.orderReference.trim() : '';
           const tracking = (royalOrder.packages?.length === 1
