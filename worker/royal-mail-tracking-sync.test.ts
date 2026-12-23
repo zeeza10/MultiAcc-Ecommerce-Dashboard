@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isEligibleRoyalMailTrackingMapping } from './royal-mail-tracking-sync';
+import { getRoyalMailDispatchStatus, getRoyalMailShippedDate, isEligibleRoyalMailTrackingMapping } from './royal-mail-tracking-sync';
 
 const mapping = {
   id: 'map-1', organization_id: 'org-1', seller_profile_id: 'seller-1',
@@ -41,4 +41,17 @@ test('rejects unverified, inactive, demo and non-production records', () => {
   assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, { ...account, is_demo: true }), false);
   assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, { ...account, environment: 'SANDBOX' }), false);
   assert.equal(isEligibleRoyalMailTrackingMapping(mapping, profile, connection, { ...account, marketplace: 'AMAZON_UK' }), false);
+});
+
+test('derives Royal Mail dispatch status from the most advanced valid timestamp', () => {
+  assert.equal(getRoyalMailDispatchStatus({ shippedOn: null, manifestedOn: null }), 'NOT_DISPATCHED');
+  assert.equal(getRoyalMailDispatchStatus({ shippedOn: null, manifestedOn: '2026-12-20T10:00:00Z' }), 'MANIFESTED');
+  assert.equal(getRoyalMailDispatchStatus({ shippedOn: '2026-12-20T11:00:00Z', manifestedOn: '2026-12-20T10:00:00Z' }), 'DISPATCHED');
+  assert.equal(getRoyalMailDispatchStatus({ shippedOn: 'not-a-date', manifestedOn: '2026-12-20T10:00:00Z' }), 'MANIFESTED');
+});
+
+test('manifestation is not treated as a shipment date for eBay upload', () => {
+  assert.equal(getRoyalMailShippedDate({ shippedOn: null }), null);
+  assert.equal(getRoyalMailShippedDate({ shippedOn: 'not-a-date' }), null);
+  assert.equal(getRoyalMailShippedDate({ shippedOn: '2026-12-20T11:00:00Z' }), '2026-12-20T11:00:00.000Z');
 });

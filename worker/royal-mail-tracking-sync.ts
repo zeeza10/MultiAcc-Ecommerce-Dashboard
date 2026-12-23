@@ -1,5 +1,6 @@
 import { createServiceClient, decryptEbayValue } from './ebay-security';
 import { getRoyalMailOrdersPage } from './royal-mail-client';
+import type { RoyalMailOrder } from './royal-mail-client';
 import { getEbayOrderForTracking } from './ebay-order-lookup';
 import { planRoyalMailTrackingSync } from './royal-mail-tracking-sync-planner';
 import {
@@ -46,6 +47,23 @@ const PAGE_SIZE = 100;
 // After the initial account-wide scan, continue from the last successful sync
 // with a one-day overlap.
 const INCREMENTAL_OVERLAP_DAYS = 1;
+
+export type RoyalMailDispatchStatus = 'NOT_DISPATCHED' | 'MANIFESTED' | 'DISPATCHED';
+
+/** Prefer the most advanced provider timestamp; a manifest is not a dispatch. */
+export function getRoyalMailDispatchStatus(order: Pick<RoyalMailOrder, 'shippedOn' | 'manifestedOn'>): RoyalMailDispatchStatus {
+  const hasValidTimestamp = (value: string | null | undefined) =>
+    typeof value === 'string' && Number.isFinite(Date.parse(value));
+  if (hasValidTimestamp(order.shippedOn)) return 'DISPATCHED';
+  if (hasValidTimestamp(order.manifestedOn)) return 'MANIFESTED';
+  return 'NOT_DISPATCHED';
+}
+
+export function getRoyalMailShippedDate(order: Pick<RoyalMailOrder, 'shippedOn'>): string | null {
+  return typeof order.shippedOn === 'string' && Number.isFinite(Date.parse(order.shippedOn))
+    ? new Date(order.shippedOn).toISOString()
+    : null;
+}
 
 export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: SellerProfile | null, connection: Connection | null, account: Account | null): boolean {
   return Boolean(
@@ -274,7 +292,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             // Royal Mail remains the source of truth for its own order record.
             // A temporary eBay read failure must not hide an exact-reference
             // Royal Mail order; NULL means eBay state was not verified.
-            const shippedDate = royalOrder.shippedOn || royalOrder.manifestedOn || null;
+            const shippedDate = getRoyalMailShippedDate(royalOrder);
             plan = {
               status: 'READY',
               orderId: reference,
@@ -354,7 +372,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
               tracking_number: plan.trackingNumber || null,
               status: plan.shippedDate ? 'SHIPPED' : 'PENDING',
               shipped_at: plan.shippedDate,
-              royal_mail_dispatch_status: royalOrder.manifestedOn ? 'MANIFESTED' : royalOrder.shippedOn ? 'DISPATCHED' : 'NOT_DISPATCHED',
+              royal_mail_dispatch_status: getRoyalMailDispatchStatus(royalOrder),
               data_environment: 'PRODUCTION',
               ebay_tracking_sync_status: plan.trackingNumber ? 'PENDING' : 'NOT_REQUESTED',
               ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus || null,
