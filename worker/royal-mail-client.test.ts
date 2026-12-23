@@ -64,6 +64,24 @@ test('read-only orders page sends bounded paging and date filters with the raw k
   assert.equal(result.continuationToken, 'next token');
 });
 
+test('initial full-history orders scan omits date filters and resumes with the saved continuation token', async () => {
+  let requestedUrl = '';
+  const result = await getRoyalMailOrdersPage('secret-key', {
+    pageSize: 100,
+    continuationToken: 'saved-cursor-token',
+  }, async (input, init) => {
+    requestedUrl = String(input);
+    assert.equal((init?.headers as Record<string, string>).Authorization, 'secret-key');
+    return Response.json({ orders: [], continuationToken: null });
+  });
+  const url = new URL(requestedUrl);
+  assert.equal(url.searchParams.get('pageSize'), '100');
+  assert.equal(url.searchParams.has('startDateTime'), false);
+  assert.equal(url.searchParams.has('endDateTime'), false);
+  assert.equal(url.searchParams.get('continuationToken'), 'saved-cursor-token');
+  assert.equal(result.continuationToken, null);
+});
+
 test('read-only orders page validates page size and date range before calling Royal Mail', async () => {
   let called = false;
   await assert.rejects(
