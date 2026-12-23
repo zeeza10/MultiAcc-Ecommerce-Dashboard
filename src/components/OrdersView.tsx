@@ -61,6 +61,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [shippingCostInput, setShippingCostInput] = useState('');
   const [actionError, setActionError] = useState('');
   const [copiedRaw, setCopiedRaw] = useState(false);
+  const [royalMailShipments, setRoyalMailShipments] = useState<any[]>([]);
+  const [royalMailLoading, setRoyalMailLoading] = useState(false);
+  const [uploadingRoyalMailId, setUploadingRoyalMailId] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedOrder(null);
@@ -72,6 +75,45 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     loadOrders(0);
     loadProducts();
   }, [statusFilter, currentUser.id, selectedStoreId, selectedEnvironment]);
+
+  useEffect(() => {
+    void loadRoyalMailShipments();
+  }, [currentUser.id, selectedStoreId, selectedEnvironment]);
+
+  const loadRoyalMailShipments = async () => {
+    if (selectedEnvironment !== 'PRODUCTION') {
+      setRoyalMailShipments([]);
+      return;
+    }
+    setRoyalMailLoading(true);
+    try {
+      const res = await api.getSellerShippingShipments(true);
+      setRoyalMailShipments(res.shipments || []);
+    } catch (err) {
+      console.warn('Failed to load Royal Mail orders in Orders Dashboard', err);
+      setRoyalMailShipments([]);
+    } finally {
+      setRoyalMailLoading(false);
+    }
+  };
+
+  const handleRoyalMailUpload = async (shipmentId: string) => {
+    setUploadingRoyalMailId(shipmentId);
+    try {
+      await api.uploadRoyalMailTrackingToEbay(shipmentId);
+      await loadRoyalMailShipments();
+      await loadOrders();
+    } catch (err: any) {
+      alert(err.message || 'Royal Mail tracking could not be uploaded to eBay.');
+      await loadRoyalMailShipments();
+    } finally {
+      setUploadingRoyalMailId(null);
+    }
+  };
+
+  const visibleRoyalMailShipments = royalMailShipments.filter((shipment) =>
+    selectedStoreId === 'ALL' || shipment.order?.marketplace_account_id === selectedStoreId
+  );
 
   const loadProducts = async () => {
     try {
@@ -272,6 +314,79 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Royal Mail Click & Drop records are shown inside Orders, not a separate shipping dashboard. */}
+      {selectedEnvironment === 'PRODUCTION' && (
+        <section className="rounded-lg border border-gray-200 bg-white shadow-2xs overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-slate-50 px-3 py-2.5">
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">Royal Mail — eTrust Point</h2>
+              <p className="text-[11px] text-gray-500">Click & Drop orders matched by exact eBay Order ID. Royal Mail dispatch and eBay fulfillment are shown separately.</p>
+            </div>
+            <button type="button" onClick={() => void loadRoyalMailShipments()} disabled={royalMailLoading} className="rounded-md border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-700 disabled:opacity-50">
+              {royalMailLoading ? 'Refreshing…' : 'Refresh Royal Mail'}
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-left text-xs">
+              <thead className="bg-white text-[10px] uppercase tracking-wide text-gray-500">
+                <tr>
+                  <th className="px-3 py-2">eBay Order ID</th>
+                  <th className="px-3 py-2">Royal Mail Reference</th>
+                  <th className="px-3 py-2">Tracking Number</th>
+                  <th className="px-3 py-2">Royal Mail Dispatch</th>
+                  <th className="px-3 py-2">eBay Fulfillment</th>
+                  <th className="px-3 py-2">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {royalMailLoading && visibleRoyalMailShipments.length === 0 ? (
+                  <tr><td colSpan={6} className="px-3 py-5 text-center text-gray-500">Loading Royal Mail orders…</td></tr>
+                ) : visibleRoyalMailShipments.length === 0 ? (
+                  <tr><td colSpan={6} className="px-3 py-5 text-center text-gray-500">No matched Royal Mail orders found for this store.</td></tr>
+                ) : visibleRoyalMailShipments.map((shipment) => {
+                  const alreadyFulfilled = shipment.ebay_order_fulfillment_status === 'FULFILLED';
+                  const dispatchLabel = shipment.royal_mail_dispatch_status === 'MANIFESTED'
+                    ? 'Manifested'
+                    : shipment.royal_mail_dispatch_status === 'DISPATCHED'
+                      ? 'Dispatched'
+                      : shipment.royal_mail_dispatch_status === 'NOT_DISPATCHED'
+                        ? 'Not dispatched'
+                        : 'Not confirmed';
+                  return (
+                    <tr key={shipment.id} className="text-gray-700">
+                      <td className="px-3 py-2 font-mono font-semibold text-gray-900">{shipment.order?.external_order_id || '—'}</td>
+                      <td className="px-3 py-2 font-mono">{shipment.royal_mail_order_reference || '—'}</td>
+                      <td className="px-3 py-2 font-mono">{shipment.tracking_number || <span className="italic text-gray-400">Not available</span>}</td>
+                      <td className="px-3 py-2">{dispatchLabel}</td>
+                      <td className="px-3 py-2">{alreadyFulfilled ? 'Fulfilled' : shipment.ebay_order_fulfillment_status === 'NOT_STARTED' ? 'Not started' : 'Not verified'}</td>
+                      <td className="px-3 py-2">
+                        {alreadyFulfilled ? (
+                          <span className="text-[11px] font-medium text-gray-500">Already fulfilled — no upload</span>
+                        ) : shipment.ebay_tracking_sync_status === 'SUCCESS' ? (
+                          <span className="text-[11px] font-medium text-emerald-700">Uploaded to eBay</span>
+                        ) : shipment.tracking_number ? (
+                          <button
+                            type="button"
+                            disabled={uploadingRoyalMailId === shipment.id || !shipment.shipped_at}
+                            title={!shipment.shipped_at ? 'Royal Mail has not supplied a dispatch date yet.' : 'Upload this tracking number to eBay'}
+                            onClick={() => void handleRoyalMailUpload(shipment.id)}
+                            className="rounded-md bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            {uploadingRoyalMailId === shipment.id ? 'Uploading…' : 'Upload Tracking to eBay'}
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-gray-400">Tracking not available</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {statusFilter !== 'PENDING_GROUP' && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs">

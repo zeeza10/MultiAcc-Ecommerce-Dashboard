@@ -64,7 +64,8 @@ export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: Se
 }
 
 /**
- * Imports only already-dispatched Click & Drop orders. It never creates labels,
+ * Imports every exact-reference Click & Drop order for an eligible mapped seller,
+ * including orders without tracking or a dispatch timestamp. It never creates labels,
  * applies postage, changes Royal Mail orders, or touches the 3PL shipping flow.
  * eBay is read-only here. Seller-triggered upload is a separate authenticated action.
  */
@@ -200,22 +201,16 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             ? royalOrder.packages[0]?.trackingNumber
             : royalOrder.packages?.length ? null : royalOrder.trackingNumber) || '';
 
-          // Click & Drop can provide tracking while omitting shippedOn and
-          // manifestedOn. Continue only with an exact order reference + tracking;
-          // the planner then permits timestamp-free import only for orders that
-          // eBay authoritatively confirms are fully fulfilled.
+          // Import every exact-reference order, including orders that have not
+          // yet been dispatched or do not have a tracking number. Dispatch state
+          // is stored separately from eBay fulfillment state.
           const missingShippedOn = !royalOrder.shippedOn;
-          if (missingShippedOn) {
-            summary.ordersMissingShippedOn++;
-            if (tracking.trim() && reference) {
-              summary.manifestedWithTrackingMissingShippedOn++;
-            } else {
-              continue;
-            }
-          } else {
-            summary.shippedOrdersSeen++;
+          if (missingShippedOn) summary.ordersMissingShippedOn++;
+          else summary.shippedOrdersSeen++;
+          if (missingShippedOn && tracking.trim() && reference) {
+            summary.manifestedWithTrackingMissingShippedOn++;
           }
-          if (!reference || !tracking.trim()) {
+          if (!reference) {
             summary.heldForReview++;
             continue;
           }
@@ -235,15 +230,15 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             continue;
           }
           if (missingShippedOn) summary.exactLocalOrderMatchesMissingShippedOn++;
-          if (localOrders[0].tracking_number && localOrders[0].tracking_number !== tracking.trim()) {
+          if (tracking.trim() && localOrders[0].tracking_number && localOrders[0].tracking_number !== tracking.trim()) {
             summary.heldForReview++;
             continue;
           }
 
-          // A dispatched Royal Mail parcel must remain visible even when the
-          // eBay read API cannot currently confirm payment/fulfilment state.
+          // An exact-reference Royal Mail order must remain visible even when
+          // the eBay read API cannot currently confirm payment/fulfilment state.
           // Exact seller-scoped local order matching above is still mandatory.
-          // In this fallback the eBay state is UNKNOWN and the manual upload
+          // If eBay state is not verified, it remains NULL; the manual upload
           // endpoint must revalidate eBay before allowing any write.
           let plan: {
             status: 'READY' | 'REVIEW';
@@ -252,12 +247,21 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             shippedDate?: string | null;
             lineItems?: any[];
             ebayUploadAllowed?: boolean;
-            ebayOrderFulfillmentStatus?: 'FULFILLED' | 'NOT_STARTED' | 'UNKNOWN';
+            ebayOrderFulfillmentStatus?: 'FULFILLED' | 'NOT_STARTED' | null;
           };
+          let observedEbayFulfillmentStatus: 'FULFILLED' | 'NOT_STARTED' | null = null;
           try {
             if (!readToken) readToken = await getSellerAccessTokenForRoyalMailRead(env, account!);
             const ebayLookup = await getEbayOrderForTracking(readToken, reference);
             if (ebayLookup.status === 'FOUND') {
+              const hasLineItems = ebayLookup.order.lineItems.length > 0;
+              const allFulfilled = hasLineItems &&
+                ebayLookup.order.orderFulfillmentStatus === 'FULFILLED' &&
+                ebayLookup.order.lineItems.every(item => item.lineItemFulfillmentStatus === 'FULFILLED');
+              const allNotStarted = hasLineItems &&
+                ebayLookup.order.orderFulfillmentStatus === 'NOT_STARTED' &&
+                ebayLookup.order.lineItems.every(item => item.lineItemFulfillmentStatus === 'NOT_STARTED');
+              observedEbayFulfillmentStatus = allFulfilled ? 'FULFILLED' : allNotStarted ? 'NOT_STARTED' : null;
               const candidate = planRoyalMailTrackingSync(royalOrder, ebayLookup.order);
               plan = candidate.status === 'READY' ? candidate : { status: 'REVIEW' };
             } else {
@@ -266,20 +270,23 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
           } catch {
             plan = { status: 'REVIEW' };
           }
-          if (plan.status !== 'READY' && tracking.trim()) {
+          if (plan.status !== 'READY') {
+            // Royal Mail remains the source of truth for its own order record.
+            // A temporary eBay read failure must not hide an exact-reference
+            // Royal Mail order; NULL means eBay state was not verified.
             const shippedDate = royalOrder.shippedOn || royalOrder.manifestedOn || null;
             plan = {
               status: 'READY',
               orderId: reference,
-              trackingNumber: tracking.trim(),
+              ...(tracking.trim() ? { trackingNumber: tracking.trim() } : {}),
               shippedDate,
               lineItems: [],
               ebayUploadAllowed: false,
-              ebayOrderFulfillmentStatus: 'UNKNOWN',
+              ebayOrderFulfillmentStatus: observedEbayFulfillmentStatus,
             };
             summary.heldForReview++;
           }
-          if (plan.status !== 'READY' || !plan.trackingNumber) {
+          if (plan.status !== 'READY') {
             summary.heldForReview++;
             continue;
           }
@@ -297,11 +304,11 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
             continue;
           }
           let shipmentId = prior?.id as string | undefined;
-          if (prior && prior.tracking_number !== plan.trackingNumber) {
+          if (prior && prior.tracking_number && plan.trackingNumber && prior.tracking_number !== plan.trackingNumber) {
             summary.heldForReview++;
             continue;
           }
-          if (!prior) {
+          if (!prior && plan.trackingNumber) {
             // Reuse a matching shipment created manually before automatic import.
             const { data: sameOrderShipments, error: sameOrderError } = await admin.from('order_shipments')
               .select('id,tracking_number,royal_mail_order_identifier')
@@ -344,12 +351,13 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
               royal_mail_order_identifier: royalOrder.orderIdentifier,
               royal_mail_order_reference: reference,
               carrier: 'ROYAL_MAIL',
-              tracking_number: plan.trackingNumber,
-              status: plan.shippedDate ? 'SHIPPED' : 'TRACKING_AVAILABLE',
+              tracking_number: plan.trackingNumber || null,
+              status: plan.shippedDate ? 'SHIPPED' : 'PENDING',
               shipped_at: plan.shippedDate,
+              royal_mail_dispatch_status: royalOrder.manifestedOn ? 'MANIFESTED' : royalOrder.shippedOn ? 'DISPATCHED' : 'NOT_DISPATCHED',
               data_environment: 'PRODUCTION',
-              ebay_tracking_sync_status: 'PENDING',
-              ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus || 'UNKNOWN',
+              ebay_tracking_sync_status: plan.trackingNumber ? 'PENDING' : 'NOT_REQUESTED',
+              ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus || null,
             }).select('id').single();
             if (insertError || !inserted) {
               // A concurrent scheduled invocation may have inserted this order.
@@ -357,7 +365,7 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
                 .select('id,tracking_number').eq('organization_id', mapping.organization_id)
                 .eq('royal_mail_connection_id', connection!.id)
                 .eq('royal_mail_order_identifier', royalOrder.orderIdentifier).maybeSingle();
-              if (!raced || raced.tracking_number !== plan.trackingNumber) {
+              if (!raced || (raced.tracking_number || null) !== (plan.trackingNumber || null)) {
                 summary.heldForReview++;
                 continue;
               }
@@ -372,7 +380,9 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
           }
 
           const { error: fulfillmentStateError } = await admin.from('order_shipments').update({
-            ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus,
+            ...(plan.trackingNumber ? { tracking_number: plan.trackingNumber, ebay_tracking_sync_status: 'PENDING' } : {}),
+            ...(plan.ebayOrderFulfillmentStatus ? { ebay_order_fulfillment_status: plan.ebayOrderFulfillmentStatus } : {}),
+            royal_mail_dispatch_status: royalOrder.manifestedOn ? 'MANIFESTED' : royalOrder.shippedOn ? 'DISPATCHED' : 'NOT_DISPATCHED',
             ...(plan.shippedDate ? { shipped_at: plan.shippedDate, status: 'SHIPPED' } : {}),
           }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
           if (fulfillmentStateError) {
@@ -382,15 +392,17 @@ export async function runScheduledRoyalMailTrackingSync(env: WorkerEnv): Promise
 
           // Keep the eBay order's tracking fields in step with the imported
           // Royal Mail shipment, even when write authorization still needs renewal.
-          await admin.from('orders').update({
-            carrier: 'ROYAL_MAIL', tracking_number: plan.trackingNumber,
-          }).eq('id', localOrders[0].id).eq('organization_id', mapping.organization_id);
+          if (plan.trackingNumber) {
+            await admin.from('orders').update({
+              carrier: 'ROYAL_MAIL', tracking_number: plan.trackingNumber,
+            }).eq('id', localOrders[0].id).eq('organization_id', mapping.organization_id);
+          }
 
           // Import is read-only with respect to eBay. Upload is an explicit
           // user action from the shipment row; the scheduled worker never writes
           // a fulfillment to eBay.
           await admin.from('order_shipments').update({
-            ebay_tracking_sync_status: 'PENDING',
+            ebay_tracking_sync_status: (plan.trackingNumber || prior?.tracking_number) ? 'PENDING' : 'NOT_REQUESTED',
             ebay_tracking_sync_error: null,
           }).eq('id', shipmentId).eq('organization_id', mapping.organization_id);
         }
