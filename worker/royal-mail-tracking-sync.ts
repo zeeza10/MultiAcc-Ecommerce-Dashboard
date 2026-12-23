@@ -43,9 +43,8 @@ export type RoyalMailTrackingSyncSummary = {
 };
 
 const PAGE_SIZE = 100;
-// Import at least two years on the first run. Once that historical backfill
-// completes, continue from the last successful sync with a one-day overlap.
-const INITIAL_BACKFILL_DAYS = 730;
+// After the initial account-wide scan, continue from the last successful sync
+// with a one-day overlap.
 const INCREMENTAL_OVERLAP_DAYS = 1;
 
 export function isEligibleRoyalMailTrackingMapping(mapping: Mapping, profile: SellerProfile | null, connection: Connection | null, account: Account | null): boolean {
