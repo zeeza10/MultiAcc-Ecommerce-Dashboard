@@ -200,15 +200,28 @@ export async function handleSellerShippingRoute(
   }
 
   if (path === '/shipping/shipments' && request.method === 'GET') {
-    // Fetch every production shipment for the selected seller profiles. A fixed
-    // 250-row limit silently hid older Royal Mail dispatches from the dashboard.
+    // The Orders Dashboard opts into active Royal Mail mappings only, so inactive
+    // seller accounts never leak into the eTrust Point panel. The existing
+    // Shipping screen keeps its previous broader seller-profile behavior.
+    const activeRoyalMailOnly = new URL(request.url).searchParams.get('activeRoyalMailOnly') === 'true';
+    let activeMappings: any[] = [];
+    if (activeRoyalMailOnly) {
+      const { data, error } = await admin.from('seller_shipping_account_mappings')
+        .select('seller_profile_id,marketplace_account_id,royal_mail_connection_id')
+        .eq('organization_id', org).eq('status', 'ACTIVE').in('seller_profile_id', safeIds);
+      if (error) throw new Error('Active Royal Mail seller mappings could not be loaded.');
+      activeMappings = data || [];
+      if (!activeMappings.length) return json({ shipments: [] });
+    }
+    // Fetch every production shipment; a fixed 250-row limit silently hid older dispatches.
     const shipments: any[] = [];
     const pageSize = 1000;
     for (let offset = 0; ; offset += pageSize) {
       const { data: page, error } = await admin.from('order_shipments')
         .select('id,order_id,organization_id,seller_profile_id,royal_mail_connection_id,carrier,tracking_number,status,shipped_at,delivered_at,ebay_tracking_sync_status,ebay_tracking_sync_error,ebay_order_fulfillment_status,royal_mail_order_reference,royal_mail_dispatch_status')
         .eq('organization_id', org).eq('data_environment', 'PRODUCTION')
-        .in('seller_profile_id', safeIds).order('shipped_at', { ascending: false })
+        .in('seller_profile_id', activeRoyalMailOnly ? [...new Set(activeMappings.map(row => row.seller_profile_id))] : safeIds)
+        .order('shipped_at', { ascending: false })
         .range(offset, offset + pageSize - 1);
       if (error) throw new Error('Seller shipments could not be loaded.');
       shipments.push(...(page || []));
@@ -225,7 +238,17 @@ export async function handleSellerShippingRoute(
       orders.push(...(data || []));
     }
     const byId = new Map(orders.map(row => [row.id, row]));
-    return json({ shipments: shipments.map(row => ({ ...row, order: byId.get(row.order_id) || null })) });
+    const visibleShipments = shipments.map(row => ({ ...row, order: byId.get(row.order_id) || null }));
+    const scopedShipments = activeRoyalMailOnly
+      ? visibleShipments.filter(row => activeMappings.some(mapping =>
+          mapping.seller_profile_id === row.seller_profile_id &&
+          mapping.royal_mail_connection_id === row.royal_mail_connection_id &&
+          mapping.marketplace_account_id === row.order?.marketplace_account_id &&
+          Boolean(row.royal_mail_order_reference) &&
+          row.royal_mail_order_reference === row.order?.external_order_id
+        ))
+      : visibleShipments;
+    return json({ shipments: scopedShipments });
   }
 
   const uploadMatch = path.match(/^\/shipping\/shipments\/([0-9a-f-]{36})\/upload-ebay$/i);
