@@ -248,7 +248,83 @@ export async function handleSellerShippingRoute(
           row.royal_mail_order_reference === row.order?.external_order_id
         ))
       : visibleShipments;
-    return json({ shipments: scopedShipments });
+
+    // Read-only raw Royal Mail order matching. Never use orderIdentifier here:
+    // only order_reference may be compared with the eBay external_order_id.
+    const royalMailOrders: any[] = [];
+    if (activeRoyalMailOnly) {
+      const mappingIds = [...new Set(activeMappings.map(row => row.marketplace_account_id))];
+      const { data: rawRows, error: rawError } = await admin.from('royal_mail_orders')
+        .select('id,mapping_id,marketplace_account_id,order_reference,tracking_number,shipped_on,manifested_on,created_on')
+        .eq('organization_id', org)
+        .in('marketplace_account_id', mappingIds)
+        .order('created_on', { ascending: false });
+      if (rawError) throw new Error('Raw Royal Mail orders could not be loaded.');
+
+      const refsByAccount = new Map<string, Set<string>>();
+      for (const row of rawRows || []) {
+        if (typeof row.order_reference !== 'string' || row.order_reference.length === 0) continue;
+        if (!refsByAccount.has(row.marketplace_account_id)) refsByAccount.set(row.marketplace_account_id, new Set());
+        refsByAccount.get(row.marketplace_account_id)!.add(row.order_reference);
+      }
+
+      const ebayOrdersByKey = new Map<string, any[]>();
+      for (const [accountId, refSet] of refsByAccount) {
+        const refs = [...refSet];
+        for (let offset = 0; offset < refs.length; offset += 100) {
+          const batch = refs.slice(offset, offset + 100);
+          const { data: ebayRows, error: ebayError } = await admin.from('orders')
+            .select('id,order_number,external_order_id,marketplace_account_id,sales_source,data_environment')
+            .eq('organization_id', org)
+            .eq('marketplace_account_id', accountId)
+            .eq('sales_source', 'EBAY')
+            .eq('data_environment', 'PRODUCTION')
+            .in('external_order_id', batch);
+          if (ebayError) throw new Error('eBay orders for Royal Mail matching could not be loaded.');
+          for (const ebayOrder of ebayRows || []) {
+            const key = accountId + '\\u0000' + ebayOrder.external_order_id;
+            const matches = ebayOrdersByKey.get(key) || [];
+            matches.push(ebayOrder);
+            ebayOrdersByKey.set(key, matches);
+          }
+        }
+      }
+
+      for (const row of rawRows || []) {
+        const reference = row.order_reference;
+        const candidates = typeof reference === 'string' && reference.length > 0
+          ? (ebayOrdersByKey.get(row.marketplace_account_id + '\\u0000' + reference) || [])
+          : [];
+        const uniqueExactMatch = candidates.length === 1 ? candidates[0] : null;
+        const dispatchStatus = row.shipped_on ? 'DISPATCHED'
+          : row.manifested_on ? 'MANIFESTED' : 'NOT_DISPATCHED';
+        royalMailOrders.push({
+          id: row.id,
+          orderReference: reference,
+          trackingNumber: row.tracking_number,
+          shippedOn: row.shipped_on,
+          manifestedOn: row.manifested_on,
+          createdOn: row.created_on,
+          dispatchStatus,
+          matchStatus: uniqueExactMatch ? 'MATCHED' : candidates.length > 1 ? 'AMBIGUOUS' : 'UNMATCHED',
+          ebayOrder: uniqueExactMatch ? {
+            id: uniqueExactMatch.id,
+            orderNumber: uniqueExactMatch.order_number,
+            externalOrderId: uniqueExactMatch.external_order_id,
+            marketplaceAccountId: uniqueExactMatch.marketplace_account_id,
+          } : null,
+        });
+      }
+    }
+    const matchedRoyalMailOrders = royalMailOrders.filter(row => row.matchStatus === 'MATCHED');
+    const unmatchedRoyalMailOrders = royalMailOrders.filter(row => row.matchStatus !== 'MATCHED');
+    return json({
+      shipments: scopedShipments,
+      royalMailOrders: activeRoyalMailOnly ? {
+        matched: matchedRoyalMailOrders,
+        unmatched: unmatchedRoyalMailOrders,
+      } : undefined,
+    });
   }
 
   const uploadMatch = path.match(/^\/shipping\/shipments\/([0-9a-f-]{36})\/upload-ebay$/i);
