@@ -2095,15 +2095,28 @@ export async function runScheduledMarketplaceSync(env: WorkerEnv): Promise<void>
     const hasContinuation = continuation.orders > 0 || continuation.inventory > 0;
     if (!hasContinuation && lastSyncAttempt && now - lastSyncAttempt < intervalMs) continue;
     const bucket = Math.floor(now / intervalMs);
+    // A continuation cursor can legitimately remain unchanged when a provider
+    // page is retried. Include the five-minute Cron bucket so a completed job
+    // cannot permanently consume the same continuation idempotency key.
+    const continuationBucket = Math.floor(now / (5 * 60_000));
     const idempotencyKey = hasContinuation
-      ? `scheduled-orders:${account.id}:continuation:${continuation.orders}:${continuation.inventory}`
+      ? `scheduled-orders:${account.id}:continuation:${continuation.orders}:${continuation.inventory}:${continuationBucket}`
       : `scheduled-orders:${account.id}:${bucket}`;
-    const { error: enqueueError } = await admin.rpc('enqueue_marketplace_sync_job', {
+    const { data: enqueueResult, error: enqueueError } = await admin.rpc('enqueue_marketplace_sync_job', {
       p_organization_id: account.organization_id,
       p_marketplace_account_id: account.id,
       p_idempotency_key: idempotencyKey,
     });
     if (enqueueError) throw new Error('A scheduled marketplace sync could not be queued.');
+    console.info('[eBay scheduled sync] enqueue result', {
+      marketplaceAccountId: account.id,
+      queued: enqueueResult?.queued === true,
+      reason: enqueueResult?.reason || null,
+      existingStatus: enqueueResult?.existing_status || null,
+      hasContinuation,
+      ordersOffset: continuation.orders,
+      inventoryOffset: continuation.inventory,
+    });
   }
 
   const { data: jobs, error: claimError } = await admin.rpc('claim_marketplace_sync_jobs', { p_limit: 1 });
