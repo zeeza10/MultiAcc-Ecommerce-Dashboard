@@ -254,12 +254,18 @@ export async function handleSellerShippingRoute(
     const royalMailOrders: any[] = [];
     if (activeRoyalMailOnly) {
       const mappingIds = [...new Set(activeMappings.map(row => row.marketplace_account_id))];
-      const { data: rawRows, error: rawError } = await admin.from('royal_mail_orders')
-        .select('id,mapping_id,marketplace_account_id,order_reference,tracking_number,shipped_on,manifested_on,created_on')
-        .eq('organization_id', org)
-        .in('marketplace_account_id', mappingIds)
-        .order('created_on', { ascending: false });
-      if (rawError) throw new Error('Raw Royal Mail orders could not be loaded.');
+      const rawRows: any[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data: page, error: rawError } = await admin.from('royal_mail_orders')
+          .select('id,mapping_id,marketplace_account_id,order_reference,tracking_number,shipped_on,manifested_on,created_on')
+          .eq('organization_id', org)
+          .in('marketplace_account_id', mappingIds)
+          .order('created_on', { ascending: false })
+          .range(offset, offset + 999);
+        if (rawError) throw new Error('Raw Royal Mail orders could not be loaded.');
+        rawRows.push(...(page || []));
+        if (!page || page.length < 1000) break;
+      }
 
       const refsByAccount = new Map<string, Set<string>>();
       for (const row of rawRows || []) {
@@ -300,6 +306,7 @@ export async function handleSellerShippingRoute(
           : row.manifested_on ? 'MANIFESTED' : 'NOT_DISPATCHED';
         royalMailOrders.push({
           id: row.id,
+          marketplaceAccountId: row.marketplace_account_id,
           orderReference: reference,
           trackingNumber: row.tracking_number,
           shippedOn: row.shipped_on,
