@@ -207,7 +207,7 @@ export async function handleSellerShippingRoute(
     let activeMappings: any[] = [];
     if (activeRoyalMailOnly) {
       const { data, error } = await admin.from('seller_shipping_account_mappings')
-        .select('seller_profile_id,marketplace_account_id,royal_mail_connection_id')
+        .select('id,seller_profile_id,marketplace_account_id,royal_mail_connection_id')
         .eq('organization_id', org).eq('status', 'ACTIVE').in('seller_profile_id', safeIds);
       if (error) throw new Error('Active Royal Mail seller mappings could not be loaded.');
       activeMappings = data || [];
@@ -253,13 +253,15 @@ export async function handleSellerShippingRoute(
     // only order_reference may be compared with the eBay external_order_id.
     const royalMailOrders: any[] = [];
     if (activeRoyalMailOnly) {
-      const mappingIds = [...new Set(activeMappings.map(row => row.marketplace_account_id))];
+      const activeMappingIds = [...new Set(activeMappings.map(row => row.id))];
+      const accountIds = [...new Set(activeMappings.map(row => row.marketplace_account_id))];
       const rawRows: any[] = [];
       for (let offset = 0; ; offset += 1000) {
         const { data: page, error: rawError } = await admin.from('royal_mail_orders')
           .select('id,mapping_id,marketplace_account_id,order_reference,tracking_number,shipped_on,manifested_on,created_on')
           .eq('organization_id', org)
-          .in('marketplace_account_id', mappingIds)
+          .in('mapping_id', activeMappingIds)
+          .in('marketplace_account_id', accountIds)
           .order('created_on', { ascending: false })
           .range(offset, offset + 999);
         if (rawError) throw new Error('Raw Royal Mail orders could not be loaded.');
