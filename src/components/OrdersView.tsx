@@ -400,8 +400,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         <section className="rounded-lg border border-gray-200 bg-white shadow-2xs overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-slate-50 px-3 py-2.5">
             <div>
-              <h2 className="text-sm font-semibold text-gray-900">Royal Mail — eTrust Point</h2>
-              <p className="text-[11px] text-gray-500">Click & Drop orders matched by exact eBay Order ID. Royal Mail dispatch and eBay fulfillment are shown separately.</p>
+              <h2 className="text-sm font-semibold text-gray-900">Royal Mail — Existing Shipment Uploads</h2>
+              <p className="text-[11px] text-gray-500">Existing shipment records only. New raw Royal Mail references and exact eBay matches are listed above.</p>
             </div>
             <button type="button" onClick={() => void loadRoyalMailShipments()} disabled={royalMailLoading} className="rounded-md border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-700 disabled:opacity-50">
               {royalMailLoading ? 'Refreshing…' : 'Refresh Royal Mail'}
