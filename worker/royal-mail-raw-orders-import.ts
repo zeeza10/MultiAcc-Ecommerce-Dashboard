@@ -110,7 +110,7 @@ export async function runScheduledRoyalMailRawOrdersImport(env: WorkerEnv): Prom
       }
 
       const apiKey = await decryptEbayValue(connection.credential_ciphertext, env);
-      const { data: cursor, error: cursorError } = await admin.from('royal_mail_sync_cursors')
+      const { data: cursor, error: cursorError } = await admin.from('royal_mail_raw_order_sync_cursors')
         .select('window_end_at,continuation_token,last_completed_at')
         .eq('mapping_id', mapping.id).eq('organization_id', mapping.organization_id).maybeSingle();
       if (cursorError) throw new Error('ROYAL_MAIL_CURSOR_READ_FAILED');
@@ -150,7 +150,7 @@ export async function runScheduledRoyalMailRawOrdersImport(env: WorkerEnv): Prom
         }
 
         continuationToken = page.continuationToken || undefined;
-        const { error: cursorWriteError } = await admin.from('royal_mail_sync_cursors').upsert({
+        const { error: cursorWriteError } = await admin.from('royal_mail_raw_order_sync_cursors').upsert({
           mapping_id: mapping.id,
           organization_id: mapping.organization_id,
           window_start_at: start.toISOString(),
