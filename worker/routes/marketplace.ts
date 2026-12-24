@@ -2178,35 +2178,46 @@ export async function runScheduledMarketplaceSync(env: WorkerEnv): Promise<void>
 
       const inventoryProgress = createEbaySyncProgress();
       let inventoryOk = false;
-      try {
-        const inventory = await syncSellerInventory(account, env, inventoryProgress);
-        inventoryPagesPending = inventory.pagesPending;
-        inventoryOk = !inventory.pagesPending;
-        await admin.from('marketplace_integration_events').insert({
-          organization_id: account.organization_id, marketplace_account_id: account.id,
-          event_type: 'INVENTORY_SYNC_COMPLETED', severity: inventory.pagesPending ? 'WARNING' : 'INFO',
-          message: `Inventory sync fetched ${inventory.fetched} items and ${inventory.offersFetched} listing offers.`,
-          metadata: { stage: 'INVENTORY_COMPLETED', environment: account.environment, endpoint: 'sell/inventory/v1/inventory_item', fetched: inventory.fetched, offersFetched: inventory.offersFetched, pagesPending: inventory.pagesPending },
+      const inventoryDeferred = ordersPagesPending && !ordersSyncFailed;
+      if (inventoryDeferred) {
+        // Keep bounded order-backfill jobs small and reliable. Inventory/offer
+        // scans resume after the order cursor reaches the end of its pages.
+        console.info('[Marketplace Sync] inventory deferred while order pages remain', {
+          accountId: account.id,
+          ordersFetched: ordersProgress.fetched,
+          ordersOffset: continuationOffsets.get(account.id)?.orders ?? null,
         });
-        if (inventory.pagesPending) {
-          lastErrorCode = 'EBAY_INVENTORY_SYNC_PARTIAL';
-          lastErrorMessage = 'Inventory sync has additional pages pending.';
+      } else {
+        try {
+          const inventory = await syncSellerInventory(account, env, inventoryProgress);
+          inventoryPagesPending = inventory.pagesPending;
+          inventoryOk = !inventory.pagesPending;
+          await admin.from('marketplace_integration_events').insert({
+            organization_id: account.organization_id, marketplace_account_id: account.id,
+            event_type: 'INVENTORY_SYNC_COMPLETED', severity: inventory.pagesPending ? 'WARNING' : 'INFO',
+            message: `Inventory sync fetched ${inventory.fetched} items and ${inventory.offersFetched} listing offers.`,
+            metadata: { stage: 'INVENTORY_COMPLETED', environment: account.environment, endpoint: 'sell/inventory/v1/inventory_item', fetched: inventory.fetched, offersFetched: inventory.offersFetched, pagesPending: inventory.pagesPending },
+          });
+          if (inventory.pagesPending) {
+            lastErrorCode = 'EBAY_INVENTORY_SYNC_PARTIAL';
+            lastErrorMessage = 'Inventory sync has additional pages pending.';
+          }
+        } catch (syncError) {
+          inventorySyncFailed = true;
+          const failure = getEbaySyncFailure(syncError, 'EBAY_INVENTORY_SYNC_FAILED');
+          lastErrorCode = failure.code;
+          lastErrorMessage = `Inventory failed at ${inventoryProgress.stage}: ${failure.message}`;
+          jobRetryable = jobRetryable && isRetryableEbaySyncFailure(failure);
+          await admin.from('marketplace_integration_events').insert({
+            organization_id: account.organization_id, marketplace_account_id: account.id,
+            event_type: 'INVENTORY_SYNC_FAILED', severity: 'ERROR', error_code: failure.code,
+            message: failure.message,
+            metadata: { stage: inventoryProgress.stage, httpStatus: failure.httpStatus, providerCode: failure.providerCode,
+              environment: account.environment,
+              endpoint: inventoryProgress.stage === 'EBAY_OFFERS_API' ? 'sell/inventory/v1/offer' : 'sell/inventory/v1/inventory_item',
+              fetched: inventoryProgress.fetched, offersFetched: inventoryProgress.offersFetched },
+          });
         }
-      } catch (syncError) {
-        inventorySyncFailed = true;
-        const failure = getEbaySyncFailure(syncError, 'EBAY_INVENTORY_SYNC_FAILED');
-        lastErrorCode = failure.code;
-        lastErrorMessage = `Inventory failed at ${inventoryProgress.stage}: ${failure.message}`;
-        jobRetryable = jobRetryable && isRetryableEbaySyncFailure(failure);
-        await admin.from('marketplace_integration_events').insert({
-          organization_id: account.organization_id, marketplace_account_id: account.id,
-          event_type: 'INVENTORY_SYNC_FAILED', severity: 'ERROR', error_code: failure.code,
-          message: failure.message,
-          metadata: { stage: inventoryProgress.stage, httpStatus: failure.httpStatus, providerCode: failure.providerCode,
-            environment: account.environment,
-            endpoint: inventoryProgress.stage === 'EBAY_OFFERS_API' ? 'sell/inventory/v1/offer' : 'sell/inventory/v1/inventory_item',
-            fetched: inventoryProgress.fetched, offersFetched: inventoryProgress.offersFetched },
-        });
       }
 
       const ordersPartial = ordersProgress.fetched > 0 || ordersProgress.imported > 0 || ordersProgress.skipped > 0;
@@ -2216,7 +2227,7 @@ export async function runScheduledMarketplaceSync(env: WorkerEnv): Promise<void>
       const overallStatus = resourcesComplete && !ordersHasExceptions ? 'SUCCESS' : (ordersComplete || inventoryOk || ordersPartial || inventoryPartial ? 'PARTIAL' : 'FAILED');
       await admin.from('marketplace_accounts').update({
         last_sync_status: overallStatus,
-        last_sync_message: `Orders: ${ordersComplete ? 'COMPLETE' : 'INCOMPLETE'}${ordersHasExceptions ? ` (${ordersProgress.exceptions} order exception(s))` : ''}; Inventory: ${inventoryOk ? 'COMPLETE' : inventoryProgress.fetched || inventoryProgress.offersFetched ? 'PARTIAL' : 'FAILED'}.`,
+        last_sync_message: `Orders: ${ordersComplete ? 'COMPLETE' : 'INCOMPLETE'}${ordersHasExceptions ? ` (${ordersProgress.exceptions} order exception(s))` : ''}; Inventory: ${inventoryDeferred ? 'DEFERRED' : inventoryOk ? 'COMPLETE' : inventoryProgress.fetched || inventoryProgress.offersFetched ? 'PARTIAL' : 'FAILED'}.`,
         last_sync_attempt_at: attemptAt,
       }).eq('id', account.id).eq('organization_id', account.organization_id);
 
