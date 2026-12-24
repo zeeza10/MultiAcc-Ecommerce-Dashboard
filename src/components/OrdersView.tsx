@@ -62,6 +62,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [actionError, setActionError] = useState('');
   const [copiedRaw, setCopiedRaw] = useState(false);
   const [royalMailShipments, setRoyalMailShipments] = useState<any[]>([]);
+  const [royalMailMatchedOrders, setRoyalMailMatchedOrders] = useState<any[]>([]);
+  const [royalMailUnmatchedOrders, setRoyalMailUnmatchedOrders] = useState<any[]>([]);
   const [royalMailLoading, setRoyalMailLoading] = useState(false);
   const [uploadingRoyalMailId, setUploadingRoyalMailId] = useState<string | null>(null);
 
@@ -83,15 +85,21 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const loadRoyalMailShipments = async () => {
     if (selectedEnvironment !== 'PRODUCTION') {
       setRoyalMailShipments([]);
+      setRoyalMailMatchedOrders([]);
+      setRoyalMailUnmatchedOrders([]);
       return;
     }
     setRoyalMailLoading(true);
     try {
       const res = await api.getSellerShippingShipments(true);
       setRoyalMailShipments(res.shipments || []);
+      setRoyalMailMatchedOrders(res.royalMailOrders?.matched || []);
+      setRoyalMailUnmatchedOrders(res.royalMailOrders?.unmatched || []);
     } catch (err) {
       console.warn('Failed to load Royal Mail orders in Orders Dashboard', err);
       setRoyalMailShipments([]);
+      setRoyalMailMatchedOrders([]);
+      setRoyalMailUnmatchedOrders([]);
     } finally {
       setRoyalMailLoading(false);
     }
@@ -113,6 +121,12 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
   const visibleRoyalMailShipments = royalMailShipments.filter((shipment) =>
     selectedStoreId === 'ALL' || shipment.order?.marketplace_account_id === selectedStoreId
+  );
+  const visibleRoyalMailMatchedOrders = royalMailMatchedOrders.filter((row) =>
+    selectedStoreId === 'ALL' || row.marketplaceAccountId === selectedStoreId
+  );
+  const visibleRoyalMailUnmatchedOrders = royalMailUnmatchedOrders.filter((row) =>
+    selectedStoreId === 'ALL' || row.marketplaceAccountId === selectedStoreId
   );
 
   const loadProducts = async () => {
@@ -315,13 +329,79 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         </div>
       </div>
 
-      {/* Royal Mail Click & Drop records are shown inside Orders, not a separate shipping dashboard. */}
+      {/* Read-only raw Royal Mail references matched to eBay by exact orderReference. */}
+      {selectedEnvironment === 'PRODUCTION' && (
+        <section className="rounded-lg border border-gray-200 bg-white shadow-2xs overflow-hidden">
+          <div className="border-b border-gray-200 bg-slate-50 px-3 py-2.5">
+            <h2 className="text-sm font-semibold text-gray-900">Royal Mail — Exact eBay Order Reference Matching</h2>
+            <p className="text-[11px] text-gray-500">Only Royal Mail orderReference is compared character-for-character with the eBay Order ID. Royal Mail orderIdentifier is never used as an eBay ID.</p>
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-2">
+            <div className="min-w-0 border-b xl:border-b-0 xl:border-r border-gray-200">
+              <div className="flex items-center justify-between px-3 py-2">
+                <h3 className="text-xs font-semibold text-emerald-800">Matched Orders</h3>
+                <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">{visibleRoyalMailMatchedOrders.length}</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[620px] text-left text-xs">
+                  <thead className="bg-white text-[10px] uppercase tracking-wide text-gray-500">
+                    <tr><th className="px-3 py-2">eBay Order ID</th><th className="px-3 py-2">Royal Mail Reference</th><th className="px-3 py-2">Tracking Number</th><th className="px-3 py-2">Dispatch Status</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {royalMailLoading && visibleRoyalMailMatchedOrders.length === 0 ? (
+                      <tr><td colSpan={4} className="px-3 py-4 text-center text-gray-500">Loading…</td></tr>
+                    ) : visibleRoyalMailMatchedOrders.length === 0 ? (
+                      <tr><td colSpan={4} className="px-3 py-4 text-center text-gray-500">No exact matches found.</td></tr>
+                    ) : visibleRoyalMailMatchedOrders.map((row) => (
+                      <tr key={row.id} className="text-gray-700">
+                        <td className="px-3 py-2 font-mono font-semibold text-gray-900">{row.ebayOrder?.externalOrderId || '—'}</td>
+                        <td className="px-3 py-2 font-mono">{row.orderReference || '—'}</td>
+                        <td className="px-3 py-2 font-mono">{row.trackingNumber || <span className="italic text-gray-400">Not available</span>}</td>
+                        <td className="px-3 py-2">{row.dispatchStatus === 'DISPATCHED' ? 'Dispatched' : row.dispatchStatus === 'MANIFESTED' ? 'Manifested' : 'Not dispatched'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center justify-between px-3 py-2">
+                <h3 className="text-xs font-semibold text-amber-800">Unmatched / Ambiguous Royal Mail Orders</h3>
+                <span className="rounded bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{visibleRoyalMailUnmatchedOrders.length}</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-left text-xs">
+                  <thead className="bg-white text-[10px] uppercase tracking-wide text-gray-500">
+                    <tr><th className="px-3 py-2">Royal Mail Reference</th><th className="px-3 py-2">Tracking Number</th><th className="px-3 py-2">Dispatch Status</th><th className="px-3 py-2">Match Result</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {royalMailLoading && visibleRoyalMailUnmatchedOrders.length === 0 ? (
+                      <tr><td colSpan={4} className="px-3 py-4 text-center text-gray-500">Loading…</td></tr>
+                    ) : visibleRoyalMailUnmatchedOrders.length === 0 ? (
+                      <tr><td colSpan={4} className="px-3 py-4 text-center text-gray-500">No unmatched Royal Mail orders.</td></tr>
+                    ) : visibleRoyalMailUnmatchedOrders.map((row) => (
+                      <tr key={row.id} className="text-gray-700">
+                        <td className="px-3 py-2 font-mono">{row.orderReference || '—'}</td>
+                        <td className="px-3 py-2 font-mono">{row.trackingNumber || <span className="italic text-gray-400">Not available</span>}</td>
+                        <td className="px-3 py-2">{row.dispatchStatus === 'DISPATCHED' ? 'Dispatched' : row.dispatchStatus === 'MANIFESTED' ? 'Manifested' : 'Not dispatched'}</td>
+                        <td className="px-3 py-2">{row.matchStatus === 'AMBIGUOUS' ? 'Multiple eBay matches — review' : 'No exact eBay match'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Existing Royal Mail shipment upload workflow remains unchanged. */}
       {selectedEnvironment === 'PRODUCTION' && (
         <section className="rounded-lg border border-gray-200 bg-white shadow-2xs overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-slate-50 px-3 py-2.5">
             <div>
-              <h2 className="text-sm font-semibold text-gray-900">Royal Mail — eTrust Point</h2>
-              <p className="text-[11px] text-gray-500">Click & Drop orders matched by exact eBay Order ID. Royal Mail dispatch and eBay fulfillment are shown separately.</p>
+              <h2 className="text-sm font-semibold text-gray-900">Royal Mail — Existing Shipment Uploads</h2>
+              <p className="text-[11px] text-gray-500">Existing shipment records only. New raw Royal Mail references and exact eBay matches are listed above.</p>
             </div>
             <button type="button" onClick={() => void loadRoyalMailShipments()} disabled={royalMailLoading} className="rounded-md border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-700 disabled:opacity-50">
               {royalMailLoading ? 'Refreshing…' : 'Refresh Royal Mail'}

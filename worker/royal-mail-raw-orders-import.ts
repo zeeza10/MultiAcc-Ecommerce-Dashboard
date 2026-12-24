@@ -37,7 +37,7 @@ function toRawOrderRow(mapping: Mapping, connection: Connection, order: RoyalMai
     royal_mail_connection_id: connection.id,
     marketplace_account_id: mapping.marketplace_account_id,
     royal_mail_order_identifier: order.orderIdentifier,
-    order_reference: order.orderReference?.trim() || null,
+    order_reference: typeof order.orderReference === 'string' && order.orderReference.length > 0 ? order.orderReference : null,
     created_on: createdOn,
     order_date: validDate(order.orderDate),
     printed_on: validDate(order.printedOn),
