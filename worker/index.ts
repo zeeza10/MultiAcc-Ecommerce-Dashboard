@@ -5,7 +5,7 @@
  */
 import { handleApiRequest } from './api';
 import { runScheduledMarketplaceSync } from './routes/marketplace';
-import { runScheduledRoyalMailTrackingSync } from './royal-mail-tracking-sync';
+import { runScheduledRoyalMailRawOrdersImport } from './royal-mail-raw-orders-import';
 import type { RateLimitBinding } from './types';
 import { exceedsApiRequestBodyLimit, MAX_API_REQUEST_BODY_BYTES } from './request-limits';
 import { withBrowserSecurityHeaders } from './security-headers';
@@ -64,9 +64,9 @@ export default {
   async scheduled(_controller: { cron: string; scheduledTime: number }, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(runScheduledMarketplaceSync(env));
     if (env.ROYAL_MAIL_TRACKING_SYNC_ENABLED === 'true') {
-      // There is one canonical Royal Mail path: the persistent, cursor-based
-      // production importer. Never fall back to the diagnostic-only scanner.
-      ctx.waitUntil(runScheduledRoyalMailTrackingSync(env));
+      // Temporary diagnostic phase: import provider orders only. No eBay matching
+      // or fulfillment/shipment writes occur until this isolation test is complete.
+      ctx.waitUntil(runScheduledRoyalMailRawOrdersImport(env));
     }
   },
 

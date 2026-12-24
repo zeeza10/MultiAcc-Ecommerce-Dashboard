@@ -10,6 +10,7 @@ export type RoyalMailOrder = {
   shippedOn?: string | null;
   trackingNumber?: string | null;
   packages?: Array<{ packageNumber?: number; trackingNumber?: string | null }> | null;
+  raw?: Record<string, unknown>;
 };
 
 export type RoyalMailOrdersPage = {
@@ -135,6 +136,7 @@ export async function getRoyalMailOrdersPage(
         shippedOn: typeof order.shippedOn === 'string' ? order.shippedOn : null,
         trackingNumber: typeof order.trackingNumber === 'string' ? order.trackingNumber : null,
         packages,
+        raw: order,
       };
     });
     return {
