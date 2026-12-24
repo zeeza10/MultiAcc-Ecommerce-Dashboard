@@ -377,19 +377,46 @@ async function syncSellerOrders(account: any, env: WorkerEnv, progress: EbaySync
     .select('cursor_state,watermark_at,last_successful_at').eq('marketplace_account_id', account.id).eq('resource_type', 'ORDERS').maybeSingle();
   if (checkpointError) throw new Error(checkpointError.message || 'The eBay order sync checkpoint could not be loaded.');
   const savedCursor = checkpoint?.cursor_state && typeof checkpoint.cursor_state === 'object' ? checkpoint.cursor_state as Record<string, unknown> : {};
-  // Prefer the in-progress cursor; otherwise resume from the successful watermark
-  // with a small overlap. Normalize every path before calling eBay because the
-  // Fulfillment API rejects start dates outside its rolling two-year window.
+  const hasPendingCursor = typeof savedCursor.since === 'string';
+  const watermarkTime = typeof checkpoint?.watermark_at === 'string' ? Date.parse(checkpoint.watermark_at) : NaN;
+  const backfillCompletedAt = typeof savedCursor.creationBackfillCompletedAt === 'string'
+    ? Date.parse(savedCursor.creationBackfillCompletedAt) : NaN;
+  let filterField: 'creationdate' | 'lastmodifieddate';
   let requestedSince: unknown = savedCursor.since;
-  if (typeof requestedSince !== 'string' && typeof checkpoint?.watermark_at === 'string') {
-    const watermarkTime = Date.parse(checkpoint.watermark_at);
-    if (Number.isFinite(watermarkTime)) requestedSince = new Date(watermarkTime - 3 * 86400000).toISOString();
+
+  if (!hasPendingCursor && Number.isFinite(watermarkTime)) {
+    // A completed incremental run can still leave a gap if an earlier run
+    // incorrectly exhausted its cursor. Compare the latest stored eBay order
+    // creation date with the checkpoint and do a one-time creation-date catch-up.
+    const { data: latestOrder, error: latestOrderError } = await admin.from('orders')
+      .select('created_at').eq('organization_id', account.organization_id)
+      .eq('marketplace_account_id', account.id).eq('sales_source', 'EBAY')
+      .eq('data_environment', dataEnvironment).order('created_at', { ascending: false })
+      .limit(1).maybeSingle();
+    if (latestOrderError) throw new Error(latestOrderError.message || 'The latest saved eBay order date could not be checked.');
+    const latestOrderTime = typeof latestOrder?.created_at === 'string' ? Date.parse(latestOrder.created_at) : NaN;
+    const catchUpNeeded = !Number.isFinite(backfillCompletedAt)
+      || backfillCompletedAt < watermarkTime - 3 * 86400000;
+    const storedOrdersBehind = !Number.isFinite(latestOrderTime)
+      || latestOrderTime < watermarkTime - 3 * 86400000;
+    if (catchUpNeeded && storedOrdersBehind) {
+      filterField = 'creationdate';
+      requestedSince = Number.isFinite(latestOrderTime)
+        ? new Date(latestOrderTime - 3 * 86400000).toISOString()
+        : new Date(Date.now() - 730 * 86400000).toISOString();
+    } else {
+      filterField = 'lastmodifieddate';
+      requestedSince = new Date(watermarkTime - 3 * 86400000).toISOString();
+    }
+  } else {
+    filterField = savedCursor.filterField === 'lastmodifieddate' ? 'lastmodifieddate' : 'creationdate';
   }
+
+  // Normalize every path before calling eBay because the Fulfillment API
+  // rejects creation dates outside its rolling two-year window.
   if (typeof requestedSince !== 'string') requestedSince = new Date(Date.now() - 730 * 86400000).toISOString();
   const normalizedStart = normalizeEbayOrderStartDate(requestedSince);
   const since = normalizedStart.since;
-  const filterField = savedCursor.filterField === 'lastmodifieddate' || savedCursor.filterField === 'creationdate'
-    ? savedCursor.filterField : checkpoint?.watermark_at ? 'lastmodifieddate' : 'creationdate';
   // A clamped cursor no longer describes the same result page; restart at page 0.
   let resumeOffset = !normalizedStart.clamped && Number.isSafeInteger(Number(savedCursor.offset)) && Number(savedCursor.offset) >= 0
     ? Number(savedCursor.offset) : 0;
@@ -510,7 +537,7 @@ async function syncSellerOrders(account: any, env: WorkerEnv, progress: EbaySync
     const { error: checkpointSaveError } = await admin.from('marketplace_sync_checkpoints').upsert({
         organization_id: account.organization_id, marketplace_account_id: account.id,
         resource_type: 'ORDERS', data_environment: dataEnvironment,
-        cursor_state: hasMore ? { since, offset, filterField } : {},
+        cursor_state: hasMore ? { since, offset, filterField, creationBackfillCompletedAt: savedCursor.creationBackfillCompletedAt ?? null } : { creationBackfillCompletedAt: filterField === 'creationdate' ? new Date().toISOString() : (savedCursor.creationBackfillCompletedAt ?? null) },
         watermark_at: hasMore ? (checkpoint?.watermark_at || null) : new Date().toISOString(),
         last_attempt_at: new Date().toISOString(), last_successful_at: hasMore ? (checkpoint?.last_successful_at || null) : new Date().toISOString(),
         consecutive_failures: 0, last_error_code: null, updated_at: new Date().toISOString(),
