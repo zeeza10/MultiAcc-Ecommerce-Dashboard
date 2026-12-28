@@ -88,8 +88,8 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
   };
 
   const cards = [
-    { label: 'Total Orders', value: count(orderKpis?.periodOrders), note: period + ' · unique order records', icon: ShoppingCart, action: () => onNavigate('orders'), color: 'text-indigo-700 bg-indigo-50' },
-    { label: 'Due to Dispatch', value: count(orderKpis?.pendingOrders), note: 'Open canonical order pipeline', icon: Clock3, action: () => onNavigate('orders', { status: 'PENDING_GROUP' }), color: 'text-amber-700 bg-amber-50' },
+    { label: 'Active Orders', value: count(orderKpis?.periodOrders), note: period + ' · excludes cancelled / void / refunded', icon: ShoppingCart, action: () => onNavigate('orders'), color: 'text-indigo-700 bg-indigo-50' },
+    { label: 'Open Orders', value: count(orderKpis?.pendingOrders), note: 'New through packed canonical statuses', icon: Clock3, action: () => onNavigate('orders', { status: 'PENDING_GROUP' }), color: 'text-amber-700 bg-amber-50' },
     { label: 'Dispatched Orders', value: charts?.statusCounts ? count(dispatched) : '—', note: 'Shipped + delivered statuses', icon: Truck, action: () => onNavigate('orders', { status: 'Shipped' }), color: 'text-emerald-700 bg-emerald-50' },
     { label: 'Available Units', value: count(available), note: 'Existing warehouse stock balance', icon: Boxes, action: () => onNavigate('inventory'), color: 'text-blue-700 bg-blue-50' },
   ];
@@ -111,11 +111,11 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-800 px-4 py-3 text-white"><div><h2 className="text-sm font-bold">Orders & Dispatch Overview</h2><p className="mt-0.5 text-[10px] text-slate-300">{period} · {selectedStoreId === 'ALL' ? 'All selected stores' : 'Selected store'}</p></div><button type="button" onClick={() => onNavigate('orders')} className="inline-flex items-center gap-1 rounded border border-slate-500 px-2.5 py-1.5 text-[11px] font-semibold hover:bg-slate-700">Open Orders <ArrowRight className="h-3 w-3" /></button></div>
         <div className="space-y-4 p-4"><div className="grid grid-cols-2 gap-3">
-          <div className="rounded-md border border-slate-200 p-3"><div className="text-[11px] text-slate-500">Orders in period</div><div className="mt-1 text-xl font-bold text-slate-900">{count(orderKpis?.periodOrders)}</div></div>
-          <div className="rounded-md border border-slate-200 p-3"><div className="text-[11px] text-slate-500">Open pipeline</div><div className="mt-1 text-xl font-bold text-amber-700">{count(orderKpis?.pendingOrders)}</div></div>
+          <div className="rounded-md border border-slate-200 p-3"><div className="text-[11px] text-slate-500">Active orders in period</div><div className="mt-1 text-xl font-bold text-slate-900">{count(orderKpis?.periodOrders)}</div></div>
+          <div className="rounded-md border border-slate-200 p-3"><div className="text-[11px] text-slate-500">Open order pipeline</div><div className="mt-1 text-xl font-bold text-amber-700">{count(orderKpis?.pendingOrders)}</div></div>
           <div className="rounded-md border border-slate-200 p-3"><div className="text-[11px] text-slate-500">Shipped / delivered</div><div className="mt-1 text-xl font-bold text-emerald-700">{charts?.statusCounts ? count(dispatched) : '—'}</div></div>
           <div className="rounded-md border border-slate-200 p-3"><div className="text-[11px] text-slate-500">Recorded sales revenue</div><div className="mt-1 text-xl font-bold text-slate-900">{money(orderKpis?.revenueMinor)}</div></div>
-        </div><p className="text-[11px] leading-5 text-slate-500">Dispatch totals use existing canonical order statuses. Dispatch deadlines and carrier tracking remain in Orders / Shipping where source data is available.</p>
+        </div><p className="text-[11px] leading-5 text-slate-500">Open-order count is the existing canonical status pipeline, not a payment-ready / dispatch-deadline calculation. Dispatch deadlines and carrier tracking remain in Orders / Shipping where source data is available.</p>
         <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => onNavigate('orders', { status: 'PENDING_GROUP' })} className="rounded-md bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">Generate View</button><button type="button" onClick={() => exportSummary('orders')} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-3.5 w-3.5" /> Export Summary CSV</button><button type="button" onClick={onOpenNewOrder} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Create Order</button></div></div>
       </div>
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
