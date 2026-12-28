@@ -58,9 +58,9 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     setLoading(true);
     setError('');
     Promise.allSettled([
-      api.getOrderKPIs(period, selectedStoreId, selectedEnvironment),
+      api.getOrderKPIs(dateMode === 'CUSTOM' ? 'CUSTOM' : period, selectedStoreId, selectedEnvironment, appliedDateRange || undefined),
       api.getKPIs(period, selectedStoreId, selectedEnvironment),
-      api.getCharts(selectedStoreId, selectedEnvironment),
+      api.getCharts(selectedStoreId, selectedEnvironment, appliedDateRange || undefined),
       api.getExceptions(selectedStoreId),
     ]).then(results => {
       if (!active) return;
