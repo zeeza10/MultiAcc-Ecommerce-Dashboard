@@ -265,7 +265,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
 
     const environmentProductIds = new Set(products.map((product: any) => product.id));
     balances = balances.filter((balance: any) => environmentProductIds.has(balance.productId));
-    const orders = ordersResult.data || [];
+    const orders = chartOrders;
     const activeOrders = orders.filter(row => !['CANCELLED', 'VOID', 'REFUNDED'].includes(String(row.status).toUpperCase()));
     const pendingOrders = orders.filter(row => ['NEW', 'PENDING', 'CONFIRMED', 'ALLOCATED', 'PICKED', 'PACKED'].includes(String(row.status).toUpperCase()));
     const currencies = new Map();
@@ -367,18 +367,31 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     }
     const storeScoped = Boolean(accountId && accountId !== 'ALL');
     const canViewInventory = auth.permissions.has('*') || auth.permissions.has('inventory.view');
-    let chartOrdersQuery = auth.repositoryContext.supabase.from('orders')
-      .select('id,status,total_minor,currency,created_at')
-      .eq('organization_id', auth.organizationId)
-      .eq('data_environment', dataEnvironment)
-      .gte('created_at', since.toISOString());
-    if (chartRange.endExclusive) chartOrdersQuery = chartOrdersQuery.lt('created_at', chartRange.endExclusive.toISOString());
-    if (accountId && accountId !== 'ALL') chartOrdersQuery = chartOrdersQuery.eq('marketplace_account_id', accountId);
-    if (auth.user.role === 'CLIENT_USER' && auth.user.clientId) {
-      chartOrdersQuery = chartOrdersQuery.eq('client_3pl_id', auth.user.clientId);
-    }
-    const [ordersResult, balances, environmentProducts] = await Promise.all([
-      chartOrdersQuery,
+    const buildChartOrdersQuery = () => {
+      let query = auth.repositoryContext.supabase.from('orders')
+        .select('id,status,total_minor,currency,created_at', { count: 'exact' })
+        .eq('organization_id', auth.organizationId)
+        .eq('data_environment', dataEnvironment)
+        .gte('created_at', since.toISOString());
+      if (chartRange.endExclusive) query = query.lt('created_at', chartRange.endExclusive.toISOString());
+      if (accountId && accountId !== 'ALL') query = query.eq('marketplace_account_id', accountId);
+      if (auth.user.role === 'CLIENT_USER' && auth.user.clientId) query = query.eq('client_3pl_id', auth.user.clientId);
+      return query;
+    };
+    const firstChartPage = await buildChartOrdersQuery().order('created_at', { ascending: false }).range(0, 999);
+    if (firstChartPage.error) throw new Error('Dashboard chart records could not be loaded.');
+    const chartOrderCount = firstChartPage.count ?? (firstChartPage.data || []).length;
+    const chartPageCount = Math.ceil(Math.max(0, chartOrderCount - 1000) / 1000);
+    const chartRemainingPages = await Promise.all(Array.from({ length: chartPageCount }, (_, pageIndex) => {
+      const from = (pageIndex + 1) * 1000;
+      return buildChartOrdersQuery().order('created_at', { ascending: false }).range(from, from + 999);
+    }));
+    if (chartRemainingPages.some(result => result.error)) throw new Error('Dashboard chart order pages could not be loaded.');
+    const chartOrders = [
+      ...(firstChartPage.data || []),
+      ...chartRemainingPages.flatMap(result => result.data || []),
+    ];
+    const [balances, environmentProducts] = await Promise.all([
       canViewInventory && !storeScoped
         ? new SupabaseInventoryRepository(auth.repositoryContext).listBalances({
             client3plId: auth.user.clientId,
@@ -387,7 +400,6 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
         : Promise.resolve([]),
       canViewInventory ? auth.repositoryContext.supabase.from('products').select('id').eq('organization_id', auth.organizationId).eq('data_environment', dataEnvironment) : Promise.resolve({ data: [], error: null }),
     ]);
-    if (ordersResult.error) throw new Error('Dashboard chart records could not be loaded.');
     const environmentProductIds = new Set((environmentProducts.data || []).map((row: any) => row.id));
     let chartBalances: any[] = (balances || []).filter((row: any) => environmentProductIds.has(row.productId));
     if (storeScoped && canViewInventory) {
@@ -414,20 +426,20 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       return date.toISOString().slice(5, 10);
     });
     const chartCurrencyCounts = new Map();
-    for (const row of ordersResult.data || []) {
+    for (const row of chartOrders) {
       const currency = String(row.currency || 'GBP').trim();
       chartCurrencyCounts.set(currency, (chartCurrencyCounts.get(currency) || 0) + 1);
     }
     const chartCurrency = [...chartCurrencyCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'GBP';
     const trend = days.map(date => {
-      const rows = (ordersResult.data || []).filter(row =>
+      const rows = (chartOrders).filter(row =>
         String(row.created_at).slice(5, 10) === date && String(row.currency || 'GBP').trim() === chartCurrency
       );
       return { date, orders: rows.length, revenue: rows.reduce((sum, row) => sum + Number(row.total_minor || 0), 0) / 100 };
     });
     const statusCounts: Record<string, number> = {};
-    for (const row of ordersResult.data || []) statusCounts[String(row.status)] = (statusCounts[String(row.status)] || 0) + 1;
-    const currencyOrderIds = (ordersResult.data || [])
+    for (const row of chartOrders) statusCounts[String(row.status)] = (statusCounts[String(row.status)] || 0) + 1;
+    const currencyOrderIds = (chartOrders)
       .filter(row => String(row.currency || 'GBP').trim() === chartCurrency)
       .map(row => row.id);
     const itemResult = currencyOrderIds.length
