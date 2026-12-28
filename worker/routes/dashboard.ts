@@ -6,6 +6,7 @@ function getDashboardDateRange(url: URL, period: string): { start: Date; endExcl
   const startValue = url.searchParams.get('startDate');
   const endValue = url.searchParams.get('endDate');
   if (!startValue && !endValue) {
+    if (period === 'CUSTOM') return null;
     const start = new Date();
     if (period === '7D') start.setDate(start.getDate() - 7);
     else if (period === '90D') start.setDate(start.getDate() - 90);
@@ -441,6 +442,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     for (const row of chartOrders) statusCounts[String(row.status)] = (statusCounts[String(row.status)] || 0) + 1;
     const currencyOrderIds = (chartOrders)
       .filter(row => String(row.currency || 'GBP').trim() === chartCurrency)
+      .slice(0, 1000)
       .map(row => row.id);
     const itemResult = currencyOrderIds.length
       ? await auth.repositoryContext.supabase.from('order_items')
