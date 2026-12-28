@@ -134,6 +134,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     const dateRange = getDashboardDateRange(url, period);
     if (!dateRange) return json({ error: 'Select a valid start and end date. The end date must not be earlier than the start date.' }, 400);
     const start = dateRange.start;
+    const now = new Date();
 
     const storeScoped = Boolean(accountId && accountId !== 'ALL');
     const canViewInventory = auth.permissions.has('*') || auth.permissions.has('inventory.view');
@@ -266,7 +267,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
 
     const environmentProductIds = new Set(products.map((product: any) => product.id));
     balances = balances.filter((balance: any) => environmentProductIds.has(balance.productId));
-    const orders = chartOrders;
+    const orders = ordersResult.data || [];
     const activeOrders = orders.filter(row => !['CANCELLED', 'VOID', 'REFUNDED'].includes(String(row.status).toUpperCase()));
     const pendingOrders = orders.filter(row => ['NEW', 'PENDING', 'CONFIRMED', 'ALLOCATED', 'PICKED', 'PACKED'].includes(String(row.status).toUpperCase()));
     const currencies = new Map();
