@@ -285,7 +285,6 @@ export default function App() {
   const initApp = async () => {
     setLoading(true);
     try {
-      const canViewMarketplace = permissions.includes('*') || permissions.includes('marketplace.view');
       // Only the application configuration is required to render the shell.
       // Notifications and marketplace accounts hydrate independently afterward.
       const cfgRes = await api.getConfig();
