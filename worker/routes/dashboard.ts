@@ -9,7 +9,7 @@ function getDashboardDateRange(url: URL, period: string): { start: Date; endExcl
     const start = dateRange!.start;
     return { start };
   }
-  if (!startValue || !endValue || !/^\\d{4}-\\d{2}-\\d{2}$/.test(startValue) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(endValue)) return null;
+  if (!startValue || !endValue || !/^\d{4}-\d{2}-\d{2}$/.test(startValue) || !/^\d{4}-\d{2}-\d{2}$/.test(endValue)) return null;
   const start = new Date(`${startValue}T00:00:00.000Z`);
   const end = new Date(`${endValue}T00:00:00.000Z`);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start.toISOString().slice(0, 10) !== startValue || end.toISOString().slice(0, 10) !== endValue || end < start) return null;
@@ -51,14 +51,18 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
         .eq('data_environment', dataEnvironment);
       if (accountId && accountId !== 'ALL') scoped = scoped.eq('marketplace_account_id', accountId);
       if (auth.user.role === 'CLIENT_USER' && auth.user.clientId) scoped = scoped.eq('client_3pl_id', auth.user.clientId);
-      if (dateRange!.endExclusive) scoped = scoped.lt('created_at', dateRange!.endExclusive.toISOString());
       return scoped;
     };
 
+    const applyPeriodScope = (query: any) => {
+      let scoped = applyOrderScope(query);
+      if (dateRange!.endExclusive) scoped = scoped.lt('created_at', dateRange!.endExclusive.toISOString());
+      return scoped;
+    };
     const allTimeCountQuery = applyOrderScope(
       auth.repositoryContext.supabase.from('orders').select('id', { count: 'exact', head: true }),
     );
-    const firstPeriodPageQuery = applyOrderScope(
+    const firstPeriodPageQuery = applyPeriodScope(
       auth.repositoryContext.supabase.from('orders')
         .select('status,total_minor,currency,created_at', { count: 'exact' })
         .gte('created_at', start.toISOString())
@@ -74,7 +78,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     const remainingPageCount = Math.ceil(Math.max(0, periodCount - 1000) / 1000);
     const remainingPages = await Promise.all(Array.from({ length: remainingPageCount }, (_, pageIndex) => {
       const from = (pageIndex + 1) * 1000;
-      return applyOrderScope(
+      return applyPeriodScope(
         auth.repositoryContext.supabase.from('orders')
           .select('status,total_minor,currency,created_at')
           .gte('created_at', start.toISOString())
