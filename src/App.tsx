@@ -585,6 +585,8 @@ export default function App() {
               config={config}
               selectedStoreId={selectedStoreId}
               selectedEnvironment={selectedEnvironment}
+              marketplaceAccounts={marketplaceAccounts}
+              onStoreChange={setSelectedStoreId}
               onNavigate={handleNavigate}
               onOpenNewAdjustment={() => setShowNewAdjustmentModal(true)}
               onOpenNewOrder={() => setShowNewOrderModal(true)}

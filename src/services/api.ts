@@ -90,9 +90,13 @@ export const api = {
   // Auth
 
   // Dashboard
-  getOrderKPIs: (period = '30D', accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => {
+  getOrderKPIs: (period = '30D', accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION', dateRange?: { startDate: string; endDate: string }) => {
     const q = new URLSearchParams({ period, environment });
     if (accountId && accountId !== 'ALL') q.set('accountId', accountId);
+    if (dateRange?.startDate && dateRange?.endDate) {
+      q.set('startDate', dateRange.startDate);
+      q.set('endDate', dateRange.endDate);
+    }
     return request<{ orderKpis: { totalOrders: number; periodOrders: number; pendingOrders: number; revenueMinor: number; currency: string | null } }>(`/dashboard/order-kpis?${q.toString()}`);
   },
   getKPIs: (period = '30D', accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => {
@@ -100,7 +104,15 @@ export const api = {
     if (accountId && accountId !== 'ALL') url += `&accountId=${encodeURIComponent(accountId)}`;
     return request<{ kpis: any; userRole: string }>(url);
   },
-  getCharts: (accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => request<any>(`/dashboard/charts?environment=${environment}${accountId && accountId !== 'ALL' ? `&accountId=${encodeURIComponent(accountId)}` : ''}`),
+  getCharts: (accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION', dateRange?: { startDate: string; endDate: string }) => {
+    const q = new URLSearchParams({ environment });
+    if (accountId && accountId !== 'ALL') q.set('accountId', accountId);
+    if (dateRange?.startDate && dateRange?.endDate) {
+      q.set('startDate', dateRange.startDate);
+      q.set('endDate', dateRange.endDate);
+    }
+    return request<any>(`/dashboard/charts?${q.toString()}`);
+  },
 
   // Orders
   getOrderCount: (accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => request<{ count: number }>(`/orders/count?environment=${environment}${accountId && accountId !== 'ALL' ? `&accountId=${encodeURIComponent(accountId)}` : ''}`),

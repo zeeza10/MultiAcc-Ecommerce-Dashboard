@@ -2,10 +2,33 @@ import { SupabaseInventoryRepository } from '../../server/repositories/inventory
 import type { AuthContext } from '../types';
 import { json } from '../http';
 
+function getDashboardDateRange(url: URL, period: string): { start: Date; endExclusive?: Date } | null {
+  const startValue = url.searchParams.get('startDate');
+  const endValue = url.searchParams.get('endDate');
+  if (!startValue && !endValue) {
+    if (period === 'CUSTOM') return null;
+    const start = new Date();
+    if (period === '7D') start.setDate(start.getDate() - 7);
+    else if (period === '90D') start.setDate(start.getDate() - 90);
+    else if (period === 'YTD') start.setMonth(0, 1);
+    else start.setDate(start.getDate() - 30);
+    return { start };
+  }
+  if (!startValue || !endValue || !/^\d{4}-\d{2}-\d{2}$/.test(startValue) || !/^\d{4}-\d{2}-\d{2}$/.test(endValue)) return null;
+  const start = new Date(`${startValue}T00:00:00.000Z`);
+  const end = new Date(`${endValue}T00:00:00.000Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start.toISOString().slice(0, 10) !== startValue || end.toISOString().slice(0, 10) !== endValue || end < start) return null;
+  end.setUTCDate(end.getUTCDate() + 1);
+  return { start, endExclusive: end };
+}
+
+
 export async function handleDashboardRoute(path: string, request: Request, url: URL, auth: AuthContext): Promise<Response | null> {
   if (path === '/dashboard/order-kpis' && request.method === 'GET') {
     const period = url.searchParams.get('period') || '30D';
-    if (!['7D', '30D', '90D', 'YTD'].includes(period)) return json({ error: 'Invalid dashboard period.' }, 400);
+    if (!['7D', '30D', '90D', 'YTD', 'CUSTOM'].includes(period)) return json({ error: 'Invalid dashboard period.' }, 400);
+    const dateRange = getDashboardDateRange(url, period);
+    if (!dateRange) return json({ error: 'Select a valid start and end date. The end date must not be earlier than the start date.' }, 400);
     const accountId = url.searchParams.get('accountId');
     const requestedEnvironment = url.searchParams.get('environment') || 'PRODUCTION';
     if (!['DEMO', 'SANDBOX', 'PRODUCTION'].includes(requestedEnvironment)) return json({ error: 'Invalid data environment.' }, 400);
@@ -21,11 +44,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       if (accountEnvironment !== dataEnvironment) return json({ error: 'The selected account does not belong to this data environment.' }, 400);
     }
 
-    const start = new Date();
-    if (period === '7D') start.setDate(start.getDate() - 7);
-    else if (period === '90D') start.setDate(start.getDate() - 90);
-    else if (period === 'YTD') start.setMonth(0, 1);
-    else start.setDate(start.getDate() - 30);
+    const start = dateRange.start;
 
     const applyOrderScope = (query: any) => {
       let scoped = query
@@ -36,13 +55,19 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       return scoped;
     };
 
+    const applyPeriodScope = (query: any) => {
+      let scoped = applyOrderScope(query);
+      if (dateRange!.endExclusive) scoped = scoped.lt('created_at', dateRange!.endExclusive.toISOString());
+      return scoped;
+    };
     const allTimeCountQuery = applyOrderScope(
       auth.repositoryContext.supabase.from('orders').select('id', { count: 'exact', head: true }),
     );
-    const firstPeriodPageQuery = applyOrderScope(
+    const firstPeriodPageQuery = applyPeriodScope(
       auth.repositoryContext.supabase.from('orders')
         .select('status,total_minor,currency,created_at', { count: 'exact' })
         .gte('created_at', start.toISOString())
+
         .order('created_at', { ascending: false })
         .range(0, 999),
     );
@@ -54,7 +79,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     const remainingPageCount = Math.ceil(Math.max(0, periodCount - 1000) / 1000);
     const remainingPages = await Promise.all(Array.from({ length: remainingPageCount }, (_, pageIndex) => {
       const from = (pageIndex + 1) * 1000;
-      return applyOrderScope(
+      return applyPeriodScope(
         auth.repositoryContext.supabase.from('orders')
           .select('status,total_minor,currency,created_at')
           .gte('created_at', start.toISOString())
@@ -106,12 +131,10 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       const accountEnvironment = selectedAccount.is_demo ? 'DEMO' : selectedAccount.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
       if (accountEnvironment !== dataEnvironment) return json({ error: 'The selected account does not belong to this data environment.' }, 400);
     }
+    const dateRange = getDashboardDateRange(url, period);
+    if (!dateRange) return json({ error: 'Select a valid start and end date. The end date must not be earlier than the start date.' }, 400);
+    const start = dateRange.start;
     const now = new Date();
-    const start = new Date(now);
-    if (period === '7D') start.setDate(start.getDate() - 7);
-    else if (period === '90D') start.setDate(start.getDate() - 90);
-    else if (period === 'YTD') start.setMonth(0, 1);
-    else start.setDate(start.getDate() - 30);
 
     const storeScoped = Boolean(accountId && accountId !== 'ALL');
     const canViewInventory = auth.permissions.has('*') || auth.permissions.has('inventory.view');
@@ -122,6 +145,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       .eq('organization_id', auth.organizationId)
       .eq('data_environment', dataEnvironment)
       .gte('created_at', start.toISOString());
+    if (dateRange.endExclusive) ordersQuery = ordersQuery.lt('created_at', dateRange.endExclusive.toISOString());
     if (accountId && accountId !== 'ALL') ordersQuery = ordersQuery.eq('marketplace_account_id', accountId);
     if (auth.user.role === 'CLIENT_USER' && auth.user.clientId) ordersQuery = ordersQuery.eq('client_3pl_id', auth.user.clientId);
 
@@ -327,8 +351,9 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
   }
 
   if (path === '/dashboard/charts' && request.method === 'GET') {
-    const since = new Date();
-    since.setDate(since.getDate() - 6);
+    const chartRange = getDashboardDateRange(url, '7D');
+    if (!chartRange) return json({ error: 'Select a valid start and end date. The end date must not be earlier than the start date.' }, 400);
+    const since = chartRange.start;
     const accountId = url.searchParams.get('accountId');
     const requestedEnvironment = url.searchParams.get('environment') || 'PRODUCTION';
     if (!['DEMO', 'SANDBOX', 'PRODUCTION'].includes(requestedEnvironment)) return json({ error: 'Invalid data environment.' }, 400);
@@ -344,17 +369,31 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     }
     const storeScoped = Boolean(accountId && accountId !== 'ALL');
     const canViewInventory = auth.permissions.has('*') || auth.permissions.has('inventory.view');
-    let chartOrdersQuery = auth.repositoryContext.supabase.from('orders')
-      .select('id,status,total_minor,currency,created_at')
-      .eq('organization_id', auth.organizationId)
-      .eq('data_environment', dataEnvironment)
-      .gte('created_at', since.toISOString());
-    if (accountId && accountId !== 'ALL') chartOrdersQuery = chartOrdersQuery.eq('marketplace_account_id', accountId);
-    if (auth.user.role === 'CLIENT_USER' && auth.user.clientId) {
-      chartOrdersQuery = chartOrdersQuery.eq('client_3pl_id', auth.user.clientId);
-    }
-    const [ordersResult, balances, environmentProducts] = await Promise.all([
-      chartOrdersQuery,
+    const buildChartOrdersQuery = () => {
+      let query = auth.repositoryContext.supabase.from('orders')
+        .select('id,status,total_minor,currency,created_at', { count: 'exact' })
+        .eq('organization_id', auth.organizationId)
+        .eq('data_environment', dataEnvironment)
+        .gte('created_at', since.toISOString());
+      if (chartRange.endExclusive) query = query.lt('created_at', chartRange.endExclusive.toISOString());
+      if (accountId && accountId !== 'ALL') query = query.eq('marketplace_account_id', accountId);
+      if (auth.user.role === 'CLIENT_USER' && auth.user.clientId) query = query.eq('client_3pl_id', auth.user.clientId);
+      return query;
+    };
+    const firstChartPage = await buildChartOrdersQuery().order('created_at', { ascending: false }).range(0, 999);
+    if (firstChartPage.error) throw new Error('Dashboard chart records could not be loaded.');
+    const chartOrderCount = firstChartPage.count ?? (firstChartPage.data || []).length;
+    const chartPageCount = Math.ceil(Math.max(0, chartOrderCount - 1000) / 1000);
+    const chartRemainingPages = await Promise.all(Array.from({ length: chartPageCount }, (_, pageIndex) => {
+      const from = (pageIndex + 1) * 1000;
+      return buildChartOrdersQuery().order('created_at', { ascending: false }).range(from, from + 999);
+    }));
+    if (chartRemainingPages.some(result => result.error)) throw new Error('Dashboard chart order pages could not be loaded.');
+    const chartOrders = [
+      ...(firstChartPage.data || []),
+      ...chartRemainingPages.flatMap(result => result.data || []),
+    ];
+    const [balances, environmentProducts] = await Promise.all([
       canViewInventory && !storeScoped
         ? new SupabaseInventoryRepository(auth.repositoryContext).listBalances({
             client3plId: auth.user.clientId,
@@ -363,7 +402,6 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
         : Promise.resolve([]),
       canViewInventory ? auth.repositoryContext.supabase.from('products').select('id').eq('organization_id', auth.organizationId).eq('data_environment', dataEnvironment) : Promise.resolve({ data: [], error: null }),
     ]);
-    if (ordersResult.error) throw new Error('Dashboard chart records could not be loaded.');
     const environmentProductIds = new Set((environmentProducts.data || []).map((row: any) => row.id));
     let chartBalances: any[] = (balances || []).filter((row: any) => environmentProductIds.has(row.productId));
     if (storeScoped && canViewInventory) {
@@ -381,27 +419,31 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
         incoming: 0, damaged: 0, quarantined: 0,
       }));
     }
-    const days = Array.from({ length: 7 }, (_, index) => {
+    const trendDayCount = chartRange.endExclusive
+      ? Math.min(31, Math.max(1, Math.ceil((chartRange.endExclusive.getTime() - since.getTime()) / 86400000)))
+      : 7;
+    const days = Array.from({ length: trendDayCount }, (_, index) => {
       const date = new Date(since);
-      date.setDate(since.getDate() + index);
+      date.setUTCDate(since.getUTCDate() + index);
       return date.toISOString().slice(5, 10);
     });
     const chartCurrencyCounts = new Map();
-    for (const row of ordersResult.data || []) {
+    for (const row of chartOrders) {
       const currency = String(row.currency || 'GBP').trim();
       chartCurrencyCounts.set(currency, (chartCurrencyCounts.get(currency) || 0) + 1);
     }
     const chartCurrency = [...chartCurrencyCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'GBP';
     const trend = days.map(date => {
-      const rows = (ordersResult.data || []).filter(row =>
+      const rows = (chartOrders).filter(row =>
         String(row.created_at).slice(5, 10) === date && String(row.currency || 'GBP').trim() === chartCurrency
       );
       return { date, orders: rows.length, revenue: rows.reduce((sum, row) => sum + Number(row.total_minor || 0), 0) / 100 };
     });
     const statusCounts: Record<string, number> = {};
-    for (const row of ordersResult.data || []) statusCounts[String(row.status)] = (statusCounts[String(row.status)] || 0) + 1;
-    const currencyOrderIds = (ordersResult.data || [])
+    for (const row of chartOrders) statusCounts[String(row.status)] = (statusCounts[String(row.status)] || 0) + 1;
+    const currencyOrderIds = (chartOrders)
       .filter(row => String(row.currency || 'GBP').trim() === chartCurrency)
+      .slice(0, 1000)
       .map(row => row.id);
     const itemResult = currencyOrderIds.length
       ? await auth.repositoryContext.supabase.from('order_items')
