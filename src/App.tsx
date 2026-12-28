@@ -295,38 +295,12 @@ export default function App() {
       setSelectedEnvironment('PRODUCTION');
       setLoading(false);
 
-      const [notifRes, accountsRes] = await Promise.allSettled([
-        api.getNotifications(),
-        canViewMarketplace ? api.getEbayAccounts() : Promise.resolve({ accounts: [], integrationReady: false }),
-      ]);
-
-      if (notifRes.status === 'fulfilled') {
-        setNotifications(notifRes.value.notifications || []);
-        setUnreadNotificationCount(notifRes.value.unreadCount || 0);
+      const notifRes = await Promise.allSettled([api.getNotifications()]);
+      if (notifRes[0].status === 'fulfilled') {
+        setNotifications(notifRes[0].value.notifications || []);
+        setUnreadNotificationCount(notifRes[0].value.unreadCount || 0);
       } else {
-        console.error('Failed to load notifications:', notifRes.reason);
-      }
-
-      let activeAccountId = selectedStoreId;
-      if (accountsRes.status === 'fulfilled') {
-        const accounts = (accountsRes.value.accounts || []).filter((account) => !account.isDemo && account.environment === 'PRODUCTION');
-        const selectedAccount = accounts.find((account) => account.id === selectedStoreId);
-        const selectedAccountMatchesEnvironment = Boolean(selectedAccount && !selectedAccount.isDemo && selectedAccount.environment === 'PRODUCTION');
-        const savedAccountIsAvailable = selectedStoreId === 'ALL' || selectedAccountMatchesEnvironment;
-        activeAccountId = savedAccountIsAvailable ? selectedStoreId : 'ALL';
-        setMarketplaceAccounts(accounts);
-        setMarketplaceIntegrationReady(Boolean(accountsRes.value.integrationReady));
-        if (!savedAccountIsAvailable) setSelectedStoreId('ALL');
-      } else {
-        console.error('Failed to load marketplace accounts:', accountsRes.reason);
-      }
-
-      if (canViewMarketplace && activeAccountId) {
-        void api.getExceptions(activeAccountId)
-          .then((excRes) => setExceptionsCount(excRes.exceptions.filter((e) => e.status === 'PENDING').length))
-          .catch((error) => console.error('Failed to load pending exception count:', error));
-      } else {
-        setExceptionsCount(0);
+        console.error('Failed to load notifications:', notifRes[0].reason);
       }
     } catch (err: any) {
       console.error('Failed to initialize app:', err);
@@ -335,6 +309,48 @@ export default function App() {
       setLoading(false);
     }
   };
+
+  // Load the Production seller-account list independently of the initial app bootstrap.
+  // This keeps the dashboard selector in sync when workspace permissions hydrate or the
+  // selected account changes, without reconnecting or modifying any eBay account.
+  useEffect(() => {
+    let active = true;
+    const canViewMarketplace = permissions.includes('*') || permissions.includes('marketplace.view');
+
+    if (!canViewMarketplace) {
+      setMarketplaceAccounts([]);
+      setMarketplaceIntegrationReady(false);
+      setExceptionsCount(0);
+      return () => { active = false; };
+    }
+
+    api.getEbayAccounts()
+      .then((accountsRes) => {
+        if (!active) return;
+        const accounts = (accountsRes.accounts || []).filter(
+          (account) => !account.isDemo && account.environment === 'PRODUCTION'
+        );
+        const selectedAccountIsAvailable = selectedStoreId === 'ALL'
+          || accounts.some((account) => account.id === selectedStoreId);
+        setMarketplaceAccounts(accounts);
+        setMarketplaceIntegrationReady(Boolean(accountsRes.integrationReady));
+        if (!selectedAccountIsAvailable) setSelectedStoreId('ALL');
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error('Failed to load marketplace accounts:', error);
+      });
+
+    api.getExceptions(selectedStoreId)
+      .then((excRes) => {
+        if (active) setExceptionsCount(excRes.exceptions.filter((item) => item.status === 'PENDING').length);
+      })
+      .catch((error) => {
+        if (active) console.error('Failed to load pending exception count:', error);
+      });
+
+    return () => { active = false; };
+  }, [permissions, selectedStoreId]);
 
   const handleTriggerSync = async () => {
     if (!permissions.includes('*') && !permissions.includes('marketplace.manage')) return;
