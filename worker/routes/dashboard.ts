@@ -6,7 +6,11 @@ function getDashboardDateRange(url: URL, period: string): { start: Date; endExcl
   const startValue = url.searchParams.get('startDate');
   const endValue = url.searchParams.get('endDate');
   if (!startValue && !endValue) {
-    const start = dateRange!.start;
+    const start = new Date();
+    if (period === '7D') start.setDate(start.getDate() - 7);
+    else if (period === '90D') start.setDate(start.getDate() - 90);
+    else if (period === 'YTD') start.setMonth(0, 1);
+    else start.setDate(start.getDate() - 30);
     return { start };
   }
   if (!startValue || !endValue || !/^\d{4}-\d{2}-\d{2}$/.test(startValue) || !/^\d{4}-\d{2}-\d{2}$/.test(endValue)) return null;
@@ -39,11 +43,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       if (accountEnvironment !== dataEnvironment) return json({ error: 'The selected account does not belong to this data environment.' }, 400);
     }
 
-    const start = new Date();
-    if (period === '7D') start.setDate(start.getDate() - 7);
-    else if (period === '90D') start.setDate(start.getDate() - 90);
-    else if (period === 'YTD') start.setMonth(0, 1);
-    else start.setDate(start.getDate() - 30);
+    const start = dateRange.start;
 
     const applyOrderScope = (query: any) => {
       let scoped = query
