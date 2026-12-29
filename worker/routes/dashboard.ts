@@ -394,19 +394,43 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       if (auth.user.role === 'CLIENT_USER' && auth.user.clientId) query = query.eq('client_3pl_id', auth.user.clientId);
       return query;
     };
-    const firstChartPage = await buildChartOrdersQuery().order('created_at', { ascending: false }).range(0, 999);
-    if (firstChartPage.error) throw new Error('Dashboard chart records could not be loaded.');
+    const chartPageSize = 500;
+    const firstChartPage = await buildChartOrdersQuery().order('created_at', { ascending: false }).range(0, chartPageSize - 1);
+    if (firstChartPage.error) {
+      console.error('Dashboard chart first-page query failed:', {
+        message: firstChartPage.error.message,
+        code: firstChartPage.error.code,
+        details: firstChartPage.error.details,
+        hint: firstChartPage.error.hint,
+        organizationId: auth.organizationId,
+        accountId: accountId || 'ALL',
+        dataEnvironment,
+      });
+      throw new Error('Dashboard chart records could not be loaded.');
+    }
     const chartOrderCount = firstChartPage.count ?? (firstChartPage.data || []).length;
-    const chartPageCount = Math.ceil(Math.max(0, chartOrderCount - 1000) / 1000);
-    const chartRemainingPages = await Promise.all(Array.from({ length: chartPageCount }, (_, pageIndex) => {
-      const from = (pageIndex + 1) * 1000;
-      return buildChartOrdersQuery().order('created_at', { ascending: false }).range(from, from + 999);
-    }));
-    if (chartRemainingPages.some(result => result.error)) throw new Error('Dashboard chart order pages could not be loaded.');
-    const chartOrders = [
-      ...(firstChartPage.data || []),
-      ...chartRemainingPages.flatMap(result => result.data || []),
-    ];
+    const chartOrders = [...(firstChartPage.data || [])];
+    // Fetch the remaining records sequentially in bounded pages. Avoid a burst
+    // of concurrent PostgREST requests for high-volume seller accounts.
+    for (let from = chartPageSize; from < chartOrderCount; from += chartPageSize) {
+      const page = await buildChartOrdersQuery()
+        .order('created_at', { ascending: false })
+        .range(from, Math.min(from + chartPageSize - 1, chartOrderCount - 1));
+      if (page.error) {
+        console.error('Dashboard chart page query failed:', {
+          pageFrom: from,
+          message: page.error.message,
+          code: page.error.code,
+          details: page.error.details,
+          hint: page.error.hint,
+          organizationId: auth.organizationId,
+          accountId: accountId || 'ALL',
+          dataEnvironment,
+        });
+        throw new Error('Dashboard chart order pages could not be loaded.');
+      }
+      chartOrders.push(...(page.data || []));
+    }
     const [balances, environmentProducts] = await Promise.all([
       canViewInventory && !storeScoped
         ? new SupabaseInventoryRepository(auth.repositoryContext).listBalances({
