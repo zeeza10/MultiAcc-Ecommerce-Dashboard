@@ -64,26 +64,26 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
 
   // Safe accessor helpers to support both camelCase and seed variations
   const getRequester = (a: any): string => {
-    return a.requestedBy || a.requestedByUserId || a.requester || 'Warehouse Staff';
+    return a.requestedBy || a.requestedByUserId || a.requester || '—';
   };
 
   const getApprover = (a: any): string => {
-    return a.approvedBy || a.reviewedByUserId || (a.status === 'APPROVED' ? 'Marcus Reid (Ops)' : 'Pending');
+    return a.approvedBy || a.reviewedByUserId || (a.status === 'APPROVED' ? '—' : 'Pending');
   };
 
   const getTargetState = (a: any): string => {
-    return a.targetState || a.stateTarget || 'ON_HAND';
+    return a.targetState || a.stateTarget || '—';
   };
 
   const getReason = (a: any): string => {
-    const raw = a.reasonCode || a.reasonNotes || a.reason || 'VARIANCE';
+    const raw = a.reasonCode || a.reasonNotes || a.reason || '—';
     return String(raw).replace(/_/g, ' ');
   };
 
-  const getValueMinor = (a: any): number => {
+  const getValueMinor = (a: any): number | null => {
     if (typeof a.evaluatedValueMinor === 'number') return a.evaluatedValueMinor;
     if (typeof a.valueMinor === 'number') return a.valueMinor;
-    return Math.abs(a.quantityDelta || 1) * 3800;
+    return null;
   };
 
   const isOpsManagerOrAdmin = currentUser.role === 'OPS_MANAGER' || currentUser.role === 'SUPER_ADMIN';
@@ -219,7 +219,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
                         </span>
                       </td>
                       <td className="py-2.5 px-3 font-mono font-semibold text-gray-900">
-                        £{(valMinor / 100).toFixed(2)}
+                        {valMinor === null ? '—' : `£${(valMinor / 100).toFixed(2)}`}
                       </td>
                       <td className="py-2.5 px-3">
                         {a.status === 'APPROVED' && (
@@ -302,7 +302,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
               <div>
                 <span className="font-semibold text-gray-600">Evaluated Value:</span>{' '}
                 <span className="font-mono font-bold text-gray-900">
-                  £{(getValueMinor(selectedAdj) / 100).toFixed(2)}
+                  {getValueMinor(selectedAdj) === null ? '—' : `£${(getValueMinor(selectedAdj)! / 100).toFixed(2)}`}
                 </span>
               </div>
               <div>
