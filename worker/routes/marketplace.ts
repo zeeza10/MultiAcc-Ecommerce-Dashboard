@@ -1927,7 +1927,7 @@ export async function handleMarketplaceRoute(path: string, request: Request, aut
       if (!account) return json({ error: 'The selected marketplace account was not found in this workspace.' }, 404);
       query = query.eq('marketplace_account_id', accountId);
     }
-    const { data, error } = await query.order('created_at', { ascending: false }).limit(250);
+    const { data, error, count } = await query.order('created_at', { ascending: false }).limit(250);
     if (error) throw new Error('Marketplace exceptions could not be loaded.');
     return json({ pendingCount: count || 0, exceptions: (data || []).map(row => ({
       id: row.id, marketplaceAccountId: row.marketplace_account_id, type: row.exception_type,
