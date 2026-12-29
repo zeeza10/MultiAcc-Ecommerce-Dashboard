@@ -30,6 +30,28 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ currentUser, config 
     }
   };
 
+  const handleExportCsv = () => {
+    const headers = ['Timestamp (UTC)', 'Actor', 'Action', 'Entity', 'Entity ID', 'Notes', 'Before Snapshot', 'After Snapshot'];
+    const escapeCsv = (value: unknown) => {
+      const text = value == null ? '' : typeof value === 'string' ? value : JSON.stringify(value);
+      return '"' + text.replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+    };
+    const rows = filtered.map(log => [
+      log.timestamp, log.actorName, log.action, log.entity, log.entityId, log.notes || '',
+      log.beforeSnapshot || '', log.afterSnapshot || '',
+    ]);
+    const csv = [headers, ...rows].map(row => row.map(escapeCsv).join(',')).join('\r\n');
+    const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'oriafuture-audit-log.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const filtered = logs.filter(
     (l) =>
       !search ||
@@ -55,7 +77,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ currentUser, config 
         </div>
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-lg p-3 shadow-2xs flex items-center justify-between text-xs">
+      <div className="bg-white border border-gray-200 rounded-lg p-3 shadow-2xs flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-xs">
         <div className="flex-1 max-w-md relative">
           <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -65,6 +87,13 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ currentUser, config 
             placeholder="Search audit trail by actor, action, entity..."
             className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-gray-500">{filtered.length.toLocaleString()} matching records (of {logs.length.toLocaleString()} loaded)</span>
+          <button type="button" onClick={handleExportCsv} disabled={filtered.length === 0}
+            className="inline-flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2 font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50">
+            <Download className="h-3.5 w-3.5" /> Export filtered CSV
+          </button>
         </div>
       </div>
 
