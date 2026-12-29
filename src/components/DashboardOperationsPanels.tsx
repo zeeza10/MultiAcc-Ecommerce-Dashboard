@@ -23,6 +23,16 @@ const formatMoney = (minor: number | null | undefined, currency = 'GBP') =>
 const outstanding = (invoice: Invoice) =>
   Math.max(0, Number(invoice.totalMinor || 0) - Number(invoice.paidAmountMinor || 0));
 
+type DashboardMetric = {
+  label: string;
+  value: string;
+  note: string;
+  icon: React.ElementType;
+  color: string;
+  tab: string;
+  filter?: Record<string, string>;
+};
+
 export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps> = ({
   selectedStoreId, orderKpis, kpis, charts, onNavigate
 }) => {
@@ -59,7 +69,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
     return () => { active = false; };
   }, [selectedStoreId]);
 
-  const metrics = useMemo(() => {
+  const metrics = useMemo<DashboardMetric[]>(() => {
     const statuses = charts?.statusCounts || {};
     const dispatched = Number(statuses.Shipped || 0) + Number(statuses.Delivered || 0);
     const openInvoices = invoices.filter(invoice => !['PAID', 'VOID', 'DRAFT'].includes(invoice.status));
