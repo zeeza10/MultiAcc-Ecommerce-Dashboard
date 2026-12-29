@@ -1,0 +1,182 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle, ArrowDownToLine, ArrowUpRight, Boxes, ClipboardList, CreditCard,
+  DollarSign, Package, RotateCcw, ShoppingBag, Truck, Users, Wallet
+} from 'lucide-react';
+import { api } from '../services/api';
+import { Invoice, ReturnOrder, Payment, Order } from '../types';
+
+interface DashboardOperationsPanelsProps {
+  selectedStoreId: string;
+  orderKpis: any;
+  kpis: any;
+  charts: any;
+  onNavigate: (tab: any, filterState?: any) => void;
+}
+
+const formatCount = (value: number | null | undefined) =>
+  value == null ? '—' : new Intl.NumberFormat('en-GB').format(value);
+
+const formatMoney = (minor: number | null | undefined, currency = 'GBP') =>
+  minor == null ? '—' : new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(minor / 100);
+
+const outstanding = (invoice: Invoice) =>
+  Math.max(0, Number(invoice.totalMinor || 0) - Number(invoice.paidAmountMinor || 0));
+
+type DashboardMetric = {
+  label: string;
+  value: string;
+  note: string;
+  icon: React.ElementType;
+  color: string;
+  tab: string;
+  filter?: Record<string, string>;
+};
+
+export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps> = ({
+  selectedStoreId, orderKpis, kpis, charts, onNavigate
+}) => {
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [returns, setReturns] = useState<ReturnOrder[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [recentOrders, setRecentOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError('');
+    Promise.allSettled([
+      api.getInvoices(selectedStoreId),
+      api.getReturns(selectedStoreId),
+      api.getPayments(selectedStoreId),
+      api.getOrders({ accountId: selectedStoreId, environment: 'PRODUCTION', limit: 5, offset: 0 }),
+    ]).then(results => {
+      if (!active) return;
+      const errors: string[] = [];
+      if (results[0].status === 'fulfilled') setInvoices(results[0].value.invoices || []);
+      else errors.push('Finance data is unavailable.');
+      if (results[1].status === 'fulfilled') setReturns(results[1].value.returns || []);
+      else errors.push('Returns data is unavailable.');
+      if (results[2].status === 'fulfilled') setPayments(results[2].value.payments || []);
+      else errors.push('Payments data is unavailable.');
+      if (results[3].status === 'fulfilled') setRecentOrders(results[3].value.orders || []);
+      else errors.push('Recent orders are unavailable.');
+      setLoadError(errors.join(' '));
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [selectedStoreId]);
+
+  const metrics = useMemo<DashboardMetric[]>(() => {
+    const statuses = charts?.statusCounts || {};
+    const dispatched = Number(statuses.Shipped || 0) + Number(statuses.Delivered || 0);
+    const openInvoices = invoices.filter(invoice => !['PAID', 'VOID', 'DRAFT'].includes(invoice.status));
+    const outstandingTotal = (rows: Invoice[]) => rows.reduce((sum, invoice) => sum + outstanding(invoice), 0);
+    const supplierPayables = openInvoices.filter(invoice => invoice.recipientType === 'SUPPLIER');
+    const clientReceivables = openInvoices.filter(invoice => invoice.recipientType === 'CLIENT');
+    const storageInvoices = invoices.filter(invoice => invoice.type === 'STORAGE' && invoice.status !== 'VOID');
+    const currency = invoices.find(invoice => invoice.currency)?.currency || orderKpis?.currency || kpis?.currency || 'GBP';
+
+    return [
+      { label: 'Total Orders', value: formatCount(orderKpis?.totalOrders), note: 'All recorded orders', icon: ShoppingBag, color: 'text-indigo-700 bg-indigo-50', tab: 'orders' },
+      { label: 'Pending Orders', value: formatCount(orderKpis?.pendingOrders), note: 'Existing open-order pipeline', icon: ClipboardList, color: 'text-amber-700 bg-amber-50', tab: 'orders', filter: { status: 'PENDING_GROUP' } },
+      { label: 'Dispatched Orders', value: charts?.statusCounts ? formatCount(dispatched) : '—', note: 'Shipped + delivered statuses', icon: Truck, color: 'text-emerald-700 bg-emerald-50', tab: 'orders', filter: { status: 'Shipped' } },
+      { label: 'Returns', value: loading ? '…' : formatCount(returns.length), note: 'Recorded return cases', icon: RotateCcw, color: 'text-rose-700 bg-rose-50', tab: 'returns' },
+      { label: 'Inventory Value', value: formatMoney(kpis?.inventoryValueMinor, currency), note: 'Existing inventory valuation', icon: Boxes, color: 'text-blue-700 bg-blue-50', tab: 'inventory' },
+      { label: 'Low Stock', value: formatCount(kpis?.lowStockItems), note: 'At or below reorder threshold', icon: Package, color: 'text-orange-700 bg-orange-50', tab: 'inventory' },
+      { label: 'Supplier Payables', value: loading ? '…' : formatMoney(outstandingTotal(supplierPayables), currency), note: 'Unpaid supplier invoices', icon: ArrowDownToLine, color: 'text-violet-700 bg-violet-50', tab: 'invoices' },
+      { label: 'Client Receivables', value: loading ? '…' : formatMoney(outstandingTotal(clientReceivables), currency), note: 'Outstanding client invoices', icon: Users, color: 'text-cyan-700 bg-cyan-50', tab: 'invoices' },
+      { label: 'Storage Revenue', value: loading ? '…' : formatMoney(storageInvoices.reduce((sum, invoice) => sum + Number(invoice.totalMinor || 0), 0), currency), note: 'Recorded storage invoices', icon: DollarSign, color: 'text-teal-700 bg-teal-50', tab: 'storage' },
+      { label: 'Outstanding Payments', value: loading ? '…' : formatMoney(outstandingTotal(openInvoices), currency), note: 'All open issued invoices', icon: Wallet, color: 'text-pink-700 bg-pink-50', tab: 'payments' },
+    ];
+  }, [charts, invoices, kpis, loading, orderKpis, returns]);
+
+  const recentPaymentRows = [...payments].sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime()).slice(0, 5);
+
+  return (
+    <div className="space-y-4">
+      {loadError && (
+        <div role="status" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <AlertCircle className="h-4 w-4 shrink-0" />{loadError}
+        </div>
+      )}
+      <section aria-label="Business key performance indicators">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Business KPI Overview</h2>
+          <span className="text-[11px] text-slate-500">Live values from existing records</span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {metrics.map(metric => {
+            const Icon = metric.icon;
+            return (
+              <button key={metric.label} type="button" onClick={() => onNavigate(metric.tab, metric.filter)}
+                className="group min-h-[126px] rounded-lg border border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:border-indigo-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-600">{metric.label}</span>
+                  <span className={`rounded-lg p-2.5 ${metric.color}`}><Icon className="h-6 w-6" strokeWidth={2} /></span>
+                </div>
+                <div className="mt-3 truncate text-xl font-bold tabular-nums text-slate-900">{metric.value}</div>
+                <p className="mt-1 text-[10px] text-slate-500">{metric.note}</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <div><h2 className="text-sm font-bold text-slate-900">Recent Orders</h2><p className="text-[11px] text-slate-500">Latest imported order records</p></div>
+            <button type="button" onClick={() => onNavigate('orders')} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline">View all <ArrowUpRight className="h-3.5 w-3.5" /></button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-2">Order</th><th className="px-4 py-2">Date</th><th className="px-4 py-2">Status</th><th className="px-4 py-2 text-right">Total</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading && recentOrders.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">Loading orders…</td></tr>
+                  : recentOrders.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">No recent orders recorded.</td></tr>
+                  : recentOrders.map(order => <tr key={order.id} className="hover:bg-slate-50"><td className="px-4 py-2.5 font-semibold text-slate-800">{order.orderNumber || order.externalOrderId || order.id}</td><td className="px-4 py-2.5 text-slate-500">{new Date(order.createdAt).toLocaleDateString('en-GB')}</td><td className="px-4 py-2.5"><span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">{order.status}</span></td><td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(order.totalMinor, order.currency || 'GBP')}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <div><h2 className="text-sm font-bold text-slate-900">Recent Payments</h2><p className="text-[11px] text-slate-500">Latest recorded finance transactions</p></div>
+            <button type="button" onClick={() => onNavigate('payments')} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline">View all <ArrowUpRight className="h-3.5 w-3.5" /></button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-2">Payment</th><th className="px-4 py-2">Date</th><th className="px-4 py-2">Payer</th><th className="px-4 py-2 text-right">Amount</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading && payments.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">Loading payments…</td></tr>
+                  : recentPaymentRows.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">No payments recorded.</td></tr>
+                  : recentPaymentRows.map(payment => <tr key={payment.id} className="hover:bg-slate-50"><td className="px-4 py-2.5 font-semibold text-slate-800">{payment.paymentNumber}</td><td className="px-4 py-2.5 text-slate-500">{new Date(payment.paymentDate).toLocaleDateString('en-GB')}</td><td className="px-4 py-2.5 text-slate-700">{payment.payerName || '—'}</td><td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatMoney(payment.amountMinor, payment.currency || 'GBP')}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {[
+          { label: 'Add Product', tab: 'products', icon: Package },
+          { label: 'Create Purchase Order', tab: 'purchase-orders', icon: ClipboardList },
+          { label: 'Receive Stock', tab: 'purchase-orders', icon: ArrowDownToLine },
+          { label: 'Fulfilment', tab: 'fulfilment', icon: Truck },
+          { label: 'Create Invoice', tab: 'invoices', icon: CreditCard },
+          { label: 'Record Payment', tab: 'payments', icon: Wallet },
+        ].map(action => {
+          const Icon = action.icon;
+          return <button key={action.label} type="button" onClick={() => onNavigate(action.tab)}
+            className="flex min-h-[62px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-left text-xs font-semibold text-slate-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50/40">
+            <Icon className="h-4 w-4 shrink-0 text-indigo-600" />{action.label}
+          </button>;
+        })}
+      </section>
+    </div>
+  );
+};
