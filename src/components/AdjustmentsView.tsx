@@ -227,7 +227,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
                             Approved
                           </span>
                         )}
-                        {a.status === 'PENDING_APPROVAL' && (
+                        {a.status === 'PENDING_APPROVAL' && isOpsManagerOrAdmin && (
                           <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1 w-max">
                             <Clock className="w-3 h-3 text-amber-600" />
                             <span>Needs Sign-off</span>
