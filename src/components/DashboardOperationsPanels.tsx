@@ -74,7 +74,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
 
   const metrics = useMemo<DashboardMetric[]>(() => {
     const statuses = charts?.statusCounts || {};
-    const dispatched = Number(statuses.Shipped || 0) + Number(statuses.Delivered || 0);
+    const dispatched = Number(statuses.Shipped || 0);
     const openInvoices = invoices.filter(invoice => !['PAID', 'VOID', 'DRAFT'].includes(invoice.status));
     const outstandingTotal = (rows: Invoice[]) => rows.reduce((sum, invoice) => sum + outstanding(invoice), 0);
     const supplierPayables = openInvoices.filter(invoice => invoice.recipientType === 'SUPPLIER');
@@ -85,7 +85,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
     return [
       { label: 'Total Orders', value: formatCount(orderKpis?.totalOrders), note: 'All recorded orders', icon: ShoppingBag, color: 'text-indigo-700 bg-indigo-50', tab: 'orders' },
       { label: 'Pending Orders', value: formatCount(orderKpis?.pendingOrders), note: 'Existing open-order pipeline', icon: ClipboardList, color: 'text-amber-700 bg-amber-50', tab: 'orders', filter: { status: 'PENDING_GROUP' } },
-      { label: 'Dispatched Orders', value: charts?.statusCounts ? formatCount(dispatched) : '—', note: 'Shipped + delivered statuses', icon: Truck, color: 'text-emerald-700 bg-emerald-50', tab: 'orders', filter: { status: 'Shipped' } },
+      { label: 'Dispatched Orders', value: charts?.statusCounts ? formatCount(dispatched) : '—', note: 'Orders marked Shipped', icon: Truck, color: 'text-emerald-700 bg-emerald-50', tab: 'orders', filter: { status: 'Shipped' } },
       { label: 'Returns', value: loading ? '…' : formatCount(returns.length), note: 'Recorded return cases', icon: RotateCcw, color: 'text-rose-700 bg-rose-50', tab: 'returns' },
       { label: 'Inventory Value', value: formatMoney(kpis?.inventoryValueMinor, currency), note: 'Existing inventory valuation', icon: Boxes, color: 'text-blue-700 bg-blue-50', tab: 'inventory' },
       { label: 'Low Stock', value: formatCount(kpis?.lowStockItems), note: 'At or below reorder threshold', icon: Package, color: 'text-orange-700 bg-orange-50', tab: 'inventory' },
