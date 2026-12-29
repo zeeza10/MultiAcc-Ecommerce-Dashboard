@@ -34,13 +34,13 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ currentUser, config 
     const headers = ['Timestamp (UTC)', 'Actor', 'Action', 'Entity', 'Entity ID', 'Notes', 'Before Snapshot', 'After Snapshot'];
     const escapeCsv = (value: unknown) => {
       const text = value == null ? '' : typeof value === 'string' ? value : JSON.stringify(value);
-      return '"' + text.replace(/"/g, '""').replace(/\\r?\\n/g, ' ') + '"';
+      return '"' + text.replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
     };
     const rows = filtered.map(log => [
       log.timestamp, log.actorName, log.action, log.entity, log.entityId, log.notes || '',
       log.beforeSnapshot || '', log.afterSnapshot || '',
     ]);
-    const csv = [headers, ...rows].map(row => row.map(escapeCsv).join(',')).join('\\r\\n');
+    const csv = [headers, ...rows].map(row => row.map(escapeCsv).join(',')).join('\r\n');
     const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
