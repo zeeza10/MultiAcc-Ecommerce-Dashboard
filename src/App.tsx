@@ -406,7 +406,7 @@ export default function App() {
     returns: 'returns.view',
     products: 'products.view',
     inventory: 'inventory.view',
-    adjustments: 'inventory.adjust',
+    adjustments: 'inventory.view',
     dropshipping: 'orders.view',
     warehouse: 'inventory.view',
     locations: 'inventory.view',
@@ -420,10 +420,10 @@ export default function App() {
     storage: 'fulfilment.view',
     invoices: 'finance.view',
     payments: 'finance.view',
-    expenses: 'finance.manage',
-    payouts: 'finance.manage',
-    reconciliation: 'finance.manage',
-    profitability: 'finance.manage',
+    expenses: 'finance.view',
+    payouts: 'finance.view',
+    reconciliation: 'finance.view',
+    profitability: 'finance.view',
     reports: 'reports.view',
     notifications: 'dashboard.view',
     'audit-log': 'audit.view',
@@ -813,7 +813,7 @@ export default function App() {
           )}
 
           {/* Phase 4 Payouts & Finance Modules */}
-          {(activeTab === 'payouts' || activeTab === 'reconciliation') && (permissions.includes('*') || permissions.includes('finance.manage')) && (
+          {(activeTab === 'payouts' || activeTab === 'reconciliation') && (permissions.includes('*') || permissions.includes('finance.view')) && (
             <EbayPayoutsView
               key={`payouts:${selectedStoreId}`}
               currentUser={currentUser}
