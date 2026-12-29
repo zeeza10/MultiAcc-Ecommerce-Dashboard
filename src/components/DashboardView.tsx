@@ -50,7 +50,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     if (results[0].status === 'fulfilled') setOrderKpis(results[0].value?.orderKpis || null); else errors.push('Order summary unavailable.');
     if (results[1].status === 'fulfilled') setKpis(results[1].value?.kpis || null); else errors.push('Inventory summary unavailable.');
     if (results[2].status === 'fulfilled') setCharts(results[2].value || null); else errors.push('Chart data unavailable.');
-    if (results[3].status === 'fulfilled') setExceptions(results[3].value?.exceptions || []); setPendingExceptionCount(results[3].value?.pendingCount ?? results[3].value?.exceptions?.length ?? 0); else { setExceptions([]); setPendingExceptionCount(0); }
+    if (results[3].status === 'fulfilled') { setExceptions(results[3].value?.exceptions || []); setPendingExceptionCount(results[3].value?.pendingCount ?? results[3].value?.exceptions?.length ?? 0); } else { setExceptions([]); setPendingExceptionCount(0); }
     setError(errors.join(' '));
     setLoading(false);
   };
