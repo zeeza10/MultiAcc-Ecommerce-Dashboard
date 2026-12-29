@@ -1,6 +1,6 @@
 export const permissionByRoute = (method: string, path: string): string | null | undefined => {
   if (method === 'GET' && /^\/(auth\/me|me)\/?$/.test(path)) return null;
-  if (method === 'GET' && /^\/dashboard\/(kpis|charts)$/.test(path)) return 'dashboard.view';
+  if (method === 'GET' && /^\/dashboard\/(kpis|charts|order-kpis)$/.test(path)) return 'dashboard.view';
   if (method === 'GET' && path === '/ebay/accounts') return 'marketplace.view';
   if (method === 'POST' && /^\/ebay\/accounts\/[^/]+\/sync-active-listings$/.test(path)) return 'marketplace.manage';
   if (method === 'GET' && /^\/ebay\/accounts\/[^/]+\/seller-account$/.test(path)) return 'marketplace.view';
