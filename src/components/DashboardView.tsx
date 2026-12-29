@@ -33,6 +33,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
   const [kpis, setKpis] = useState<any>(null);
   const [charts, setCharts] = useState<any>(null);
   const [exceptions, setExceptions] = useState<any[]>([]);
+  const [pendingExceptionCount, setPendingExceptionCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -49,7 +50,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     if (results[0].status === 'fulfilled') setOrderKpis(results[0].value?.orderKpis || null); else errors.push('Order summary unavailable.');
     if (results[1].status === 'fulfilled') setKpis(results[1].value?.kpis || null); else errors.push('Inventory summary unavailable.');
     if (results[2].status === 'fulfilled') setCharts(results[2].value || null); else errors.push('Chart data unavailable.');
-    if (results[3].status === 'fulfilled') setExceptions((results[3].value?.exceptions || []).filter((item: any) => item.status === 'PENDING')); else setExceptions([]);
+    if (results[3].status === 'fulfilled') setExceptions(results[3].value?.exceptions || []); setPendingExceptionCount(results[3].value?.pendingCount ?? results[3].value?.exceptions?.length ?? 0); else { setExceptions([]); setPendingExceptionCount(0); }
     setError(errors.join(' '));
     setLoading(false);
   };
@@ -78,9 +79,10 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
         console.error('[Dashboard] Charts request failed:', results[2].reason);
         errors.push('Chart data unavailable.');
       }
-      if (results[3].status === 'fulfilled') setExceptions((results[3].value?.exceptions || []).filter((item: any) => item.status === 'PENDING')); else {
+      if (results[3].status === 'fulfilled') setExceptions(results[3].value?.exceptions || []); setPendingExceptionCount(results[3].value?.pendingCount ?? results[3].value?.exceptions?.length ?? 0); } else {
         console.error('[Dashboard] Exception queue request failed:', results[3].reason);
         setExceptions([]);
+        setPendingExceptionCount(0);
       }
       setError(errors.join(' '));
       setLoading(false);
@@ -156,7 +158,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
 
     {dateError && <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{dateError}</div>}
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"><span>{error}</span><button type="button" onClick={() => void load()} className="font-semibold underline">Retry</button></div>}
-    {exceptions.length > 0 && currentUser.role !== 'CLIENT_USER' && <div className="flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3.5"><div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" /><div><div className="text-xs font-bold uppercase text-amber-900">Exception queue · {exceptions.length} pending item(s)</div><p className="mt-0.5 text-xs text-amber-800">Marketplace order lines with unmapped SKUs are held for review.</p></div></div><button type="button" onClick={() => onNavigate('ebay-accounts')} className="shrink-0 text-xs font-semibold text-amber-900 underline">Review queue</button></div>}
+    {pendingExceptionCount > 0 && currentUser.role !== 'CLIENT_USER' && <div className="flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3.5"><div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" /><div><div className="text-xs font-bold uppercase text-amber-900">Exception queue · {pendingExceptionCount} pending item(s)</div><p className="mt-0.5 text-xs text-amber-800">Marketplace order lines with unmapped SKUs are held for review.</p></div></div><button type="button" onClick={() => onNavigate('ebay-accounts')} className="shrink-0 text-xs font-semibold text-amber-900 underline">Review queue</button></div>}
 
     <DashboardOperationsPanels selectedStoreId={selectedStoreId} orderKpis={orderKpis} kpis={kpis} charts={charts} onNavigate={onNavigate} />
 
