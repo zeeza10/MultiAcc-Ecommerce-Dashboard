@@ -432,8 +432,11 @@ export default function App() {
   };
 
   const activeTabPermission = requiredPermissionByTab[activeTab];
-  const canAccessActiveTab = permissions.includes('*')
-    || (activeTabPermission ? permissions.includes(activeTabPermission) : false);
+  const isEmployeeAccessAdmin = activeTab !== 'employee-access' || currentUser.role === 'SUPER_ADMIN';
+  const canAccessActiveTab = isEmployeeAccessAdmin && (
+    permissions.includes('*')
+    || (activeTabPermission ? permissions.includes(activeTabPermission) : false)
+  );
 
   const handleSignOut = async () => {
     // Detach this browser's push endpoint before ending the authenticated session.
