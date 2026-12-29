@@ -214,7 +214,7 @@ export const api = {
     request<{ mapping: { id: string; marketplaceAccountId: string; productId: string; externalSku: string; externalListingId: string; listingTitle: string; internalSku: string; internalName: string; createdAt: string } }>('/ebay/sku-mappings', {
       method: 'POST', body: JSON.stringify(payload),
     }),
-  getExceptions: (accountId?: string) => request<{ exceptions: ExceptionItem[] }>(`/ebay/exceptions${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
+  getExceptions: (accountId?: string) => request<{ exceptions: ExceptionItem[]; pendingCount: number }>(`/ebay/exceptions${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
   resolveException: (id: string, targetProductId: string, resolutionNote?: string) =>
     request<{ success: boolean; exception: ExceptionItem }>(`/ebay/exceptions/${id}/resolve`, {
       method: 'POST',

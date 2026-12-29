@@ -1916,8 +1916,9 @@ export async function handleMarketplaceRoute(path: string, request: Request, aut
   if (path === '/ebay/exceptions' && request.method === 'GET') {
     const accountId = new URL(request.url).searchParams.get('accountId');
     let query = auth.repositoryContext.supabase.from('marketplace_exceptions')
-      .select('id,marketplace_account_id,exception_type,source,reference_id,details,status,created_at,resolved_at,resolution_note')
-      .eq('organization_id', auth.organizationId);
+      .select('id,marketplace_account_id,exception_type,source,reference_id,details,status,created_at,resolved_at,resolution_note', { count: 'exact' })
+      .eq('organization_id', auth.organizationId)
+      .eq('status', 'PENDING');
     if (accountId) {
       const { data: account, error: accountError } = await auth.repositoryContext.supabase
         .from('marketplace_accounts').select('id')
@@ -1926,9 +1927,9 @@ export async function handleMarketplaceRoute(path: string, request: Request, aut
       if (!account) return json({ error: 'The selected marketplace account was not found in this workspace.' }, 404);
       query = query.eq('marketplace_account_id', accountId);
     }
-    const { data, error } = await query.order('created_at', { ascending: false }).limit(250);
+    const { data, error, count } = await query.order('created_at', { ascending: false }).limit(250);
     if (error) throw new Error('Marketplace exceptions could not be loaded.');
-    return json({ exceptions: (data || []).map(row => ({
+    return json({ pendingCount: count || 0, exceptions: (data || []).map(row => ({
       id: row.id, marketplaceAccountId: row.marketplace_account_id, type: row.exception_type,
       source: row.source, referenceId: row.reference_id, details: row.details, status: row.status,
       createdAt: row.created_at, resolvedAt: row.resolved_at || '', resolutionNote: row.resolution_note || '',
