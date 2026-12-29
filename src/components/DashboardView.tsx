@@ -79,7 +79,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
         console.error('[Dashboard] Charts request failed:', results[2].reason);
         errors.push('Chart data unavailable.');
       }
-      if (results[3].status === 'fulfilled') setExceptions(results[3].value?.exceptions || []); setPendingExceptionCount(results[3].value?.pendingCount ?? results[3].value?.exceptions?.length ?? 0); } else {
+      if (results[3].status === 'fulfilled') { setExceptions(results[3].value?.exceptions || []); setPendingExceptionCount(results[3].value?.pendingCount ?? results[3].value?.exceptions?.length ?? 0); } else {
         console.error('[Dashboard] Exception queue request failed:', results[3].reason);
         setExceptions([]);
         setPendingExceptionCount(0);
