@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, Boxes, Clock3, Download, Package, RefreshCw, ShoppingCart, Truck } from 'lucide-react';
 import { api } from '../services/api';
+import { DashboardOperationsPanels } from './DashboardOperationsPanels';
 import { SystemConfig, User } from '../types';
 
 interface DashboardViewProps {
@@ -150,9 +151,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"><span>{error}</span><button type="button" onClick={() => void load()} className="font-semibold underline">Retry</button></div>}
     {exceptions.length > 0 && currentUser.role !== 'CLIENT_USER' && <div className="flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3.5"><div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" /><div><div className="text-xs font-bold uppercase text-amber-900">Exception queue · {exceptions.length} pending item(s)</div><p className="mt-0.5 text-xs text-amber-800">Marketplace order lines with unmapped SKUs are held for review.</p></div></div><button type="button" onClick={() => onNavigate('ebay-accounts')} className="shrink-0 text-xs font-semibold text-amber-900 underline">Review queue</button></div>}
 
-    <section><div className="mb-2 flex items-center justify-between"><h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Business snapshot</h2><span className="text-[11px] text-slate-500">Select a card to open source records</span></div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map(card => { const Icon = card.icon; return <button key={card.label} type="button" onClick={card.action} className="group rounded-lg border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-slate-400 hover:shadow"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-600">{card.label}</span><span className={'rounded-lg p-3 ' + card.color}><Icon className="h-8 w-8" strokeWidth={2.1} /></span></div><div className="mt-3 text-2xl font-bold tabular-nums text-slate-900">{loading && !orderKpis && !charts ? '…' : card.value}</div><p className="mt-1 text-[11px] text-slate-500">{card.note}</p></button>; })}</div>
-    </section>
+    <DashboardOperationsPanels selectedStoreId={selectedStoreId} orderKpis={orderKpis} kpis={kpis} charts={charts} onNavigate={onNavigate} />
 
     <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
