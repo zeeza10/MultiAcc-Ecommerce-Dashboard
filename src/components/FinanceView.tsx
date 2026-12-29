@@ -20,6 +20,7 @@ interface FinanceViewProps {
   config: SystemConfig;
   selectedStoreId: string;
   defaultTab?: 'INVOICES' | 'PAYMENTS' | 'EXPENSES' | 'LEDGER' | 'PROFIT';
+  initialAction?: string;
 }
 
 export const FinanceView: React.FC<FinanceViewProps> = ({
@@ -27,6 +28,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   config,
   selectedStoreId,
   defaultTab = 'INVOICES',
+  initialAction,
 }) => {
   const [activeTab, setActiveTab] = useState<'INVOICES' | 'PAYMENTS' | 'EXPENSES' | 'LEDGER' | 'PROFIT'>(defaultTab);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -47,6 +49,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [loadError, setLoadError] = useState('');
   const isClientUser = currentUser.role === 'CLIENT_USER';
   const formatMoney = (minor: number, currency = config.baseCurrency) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format((Number(minor) || 0) / 100);
+
+  useEffect(() => {
+    if (initialAction === 'RECORD_PAYMENT' && currentUser.role !== 'CLIENT_USER' && currentUser.role !== 'VIEWER') setShowPaymentModal(true);
+  }, [initialAction, currentUser.role]);
 
   useEffect(() => {
     if (currentUser.role === 'CLIENT_USER') setActiveTab(defaultTab === 'PAYMENTS' ? 'PAYMENTS' : 'INVOICES');
