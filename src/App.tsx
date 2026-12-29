@@ -394,6 +394,47 @@ export default function App() {
     }
   };
 
+  const requiredPermissionByTab: Partial<Record<NavItem, string>> = {
+    dashboard: 'dashboard.view',
+    orders: 'orders.view',
+    'ebay-accounts': 'marketplace.view',
+    'ebay-active-listings': 'marketplace.view',
+    'ebay-returns': 'marketplace.view',
+    'ebay-analytics': 'marketplace.view',
+    'ebay-finances': 'marketplace.view',
+    customers: 'orders.view',
+    returns: 'returns.view',
+    products: 'products.view',
+    inventory: 'inventory.view',
+    adjustments: 'inventory.adjust',
+    dropshipping: 'products.view',
+    warehouse: 'inventory.view',
+    locations: 'inventory.view',
+    'warehouse-services': 'fulfilment.view',
+    suppliers: 'purchasing.view',
+    'purchase-orders': 'purchasing.view',
+    '3pl-clients': 'fulfilment.view',
+    fulfilment: 'fulfilment.view',
+    shipping: 'fulfilment.view',
+    'seller-shipping': 'marketplace.view',
+    storage: 'fulfilment.view',
+    invoices: 'finance.view',
+    payments: 'finance.view',
+    expenses: 'finance.manage',
+    payouts: 'finance.manage',
+    reconciliation: 'finance.manage',
+    profitability: 'finance.manage',
+    reports: 'reports.view',
+    notifications: 'dashboard.view',
+    'audit-log': 'audit.view',
+    settings: 'settings.manage',
+    'employee-access': 'users.manage',
+  };
+
+  const activeTabPermission = requiredPermissionByTab[activeTab];
+  const canAccessActiveTab = permissions.includes('*')
+    || (activeTabPermission ? permissions.includes(activeTabPermission) : false);
+
   const handleSignOut = async () => {
     // Detach this browser's push endpoint before ending the authenticated session.
     try {
@@ -622,6 +663,13 @@ export default function App() {
               <span className="sr-only">{pendingApiRequests} requests in progress</span>
             </div>
           )}
+          {!canAccessActiveTab ? (
+            <section role="alert" className="mx-auto mt-10 max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-center">
+              <h2 className="text-lg font-semibold text-amber-900">Access restricted</h2>
+              <p className="mt-2 text-sm text-amber-800">Your account does not have permission to open this module. If you believe this is incorrect, contact your organization administrator.</p>
+              <button type="button" onClick={() => handleNavigate('dashboard')} className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Return to Dashboard</button>
+            </section>
+          ) : (
           <Suspense fallback={<div className="flex min-h-64 items-center justify-center text-sm font-medium text-slate-500" role="status">Loading workspace module…</div>}>
           {activeTab === 'dashboard' && (
             <DashboardView
@@ -824,6 +872,7 @@ export default function App() {
                   />
           )}
           </Suspense>
+          )}
 
         </main>
       </div>
