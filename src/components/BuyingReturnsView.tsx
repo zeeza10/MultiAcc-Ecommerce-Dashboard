@@ -22,6 +22,7 @@ interface BuyingReturnsViewProps {
   config: SystemConfig;
   selectedStoreId: string;
   defaultSubTab?: 'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS';
+  initialAction?: string;
 }
 
 const formatMoney = (minor: number, currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format((Number(minor) || 0) / 100);
@@ -31,6 +32,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   config,
   selectedStoreId,
   defaultSubTab = 'POS',
+  initialAction,
 }) => {
   const [subTab, setSubTab] = useState<'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS'>(defaultSubTab);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -62,6 +64,13 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [customerSearch, setCustomerSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    if (initialAction === 'CREATE_PURCHASE_ORDER') {
+      setSubTab('POS');
+      setShowPoForm(true);
+    }
+  }, [initialAction]);
 
   useEffect(() => {
     if (defaultSubTab) {
