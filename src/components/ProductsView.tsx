@@ -21,6 +21,7 @@ interface ProductsViewProps {
   selectedStoreId: string;
   selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
   initialFilter?: any;
+  initialAction?: string;
 }
 
 const formatMoney = (minor: number, currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format((Number(minor) || 0) / 100);
@@ -31,6 +32,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   selectedStoreId,
   selectedEnvironment,
   initialFilter,
+  initialAction,
 }) => {
   const [products, setProducts] = useState<any[]>([]);
   const [clients, setClients] = useState<Client3PL[]>([]);
@@ -50,6 +52,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [newThreshold, setNewThreshold] = useState('');
   const [newReorder, setNewReorder] = useState('');
   const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    if (initialAction === 'ADD_PRODUCT') setShowAddModal(true);
+  }, [initialAction]);
 
   useEffect(() => {
     loadProducts();
