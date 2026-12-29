@@ -46,15 +46,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [selectedReportId, setSelectedReportId] = useState(initialReportId);
   const [reportData, setReportData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [sku, setSku] = useState('');
+  const [appliedFilters, setAppliedFilters] = useState<{ startDate?: string; endDate?: string; sku?: string }>({});
+  const [filterError, setFilterError] = useState('');
 
   useEffect(() => {
     loadReport(selectedReportId);
-  }, [selectedReportId, currentUser.id, selectedStoreId]);
+  }, [selectedReportId, currentUser.id, selectedStoreId, appliedFilters]);
 
   const loadReport = async (id: string) => {
     setLoading(true);
     try {
-      const data = await api.getReport(id, { accountId: selectedStoreId });
+      const data = await api.getReport(id, { accountId: selectedStoreId, ...appliedFilters });
       setReportData(data);
     } catch (err) {
       console.error('Failed to run report:', err);
@@ -66,7 +71,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const exportCurrentReport = async () => {
     if (!reportData) return;
     try {
-      const blob = await api.exportReport(selectedReportId, { accountId: selectedStoreId });
+      const blob = await api.exportReport(selectedReportId, { accountId: selectedStoreId, ...appliedFilters });
       const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = objectUrl;
@@ -99,6 +104,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <span>Export {selectedReportId} CSV</span>
         </button>
       </div>
+
+      <section className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-2xs">
+        <label className="flex flex-col gap-1 text-[11px] font-semibold text-gray-600">From date
+          <input type="date" value={startDate} max={endDate || undefined} onChange={event => setStartDate(event.target.value)} className="h-8 rounded-md border border-gray-300 px-2 text-xs font-normal text-gray-800" />
+        </label>
+        <label className="flex flex-col gap-1 text-[11px] font-semibold text-gray-600">To date
+          <input type="date" value={endDate} min={startDate || undefined} onChange={event => setEndDate(event.target.value)} className="h-8 rounded-md border border-gray-300 px-2 text-xs font-normal text-gray-800" />
+        </label>
+        <label className="flex min-w-40 flex-col gap-1 text-[11px] font-semibold text-gray-600">SKU (optional)
+          <input type="search" value={sku} onChange={event => setSku(event.target.value)} placeholder="Filter by SKU" className="h-8 rounded-md border border-gray-300 px-2 text-xs font-normal text-gray-800" />
+        </label>
+        <button type="button" onClick={() => { if (startDate && endDate && endDate < startDate) { setFilterError('End date must be on or after start date.'); return; } setFilterError(''); setAppliedFilters({ startDate: startDate || undefined, endDate: endDate || undefined, sku: sku.trim() || undefined }); }} className="h-8 rounded-md bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700">Apply filters</button>
+        <button type="button" onClick={() => { setStartDate(''); setEndDate(''); setSku(''); setFilterError(''); setAppliedFilters({}); }} className="h-8 rounded-md border border-gray-300 px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50">Clear</button>
+        {filterError && <p role="alert" className="w-full text-xs text-rose-700">{filterError}</p>}
+      </section>
 
       {/* Report Selector Pills */}
       <div className="bg-white border border-gray-200 rounded-lg p-2.5 shadow-2xs">
