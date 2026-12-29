@@ -166,15 +166,15 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
 
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {[
-          { label: 'Add Product', tab: 'products', icon: Package },
-          { label: 'Create Purchase Order', tab: 'purchase-orders', icon: ClipboardList },
+          { label: 'Add Product', tab: 'products', action: 'ADD_PRODUCT', icon: Package },
+          { label: 'Create Purchase Order', tab: 'purchase-orders', action: 'CREATE_PURCHASE_ORDER', icon: ClipboardList },
           { label: 'Receive Stock', tab: 'purchase-orders', icon: ArrowDownToLine },
           { label: 'Fulfilment', tab: 'fulfilment', icon: Truck },
           { label: 'Create Invoice', tab: 'invoices', icon: CreditCard },
-          { label: 'Record Payment', tab: 'payments', icon: Wallet },
+          { label: 'Record Payment', tab: 'payments', action: 'RECORD_PAYMENT', icon: Wallet },
         ].map(action => {
           const Icon = action.icon;
-          return <button key={action.label} type="button" onClick={() => onNavigate(action.tab)}
+          return <button key={action.label} type="button" onClick={() => onNavigate(action.tab, action.action ? { quickAction: action.action } : undefined)}
             className="flex min-h-[62px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-left text-xs font-semibold text-slate-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50/40">
             <Icon className="h-4 w-4 shrink-0 text-indigo-600" />{action.label}
           </button>;
