@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, Boxes, Clock3, Download, Package, RefreshCw, ShoppingCart, Truck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Download, Package, RefreshCw } from 'lucide-react';
 import { api } from '../services/api';
 import { DashboardOperationsPanels } from './DashboardOperationsPanels';
 import { SystemConfig, User } from '../types';
@@ -118,12 +118,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     URL.revokeObjectURL(url);
   };
 
-  const cards = [
-    { label: 'Active Orders', value: count(orderKpis?.periodOrders), note: dateMode === 'CUSTOM' ? dateLabel : period + ' · excludes cancelled / void / refunded', icon: ShoppingCart, action: () => onNavigate('orders'), color: 'text-indigo-700 bg-indigo-50' },
-    { label: 'Open Orders', value: count(orderKpis?.pendingOrders), note: 'New through packed canonical statuses', icon: Clock3, action: () => onNavigate('orders', { status: 'PENDING_GROUP' }), color: 'text-amber-700 bg-amber-50' },
-    { label: 'Dispatched Orders', value: charts?.statusCounts ? count(dispatched) : '—', note: 'Shipped + delivered statuses', icon: Truck, action: () => onNavigate('orders', { status: 'Shipped' }), color: 'text-emerald-700 bg-emerald-50' },
-    { label: 'Available Units', value: count(available), note: 'Existing warehouse stock balance', icon: Boxes, action: () => onNavigate('inventory'), color: 'text-blue-700 bg-blue-50' },
-  ];
+
 
   return <div className="space-y-5">
     <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
