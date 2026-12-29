@@ -4,7 +4,7 @@ import {
   DollarSign, Package, RotateCcw, ShoppingBag, Truck, Users, Wallet
 } from 'lucide-react';
 import { api } from '../services/api';
-import { Invoice, ReturnOrder, Payment, Order, StockLedgerEntry } from '../types';
+import { Invoice, ReturnOrder, Payment, Order, StockLedgerEntry, StorageSnapshot } from '../types';
 
 interface DashboardOperationsPanelsProps {
   selectedStoreId: string;
@@ -41,6 +41,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
   const [payments, setPayments] = useState<Payment[]>([]);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [recentStockMovements, setRecentStockMovements] = useState<StockLedgerEntry[]>([]);
+  const [storageSnapshots, setStorageSnapshots] = useState<StorageSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -54,6 +55,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       api.getPayments(selectedStoreId),
       api.getOrders({ accountId: selectedStoreId, environment: 'PRODUCTION', limit: 5, offset: 0 }),
       api.getStockLedger(selectedStoreId, 'PRODUCTION'),
+      api.getStorageSnapshots(selectedStoreId),
     ]).then(results => {
       if (!active) return;
       const errors: string[] = [];
@@ -71,6 +73,8 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       if (results[4].status === 'fulfilled') {
         setRecentStockMovements([...(results[4].value.ledger || [])].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5));
       } else errors.push('Recent stock movements are unavailable.');
+      if (results[5].status === 'fulfilled') setStorageSnapshots(results[5].value.snapshots || []);
+      else errors.push('Storage occupancy data is unavailable.');
       setLoadError(errors.join(' '));
       setLoading(false);
     });
@@ -102,6 +106,15 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
   }, [charts, invoices, kpis, loading, orderKpis, returns]);
 
   const recentPaymentRows = [...payments].sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime()).slice(0, 5);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const overdueInvoices = invoices.filter(invoice => {
+    if (['PAID', 'VOID', 'DRAFT'].includes(invoice.status) || outstanding(invoice) <= 0) return false;
+    const dueDate = new Date(`${invoice.dueDate}T00:00:00`);
+    return invoice.status === 'OVERDUE' || (Number.isFinite(dueDate.getTime()) && dueDate < today);
+  }).sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()).slice(0, 5);
+  const latestStorageSnapshots = [...storageSnapshots].sort((a, b) => new Date(b.snapshotDate).getTime() - new Date(a.snapshotDate).getTime())
+    .filter((snapshot, index, rows) => rows.findIndex(item => item.clientId === snapshot.clientId) === index).slice(0, 5);
 
   return (
     <div className="space-y-4">
@@ -190,6 +203,52 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
                 </tr>)}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <div><h2 className="text-sm font-bold text-slate-900">Overdue Invoices</h2><p className="text-[11px] text-slate-500">Unpaid invoices past their due date</p></div>
+            <button type="button" onClick={() => onNavigate('invoices')} className="text-xs font-semibold text-indigo-700 hover:underline">View invoices</button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-2">Invoice</th><th className="px-4 py-2">Recipient</th><th className="px-4 py-2">Due Date</th><th className="px-4 py-2 text-right">Balance</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading && invoices.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">Loading invoices…</td></tr>
+                  : overdueInvoices.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">No overdue invoices found.</td></tr>
+                  : overdueInvoices.map(invoice => <tr key={invoice.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5 font-semibold text-slate-800">{invoice.invoiceNumber}</td>
+                    <td className="px-4 py-2.5 text-slate-700">{invoice.recipientName || '—'}</td>
+                    <td className="px-4 py-2.5 text-slate-500">{invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString('en-GB') : '—'}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-rose-700">{formatMoney(outstanding(invoice), invoice.currency || 'GBP')}</td>
+                  </tr>)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <div><h2 className="text-sm font-bold text-slate-900">Warehouse Storage Occupancy</h2><p className="text-[11px] text-slate-500">Latest recorded snapshot for each 3PL client</p></div>
+            <button type="button" onClick={() => onNavigate('storage')} className="text-xs font-semibold text-indigo-700 hover:underline">View storage</button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-2">Client</th><th className="px-4 py-2">Snapshot</th><th className="px-4 py-2">Pallets</th><th className="px-4 py-2">Shelves</th><th className="px-4 py-2">Bins</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading && storageSnapshots.length === 0 ? <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">Loading occupancy…</td></tr>
+                  : latestStorageSnapshots.length === 0 ? <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">No storage snapshots recorded.</td></tr>
+                  : latestStorageSnapshots.map(snapshot => <tr key={snapshot.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5 font-semibold text-slate-800">{snapshot.clientName || '—'}</td>
+                    <td className="px-4 py-2.5 text-slate-500">{snapshot.snapshotDate ? new Date(snapshot.snapshotDate).toLocaleDateString('en-GB') : '—'}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-slate-700">{formatCount(snapshot.occupiedPallets)}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-slate-700">{formatCount(snapshot.occupiedShelves)}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-slate-700">{formatCount(snapshot.occupiedBins)}</td>
+                  </tr>)}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
