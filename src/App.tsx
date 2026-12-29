@@ -27,7 +27,7 @@ import { api } from './services/api';
 import { supabase } from './lib/supabase';
 import { API_LOADING_EVENT } from './services/loadingEvents';
 import { useAuth } from './context/AuthContext';
-import { NavItem, User, SystemConfig, NotificationItem, Order, Product } from './types';
+import { NavItem, User, SystemConfig, NotificationItem, Order, Product, Supplier, Client3PL, Invoice } from './types';
 
 import { ShieldAlert, ArrowRight, CheckCircle, Search, ExternalLink, LoaderCircle } from 'lucide-react';
 
@@ -102,9 +102,8 @@ export default function App() {
     window.addEventListener('keydown', closeSearchOnEscape);
     return () => window.removeEventListener('keydown', closeSearchOnEscape);
   }, []);
-  const [searchResults, setSearchResults] = useState<{ orders: Order[]; products: Product[] }>({
-    orders: [],
-    products: [],
+  const [searchResults, setSearchResults] = useState<{ orders: Order[]; products: Product[]; suppliers: Supplier[]; clients: Client3PL[]; invoices: Invoice[] }>({
+    orders: [], products: [], suppliers: [], clients: [], invoices: [],
   });
   const [showNewAdjustmentModal, setShowNewAdjustmentModal] = useState(false);
   const [showNewOrderModal, setShowNewOrderModal] = useState(false);
@@ -254,30 +253,34 @@ export default function App() {
 
   useEffect(() => {
     if (!globalSearch.trim()) {
-      setSearchResults({ orders: [], products: [] });
+      setSearchResults({ orders: [], products: [], suppliers: [], clients: [], invoices: [] });
       return;
     }
 
     const timer = setTimeout(async () => {
       try {
-        const canViewOrders = permissions.includes('*') || permissions.includes('orders.view');
-        const canViewProducts = permissions.includes('*') || permissions.includes('products.view');
-        const [ordRes, prodRes] = await Promise.all([
-          canViewOrders ? api.getOrders({ search: globalSearch, accountId: selectedStoreId, environment: selectedEnvironment }) : Promise.resolve({ orders: [] }),
-          canViewProducts ? api.getProducts(selectedStoreId, selectedEnvironment) : Promise.resolve({ products: [] }),
+        const can = (permission: string) => permissions.includes('*') || permissions.includes(permission);
+        const [ordRes, prodRes, supplierRes, clientRes, invoiceRes] = await Promise.all([
+          can('orders.view') ? api.getOrders({ search: globalSearch, accountId: selectedStoreId, environment: selectedEnvironment, limit: 50, offset: 0 }) : Promise.resolve({ orders: [] }),
+          can('products.view') ? api.getProducts(selectedStoreId, selectedEnvironment) : Promise.resolve({ products: [] }),
+          can('purchasing.view') ? api.getSuppliers(selectedStoreId) : Promise.resolve({ suppliers: [] }),
+          can('fulfilment.view') ? api.get3PLClients(selectedStoreId) : Promise.resolve({ clients: [], rateCards: [] }),
+          can('finance.view') ? api.getInvoices(selectedStoreId) : Promise.resolve({ invoices: [] }),
         ]);
-        const s = globalSearch.toLowerCase();
-        const matchedProds = prodRes.products.filter(
-          (p) => p.sku.toLowerCase().includes(s) || p.name.toLowerCase().includes(s)
-        );
+        const s = globalSearch.trim().toLowerCase();
+        const matched = <T,>(items: T[], fields: (item: T) => string[]) =>
+          items.filter(item => fields(item).some(value => value.toLowerCase().includes(s))).slice(0, 5);
         setSearchResults({
           orders: ordRes.orders.slice(0, 5),
-          products: matchedProds.slice(0, 5),
+          products: matched(prodRes.products, p => [p.sku, p.name]),
+          suppliers: matched(supplierRes.suppliers, p => [p.name, p.code, p.contactName, p.email]),
+          clients: matched(clientRes.clients, p => [p.companyName, p.code, p.contactEmail, p.contactPhone]),
+          invoices: matched(invoiceRes.invoices, p => [p.invoiceNumber, p.recipientName, p.status]),
         });
       } catch (err) {
         console.error('Search error:', err);
       }
-    }, 250);
+    }, 300);
 
     return () => clearTimeout(timer);
   }, [globalSearch, permissions, selectedStoreId, selectedEnvironment]);
@@ -493,9 +496,36 @@ export default function App() {
                 </div>
               )}
             </div>
+
+            {([
+              { title: 'Suppliers', key: 'suppliers', rows: searchResults.suppliers, label: (x: Supplier) => x.name, detail: (x: Supplier) => x.code, tab: 'suppliers' as NavItem },
+              { title: '3PL Clients', key: 'clients', rows: searchResults.clients, label: (x: Client3PL) => x.companyName, detail: (x: Client3PL) => x.code, tab: '3pl-clients' as NavItem },
+              { title: 'Invoices', key: 'invoices', rows: searchResults.invoices, label: (x: Invoice) => x.invoiceNumber, detail: (x: Invoice) => x.recipientName, tab: 'invoices' as NavItem },
+            ]).map(group => (
+              <div key={group.key}>
+                <div className="font-semibold text-gray-500 uppercase tracking-wider text-[10px] mb-1.5">
+                  {group.title} ({group.rows.length})
+                </div>
+                {group.rows.length === 0 ? (
+                  <div className="text-gray-400 text-[11px] italic">No matching {group.title.toLowerCase()}</div>
+                ) : (
+                  <div className="divide-y divide-gray-100">
+                    {group.rows.map(item => (
+                      <div key={item.id} role="button" tabIndex={0}
+                        onClick={() => { handleNavigate(group.tab); setIsGlobalSearchOpen(false); }}
+                        onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleNavigate(group.tab); setIsGlobalSearchOpen(false); } }}
+                        className="py-2 px-2 hover:bg-indigo-50 rounded cursor-pointer flex items-center justify-between">
+                        <span className="font-semibold text-gray-800">{group.label(item as never)}</span>
+                        <span className="text-gray-500">{group.detail(item as never)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
           ) : (
-            <p className="px-2 py-4 text-center text-xs text-slate-500">Search orders, products, SKUs, or tracking numbers.</p>
+            <p className="px-2 py-4 text-center text-xs text-slate-500">Search orders, products, SKUs, tracking numbers, suppliers, clients, or invoices.</p>
           )}
         </div>
   ) : null;
