@@ -4,7 +4,7 @@ import {
   DollarSign, Package, RotateCcw, ShoppingBag, Truck, Users, Wallet
 } from 'lucide-react';
 import { api } from '../services/api';
-import { Invoice, ReturnOrder, Payment, Order } from '../types';
+import { Invoice, ReturnOrder, Payment, Order, StockLedgerEntry } from '../types';
 
 interface DashboardOperationsPanelsProps {
   selectedStoreId: string;
@@ -40,6 +40,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
   const [returns, setReturns] = useState<ReturnOrder[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
+  const [recentStockMovements, setRecentStockMovements] = useState<StockLedgerEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -52,6 +53,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       api.getReturns(selectedStoreId),
       api.getPayments(selectedStoreId),
       api.getOrders({ accountId: selectedStoreId, environment: 'PRODUCTION', limit: 5, offset: 0 }),
+      api.getStockLedger(selectedStoreId, 'PRODUCTION'),
     ]).then(results => {
       if (!active) return;
       const errors: string[] = [];
@@ -66,6 +68,9 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       else errors.push('Payments data is unavailable.');
       if (results[3].status === 'fulfilled') setRecentOrders(results[3].value.orders || []);
       else errors.push('Recent orders are unavailable.');
+      if (results[4].status === 'fulfilled') {
+        setRecentStockMovements([...(results[4].value.ledger || [])].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5));
+      } else errors.push('Recent stock movements are unavailable.');
       setLoadError(errors.join(' '));
       setLoading(false);
     });
@@ -161,6 +166,30 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
               </tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+          <div><h2 className="text-sm font-bold text-slate-900">Recent Stock Movements</h2><p className="text-[11px] text-slate-500">Latest entries from the existing append-only stock ledger</p></div>
+          <button type="button" onClick={() => onNavigate('inventory')} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline">View inventory <ArrowUpRight className="h-3.5 w-3.5" /></button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-2">Date</th><th className="px-4 py-2">SKU</th><th className="px-4 py-2">Product</th><th className="px-4 py-2">Movement</th><th className="px-4 py-2">Source</th><th className="px-4 py-2">Location</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading && recentStockMovements.length === 0 ? <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">Loading stock movements…</td></tr>
+                : recentStockMovements.length === 0 ? <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">No stock movements recorded.</td></tr>
+                : recentStockMovements.map(movement => <tr key={movement.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-2.5 text-slate-500">{movement.createdAt ? new Date(movement.createdAt).toLocaleString('en-GB') : '—'}</td>
+                  <td className="px-4 py-2.5 font-mono font-semibold text-slate-800">{movement.sku || '—'}</td>
+                  <td className="px-4 py-2.5 text-slate-700">{movement.productName || '—'}</td>
+                  <td className="px-4 py-2.5 font-semibold tabular-nums"><span className={movement.qtyDelta > 0 ? 'text-emerald-700' : movement.qtyDelta < 0 ? 'text-rose-700' : 'text-slate-600'}>{movement.qtyDelta > 0 ? '+' : ''}{movement.qtyDelta}</span> <span className="font-normal text-slate-500">({movement.state})</span></td>
+                  <td className="px-4 py-2.5 text-slate-600">{movement.sourceType || '—'}</td>
+                  <td className="px-4 py-2.5 text-slate-600">{movement.locationCode || '—'}</td>
+                </tr>)}
+            </tbody>
+          </table>
         </div>
       </section>
 
