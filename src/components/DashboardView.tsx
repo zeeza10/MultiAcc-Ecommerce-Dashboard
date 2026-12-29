@@ -66,10 +66,22 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     ]).then(results => {
       if (!active) return;
       const errors: string[] = [];
-      if (results[0].status === 'fulfilled') setOrderKpis(results[0].value?.orderKpis || null); else errors.push('Order summary unavailable.');
-      if (results[1].status === 'fulfilled') setKpis(results[1].value?.kpis || null); else errors.push('Inventory summary unavailable.');
-      if (results[2].status === 'fulfilled') setCharts(results[2].value || null); else errors.push('Chart data unavailable.');
-      if (results[3].status === 'fulfilled') setExceptions((results[3].value?.exceptions || []).filter((item: any) => item.status === 'PENDING')); else setExceptions([]);
+      if (results[0].status === 'fulfilled') setOrderKpis(results[0].value?.orderKpis || null); else {
+        console.error('[Dashboard] Order KPI request failed:', results[0].reason);
+        errors.push('Order summary unavailable.');
+      }
+      if (results[1].status === 'fulfilled') setKpis(results[1].value?.kpis || null); else {
+        console.error('[Dashboard] Inventory KPI request failed:', results[1].reason);
+        errors.push('Inventory summary unavailable.');
+      }
+      if (results[2].status === 'fulfilled') setCharts(results[2].value || null); else {
+        console.error('[Dashboard] Charts request failed:', results[2].reason);
+        errors.push('Chart data unavailable.');
+      }
+      if (results[3].status === 'fulfilled') setExceptions((results[3].value?.exceptions || []).filter((item: any) => item.status === 'PENDING')); else {
+        console.error('[Dashboard] Exception queue request failed:', results[3].reason);
+        setExceptions([]);
+      }
       setError(errors.join(' '));
       setLoading(false);
     });
