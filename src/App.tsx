@@ -652,6 +652,7 @@ export default function App() {
               selectedStoreId={selectedStoreId}
               selectedEnvironment={selectedEnvironment}
               initialFilter={tabFilterState}
+              initialAction={tabFilterState?.quickAction}
             />
           )}
 
@@ -681,6 +682,7 @@ export default function App() {
               currentUser={currentUser}
               config={config}
               selectedStoreId={selectedStoreId}
+              initialAction={tabFilterState?.quickAction}
               defaultSubTab={
                 activeTab === 'returns'
                   ? 'RETURNS'
@@ -745,6 +747,7 @@ export default function App() {
               currentUser={currentUser}
               config={config}
               selectedStoreId={selectedStoreId}
+              initialAction={tabFilterState?.quickAction}
               defaultTab={
                 activeTab === 'payments'
                   ? 'PAYMENTS'
