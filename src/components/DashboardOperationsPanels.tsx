@@ -58,7 +58,10 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       if (results[0].status === 'fulfilled') setInvoices(results[0].value.invoices || []);
       else errors.push('Finance data is unavailable.');
       if (results[1].status === 'fulfilled') setReturns(results[1].value.returns || []);
-      else errors.push('Returns data is unavailable.');
+      else {
+        console.error('[Dashboard] Returns request failed:', results[1].reason);
+        errors.push('Returns data is unavailable.');
+      }
       if (results[2].status === 'fulfilled') setPayments(results[2].value.payments || []);
       else errors.push('Payments data is unavailable.');
       if (results[3].status === 'fulfilled') setRecentOrders(results[3].value.orders || []);
