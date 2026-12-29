@@ -4,7 +4,19 @@ import {
   DollarSign, Package, RotateCcw, ShoppingBag, Truck, Users, Wallet
 } from 'lucide-react';
 import { api } from '../services/api';
-import { Invoice, ReturnOrder, Payment, Order, StockLedgerEntry, StorageSnapshot } from '../types';
+import { Invoice, ReturnOrder, Payment, Order, StockLedgerEntry } from '../types';
+
+// Shape returned by the existing GET /3pl/storage-snapshots API.
+interface StorageSnapshot {
+  id: string;
+  clientId: string;
+  clientName: string;
+  snapshotDate: string;
+  occupiedPallets: number;
+  occupiedShelves: number;
+  occupiedBins: number;
+  estimatedCostMinor: number;
+}
 
 interface DashboardOperationsPanelsProps {
   selectedStoreId: string;
