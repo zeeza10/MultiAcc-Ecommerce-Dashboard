@@ -67,32 +67,46 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       auth.repositoryContext.supabase.from('orders')
         .select('status,total_minor,currency,created_at', { count: 'exact' })
         .gte('created_at', start.toISOString())
-
         .order('created_at', { ascending: false })
-        .range(0, 999),
+        .range(0, 499),
     );
 
     const [allTimeResult, firstPage] = await Promise.all([allTimeCountQuery, firstPeriodPageQuery]);
-    if (allTimeResult.error || firstPage.error) throw new Error('Order KPI source records could not be loaded.');
+    if (allTimeResult.error || firstPage.error) {
+      console.error('Dashboard order KPI query failed:', {
+        allTimeCountError: allTimeResult.error?.message || null,
+        firstPageError: firstPage.error?.message || null,
+        organizationId: auth.organizationId,
+        dataEnvironment,
+      });
+      throw new Error('Order KPI source records could not be loaded.');
+    }
 
+    // Read the selected period in bounded pages. Large accounts can have thousands
+    // of orders in a date range; fetching every remaining page concurrently can
+    // overload the database connection and make the whole summary unavailable.
     const periodCount = firstPage.count ?? (firstPage.data || []).length;
-    const remainingPageCount = Math.ceil(Math.max(0, periodCount - 1000) / 1000);
-    const remainingPages = await Promise.all(Array.from({ length: remainingPageCount }, (_, pageIndex) => {
-      const from = (pageIndex + 1) * 1000;
-      return applyPeriodScope(
+    const pageSize = 500;
+    const orders = [...(firstPage.data || [])];
+    for (let from = pageSize; from < periodCount; from += pageSize) {
+      const page = await applyPeriodScope(
         auth.repositoryContext.supabase.from('orders')
           .select('status,total_minor,currency,created_at')
           .gte('created_at', start.toISOString())
           .order('created_at', { ascending: false })
-          .range(from, from + 999),
+          .range(from, Math.min(from + pageSize - 1, periodCount - 1)),
       );
-    }));
-    if (remainingPages.some(result => result.error)) throw new Error('Order KPI pages could not be loaded.');
-
-    const orders = [
-      ...(firstPage.data || []),
-      ...remainingPages.flatMap(result => result.data || []),
-    ];
+      if (page.error) {
+        console.error('Dashboard order KPI page failed:', {
+          pageFrom: from,
+          pageError: page.error.message,
+          organizationId: auth.organizationId,
+          dataEnvironment,
+        });
+        throw new Error('Order KPI pages could not be loaded.');
+      }
+      orders.push(...(page.data || []));
+    }
     const activeOrders = orders.filter(row => !['CANCELLED', 'VOID', 'REFUNDED'].includes(String(row.status).toUpperCase()));
     const pendingOrders = orders.filter(row => ['NEW', 'PENDING', 'CONFIRMED', 'ALLOCATED', 'PICKED', 'PACKED'].includes(String(row.status).toUpperCase()));
     const currencyCounts = new Map<string, number>();
