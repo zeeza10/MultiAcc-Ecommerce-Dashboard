@@ -53,14 +53,32 @@ export class SupabaseReturnRepository {
       if (accountOrderIds.length === 0) return [];
     }
 
-    const returns = await readAll<ReturnRow>((from, to) => {
-      let query = this.context.supabase
-      .from('returns')
-      .select('id,return_number,order_id,reason_code,status,refund_amount_minor,refund_status,created_at,inspected_at')
-      .eq('organization_id', this.context.organizationId);
-      if (scopedOrderIds) query = query.in('order_id', scopedOrderIds);
-      return query.order('created_at', { ascending: false }).range(from, to);
-    });
+    const returnSelect = 'id,return_number,order_id,reason_code,status,refund_amount_minor,refund_status,created_at,inspected_at';
+    let returns: ReturnRow[] = [];
+    if (scopedOrderIds) {
+      // Avoid sending thousands of order IDs in one PostgREST IN filter. Large
+      // seller accounts can exceed URL/request limits even when the records exist.
+      const orderIdBatchSize = 400;
+      for (let offset = 0; offset < scopedOrderIds.length; offset += orderIdBatchSize) {
+        const orderIdBatch = scopedOrderIds.slice(offset, offset + orderIdBatchSize);
+        const batchReturns = await readAll<ReturnRow>((from, to) => this.context.supabase
+          .from('returns')
+          .select(returnSelect)
+          .eq('organization_id', this.context.organizationId)
+          .in('order_id', orderIdBatch)
+          .order('created_at', { ascending: false })
+          .range(from, to));
+        returns.push(...batchReturns);
+      }
+      returns.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    } else {
+      returns = await readAll<ReturnRow>((from, to) => this.context.supabase
+        .from('returns')
+        .select(returnSelect)
+        .eq('organization_id', this.context.organizationId)
+        .order('created_at', { ascending: false })
+        .range(from, to));
+    }
     if (returns.length === 0) return [];
 
     const returnIds = returns.map(row => row.id);
