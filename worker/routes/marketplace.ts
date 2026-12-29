@@ -1442,7 +1442,12 @@ export async function handleMarketplaceRoute(path: string, request: Request, aut
         return query.order('started_at', { ascending: false }).limit(10);
       })(),
     ]);
-    if (accountsResult.error || syncResult.error) throw new Error('Marketplace account data could not be loaded.');
+    // Seller accounts are the primary resource for the navbar and account selector.
+    // A failed optional sync-history query must not hide otherwise valid seller accounts.
+    if (accountsResult.error) throw new Error('Marketplace account data could not be loaded.');
+    if (syncResult.error) {
+      console.error('Marketplace sync history could not be loaded:', syncResult.error.message);
+    }
     const configured = new Set<string>();
     if (env.SUPABASE_SECRET_KEY && env.EBAY_TOKEN_ENCRYPTION_KEY) {
       const admin = createServiceClient(env);
@@ -1463,7 +1468,7 @@ export async function handleMarketplaceRoute(path: string, request: Request, aut
         tokenExpiresAt: row.token_expires_at || '', autoSyncIntervalMinutes: row.auto_sync_interval_minutes,
         isDemo: row.is_demo,
       })),
-      recentSyncs: (syncResult.data || []).map(row => ({ id: row.id, accountId: row.marketplace_account_id, startedAt: row.started_at, completedAt: row.completed_at || '', status: row.status, ordersFetched: row.orders_fetched, ordersImported: row.orders_imported, ordersSkippedDuplicate: row.orders_skipped_duplicate, exceptionsRaised: row.exceptions_raised, logMessage: row.log_message || '' })),
+      recentSyncs: (syncResult.error ? [] : (syncResult.data || [])).map(row => ({ id: row.id, accountId: row.marketplace_account_id, startedAt: row.started_at, completedAt: row.completed_at || '', status: row.status, ordersFetched: row.orders_fetched, ordersImported: row.orders_imported, ordersSkippedDuplicate: row.orders_skipped_duplicate, exceptionsRaised: row.exceptions_raised, logMessage: row.log_message || '' })),
     });
   }
 
