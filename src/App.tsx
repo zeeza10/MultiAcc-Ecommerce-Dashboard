@@ -433,7 +433,8 @@ export default function App() {
 
   const activeTabPermission = requiredPermissionByTab[activeTab];
   const isEmployeeAccessAdmin = activeTab !== 'employee-access' || currentUser.role === 'SUPER_ADMIN';
-  const canAccessActiveTab = isEmployeeAccessAdmin && (
+  const isSettingsAdmin = activeTab !== 'settings' || currentUser.role === 'SUPER_ADMIN';
+  const canAccessActiveTab = isEmployeeAccessAdmin && isSettingsAdmin && (
     permissions.includes('*')
     || (activeTabPermission ? permissions.includes(activeTabPermission) : false)
   );
