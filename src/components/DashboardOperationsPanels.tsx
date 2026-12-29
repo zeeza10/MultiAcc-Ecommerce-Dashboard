@@ -92,7 +92,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       { label: 'Supplier Payables', value: loading ? '…' : formatMoney(outstandingTotal(supplierPayables), currency), note: 'Unpaid supplier invoices', icon: ArrowDownToLine, color: 'text-violet-700 bg-violet-50', tab: 'invoices' },
       { label: 'Client Receivables', value: loading ? '…' : formatMoney(outstandingTotal(clientReceivables), currency), note: 'Outstanding client invoices', icon: Users, color: 'text-cyan-700 bg-cyan-50', tab: 'invoices' },
       { label: 'Storage Revenue', value: loading ? '…' : formatMoney(storageInvoices.reduce((sum, invoice) => sum + Number(invoice.totalMinor || 0), 0), currency), note: 'Recorded storage invoices', icon: DollarSign, color: 'text-teal-700 bg-teal-50', tab: 'storage' },
-      { label: 'Outstanding Payments', value: loading ? '…' : formatMoney(outstandingTotal(openInvoices), currency), note: 'All open issued invoices', icon: Wallet, color: 'text-pink-700 bg-pink-50', tab: 'payments' },
+      { label: 'Outstanding Payments', value: loading ? '…' : formatMoney(outstandingTotal(openInvoices), currency), note: 'All open issued invoices', icon: Wallet, color: 'text-pink-700 bg-pink-50', tab: 'invoices' },
     ];
   }, [charts, invoices, kpis, loading, orderKpis, returns]);
 
