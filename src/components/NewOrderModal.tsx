@@ -198,7 +198,8 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                 const product = products.find((p) => p.id === l.productId);
                 const matches = products.filter((p) => (p.sku + ' ' + p.name).toLowerCase().includes(productSearch.trim().toLowerCase()));
                 const lineRevenue = l.quantity * l.unitPriceMinor;
-                const lineCost = l.quantity * (product?.costPriceMinor ?? 0);
+                const hasProductCost = product?.costPriceMinor != null && Number.isFinite(Number(product.costPriceMinor));
+                const lineCost = hasProductCost ? l.quantity * Number(product?.costPriceMinor) : null;
                 return (
                   <div key={idx} className="rounded border border-gray-200 p-2 space-y-2">
                     <div className="flex items-center gap-2">
@@ -231,8 +232,8 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                     </div>
                     <div className="flex flex-wrap justify-between gap-2 text-[11px] text-gray-600">
                       <span>Line revenue: £{(lineRevenue / 100).toFixed(2)}</span>
-                      <span>Product cost: £{(lineCost / 100).toFixed(2)}</span>
-                      <span className={lineRevenue - lineCost >= 0 ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>Gross profit: £{((lineRevenue - lineCost) / 100).toFixed(2)}</span>
+                      <span>Product cost: {lineCost == null ? 'Unavailable' : `£${(lineCost / 100).toFixed(2)}`}</span>
+                      <span className={lineCost == null ? 'font-semibold text-slate-500' : lineRevenue - lineCost >= 0 ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>Gross profit: {lineCost == null ? 'Unavailable' : `£${((lineRevenue - lineCost) / 100).toFixed(2)}`}</span>
                     </div>
                   </div>
                 );
