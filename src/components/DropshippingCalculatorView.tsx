@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Calculator,
   DollarSign,
@@ -45,29 +45,38 @@ export const DropshippingCalculatorView: React.FC<DropshippingCalculatorViewProp
   const [otherCosts, setOtherCosts] = useState('0.00');
 
   const [saveSuccessMessage, setSaveSuccessMessage] = useState<string | null>(null);
+  const loadRequestSequence = useRef(0);
 
   const currencySymbol = currency === 'GBP' ? '£' : currency === 'USD' ? '$' : '€';
 
   useEffect(() => {
-    loadData();
+    void loadData();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
   }, [currentUser.id, selectedStoreId]);
 
   const loadData = async () => {
+    const requestId = ++loadRequestSequence.current;
     setLoading(true);
+    setProducts([]);
+    setSavedSimulations([]);
     try {
       const [prodRes, calcRes, configRes] = await Promise.all([
         api.getProducts(selectedStoreId),
         api.getDropshippingCalculations(selectedStoreId),
         api.getConfig(),
       ]);
+      if (requestId !== loadRequestSequence.current) return;
       setProducts(prodRes.products || []);
       setSavedSimulations(calcRes.calculations || []);
       const baseCurrency = String(configRes.config?.baseCurrency || 'GBP').toUpperCase();
       if (baseCurrency === 'GBP' || baseCurrency === 'USD' || baseCurrency === 'EUR') setCurrency(baseCurrency);
     } catch (err) {
+      if (requestId !== loadRequestSequence.current) return;
       console.error('Failed to load dropshipping calculator initial data:', err);
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestSequence.current) setLoading(false);
     }
   };
 
