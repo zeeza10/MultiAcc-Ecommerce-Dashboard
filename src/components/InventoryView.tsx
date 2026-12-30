@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Layers,
   History,
@@ -48,18 +48,24 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
+  const inventoryRequestSequence = useRef(0);
 
   useEffect(() => {
-    loadInventoryData();
+    void loadInventoryData();
+    return () => {
+      inventoryRequestSequence.current += 1;
+    };
   }, [currentUser.id, selectedStoreId, selectedEnvironment]);
 
   const loadInventoryData = async () => {
+    const requestId = ++inventoryRequestSequence.current;
     setLoading(true);
     setLoadError('');
     setBalances([]);
     setPhysicalBalances([]);
     setProducts([]);
     setLedger([]);
+    setClients([]);
     try {
       const physicalBalancesRequest = api.getBalances('ALL', selectedEnvironment);
       const selectedBalancesRequest = selectedStoreId === 'ALL'
@@ -72,6 +78,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         api.get3PLClients(selectedStoreId),
         api.getProducts(selectedStoreId, selectedEnvironment),
       ]);
+      if (requestId !== inventoryRequestSequence.current) return;
       const failures: string[] = [];
       if (balRes.status === 'fulfilled') setBalances(balRes.value.balances || []);
       else failures.push('Selected-seller inventory balances could not be loaded.');
@@ -85,9 +92,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       else failures.push('Production Product/SKU catalog could not be loaded.');
       if (failures.length) setLoadError(failures.join(' '));
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Inventory data could not be loaded.');
+      if (requestId === inventoryRequestSequence.current) {
+        setLoadError(err instanceof Error ? err.message : 'Inventory data could not be loaded.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === inventoryRequestSequence.current) setLoading(false);
     }
   };
 
