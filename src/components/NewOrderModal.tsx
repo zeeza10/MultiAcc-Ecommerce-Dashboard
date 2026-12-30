@@ -28,7 +28,8 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
   const [street, setStreet] = useState('');
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
-  const [lines, setLines] = useState<{ productId: string; quantity: number }[]>([]);
+  const [lines, setLines] = useState<{ productId: string; quantity: number; unitPriceMinor: number }[]>([]);
+  const [productSearch, setProductSearch] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -44,7 +45,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
       const res = await api.getProducts(selectedStoreId, selectedEnvironment);
       setProducts(res.products);
       if (res.products.length > 0 && lines.length === 0) {
-        setLines([{ productId: res.products[0].id, quantity: 1 }]);
+        setLines([{ productId: res.products[0].id, quantity: 1, unitPriceMinor: res.products[0].sellingPriceMinor }]);
       }
     } catch (err) {
       console.error(err);
@@ -55,7 +56,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
 
   const handleAddLine = () => {
     if (products.length > 0) {
-      setLines([...lines, { productId: products[0].id, quantity: 1 }]);
+      setLines([...lines, { productId: products[0].id, quantity: 1, unitPriceMinor: products[0].sellingPriceMinor }]);
     }
   };
 
@@ -75,15 +76,13 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
     }
 
     try {
+      if (lines.some((line) => !products.some((product) => product.id === line.productId))) throw new Error('One or more selected products are unavailable. Refresh the product list and try again.');
       const payloadLines = lines.map((l) => {
         const prod = products.find((p) => p.id === l.productId);
-        return {
-          productId: l.productId,
-          sku: prod?.sku || 'SKU',
-          productName: prod?.name || 'Product',
-          quantity: l.quantity,
-          unitPriceMinor: prod?.sellingPriceMinor || 2000,
-        };
+        if (!prod) throw new Error('A selected product is no longer available. Please refresh products and try again.');
+        if (!Number.isInteger(l.quantity) || l.quantity < 1) throw new Error('Each item quantity must be at least 1.');
+        if (!Number.isInteger(l.unitPriceMinor) || l.unitPriceMinor < 0) throw new Error('Enter a valid selling price for every item.');
+        return { productId: prod.id, sku: prod.sku, productName: prod.name, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor };
       });
 
       await api.createOrder({
@@ -187,48 +186,58 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
               </button>
             </div>
 
+            <input
+              type="search"
+              value={productSearch}
+              onChange={(e) => setProductSearch(e.target.value)}
+              placeholder="Search products by SKU or title…"
+              className="mb-2 w-full rounded border border-gray-300 p-2"
+            />
             <div className="space-y-2">
-              {lines.map((l, idx) => (
-                <div key={idx} className="flex items-center space-x-2">
-                  <select
-                    value={l.productId}
-                    onChange={(e) => {
-                      const updated = [...lines];
-                      updated[idx].productId = e.target.value;
-                      setLines(updated);
-                    }}
-                    className="flex-1 border border-gray-300 rounded p-1.5 bg-white"
-                  >
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.sku} — {p.name} (£{(p.sellingPriceMinor / 100).toFixed(2)})
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    type="number"
-                    min="1"
-                    value={l.quantity}
-                    onChange={(e) => {
-                      const updated = [...lines];
-                      updated[idx].quantity = parseInt(e.target.value, 10) || 1;
-                      setLines(updated);
-                    }}
-                    className="w-16 border border-gray-300 rounded p-1.5 text-center font-bold"
-                  />
-
-                  {lines.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveLine(idx)}
-                      className="p-1.5 text-rose-500 hover:text-rose-700"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
+              {lines.map((l, idx) => {
+                const product = products.find((p) => p.id === l.productId);
+                const matches = products.filter((p) => (p.sku + ' ' + p.name).toLowerCase().includes(productSearch.trim().toLowerCase()));
+                const lineRevenue = l.quantity * l.unitPriceMinor;
+                const lineCost = l.quantity * (product?.costPriceMinor ?? 0);
+                return (
+                  <div key={idx} className="rounded border border-gray-200 p-2 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={l.productId}
+                        onChange={(e) => {
+                          const selected = products.find((p) => p.id === e.target.value);
+                          setLines(lines.map((line, index) => index === idx ? { ...line, productId: e.target.value, unitPriceMinor: selected?.sellingPriceMinor ?? 0 } : line));
+                        }}
+                        className="min-w-0 flex-1 rounded border border-gray-300 bg-white p-1.5"
+                        required
+                      >
+                        {matches.map((p) => <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>)}
+                        {product && !matches.some((p) => p.id === product.id) && <option value={product.id}>{product.sku} — {product.name}</option>}
+                      </select>
+                      <input type="number" min="1" step="1" value={l.quantity} aria-label="Quantity"
+                        onChange={(e) => setLines(lines.map((line, index) => index === idx ? { ...line, quantity: Number(e.target.value) } : line))}
+                        className="w-16 rounded border border-gray-300 p-1.5 text-center font-bold" />
+                      {lines.length > 1 && <button type="button" onClick={() => handleRemoveLine(idx)} className="p-1.5 text-rose-500 hover:text-rose-700" aria-label="Remove item"><Trash2 className="h-4 w-4" /></button>}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="text-gray-600">Unit selling price (£)
+                        <input type="number" min="0" step="0.01" value={(l.unitPriceMinor / 100).toFixed(2)}
+                          onChange={(e) => setLines(lines.map((line, index) => index === idx ? { ...line, unitPriceMinor: Math.round(Number(e.target.value) * 100) } : line))}
+                          className="mt-1 w-full rounded border border-gray-300 p-1.5" />
+                      </label>
+                      <div className="text-gray-600">Available stock
+                        <div className="mt-1 rounded bg-slate-50 p-1.5 font-semibold">{product && 'stockAvailable' in product ? Number((product as Product & { stockAvailable?: number }).stockAvailable ?? 0).toLocaleString('en-GB') : 'Not provided'}</div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap justify-between gap-2 text-[11px] text-gray-600">
+                      <span>Line revenue: £{(lineRevenue / 100).toFixed(2)}</span>
+                      <span>Product cost: £{(lineCost / 100).toFixed(2)}</span>
+                      <span className={lineRevenue - lineCost >= 0 ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>Gross profit: £{((lineRevenue - lineCost) / 100).toFixed(2)}</span>
+                    </div>
+                  </div>
+                );
+              })}
+              {products.length === 0 && <p className="rounded bg-amber-50 p-2 text-amber-800">No products are available for this account. No placeholder product will be used.</p>}
             </div>
           </div>
 
@@ -242,7 +251,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || products.length === 0 || lines.length === 0}
               className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded text-xs shadow-2xs disabled:opacity-50"
             >
               {submitting ? 'Creating...' : 'Place Direct Order'}
