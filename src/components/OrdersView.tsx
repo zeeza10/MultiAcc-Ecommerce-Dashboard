@@ -296,6 +296,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
+            aria-label="Search orders"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { setPage(0); void loadOrders(0); } }}
@@ -336,10 +337,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           </select>
 
           <button
+            type="button"
             onClick={() => { setPage(0); void loadOrders(0); }}
-            className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md font-medium"
+            disabled={loading}
+            aria-label={loading ? "Applying order filters" : "Apply order filters"}
+            className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md font-medium disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Filter
+            {loading ? 'Loading...' : 'Apply Filters'}
           </button>
         </div>
       </div>
