@@ -46,6 +46,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [receiveInputs, setReceiveInputs] = useState<Record<string, { received: number; damaged: number }>>({});
   const [discrepancyNote, setDiscrepancyNote] = useState('');
   const [receiptRequestId, setReceiptRequestId] = useState('');
+  const [savingReceipt, setSavingReceipt] = useState(false);
   const [showPoForm, setShowPoForm] = useState(false);
   const [poSupplierId, setPoSupplierId] = useState('');
   const [poExpectedDate, setPoExpectedDate] = useState('');
@@ -208,7 +209,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   };
 
   const handleConfirmReceipt = async () => {
-    if (!selectedPo) return;
+    if (!selectedPo || savingReceipt) return;
 
     const items = (selectedPo.lines || []).map((l) => ({
       productId: l.productId,
@@ -217,13 +218,16 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       damagedQty: receiveInputs[l.productId]?.damaged || 0,
     }));
 
+    setSavingReceipt(true);
     try {
       await api.receivePO(selectedPo.id, items, discrepancyNote, receiptRequestId);
       setSelectedPo(null);
       setReceiptRequestId('');
-      loadData();
+      await loadData();
     } catch (err: any) {
       alert(err.message || 'Receipt recording failed');
+    } finally {
+      setSavingReceipt(false);
     }
   };
 
@@ -945,20 +949,21 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             <div className="flex justify-end space-x-2 pt-2 border-t border-gray-200">
               <button
                 onClick={() => setSelectedPo(null)}
-                className="px-3 py-1.5 bg-gray-100 text-gray-700 font-medium rounded text-xs"
+                disabled={savingReceipt}
+                className="px-3 py-1.5 bg-gray-100 text-gray-700 font-medium rounded text-xs disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmReceipt}
-                disabled={(selectedPo.lines || []).some(line => {
+                disabled={savingReceipt || (selectedPo.lines || []).some(line => {
                   const input = receiveInputs[line.productId] || { received: 0, damaged: 0 };
                   const remaining = Math.max(0, line.orderedQty - line.receivedQty);
                   return input.received < 0 || input.damaged < 0 || input.received + input.damaged > remaining;
                 })}
                 className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded text-xs shadow-2xs disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Post Goods Receipt to Ledger
+                {savingReceipt ? 'Posting Receipt...' : 'Post Goods Receipt to Ledger'}
               </button>
             </div>
           </div>
