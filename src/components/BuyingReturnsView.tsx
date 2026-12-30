@@ -267,7 +267,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     phone: string;
     address: string;
     orderCount: number;
-    totalSpendMinor: number;
+    spendByCurrency: Record<string, number>;
     recentOrderDate: string;
     recentStatus: string;
   }>();
@@ -289,13 +289,14 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
         phone: (o as any).customerPhone || '—',
         address: addressStr,
         orderCount: 1,
-        totalSpendMinor: o.totalMinor || 0,
+        spendByCurrency: { [o.currency || config.baseCurrency]: o.totalMinor || 0 },
         recentOrderDate: o.createdAt,
         recentStatus: o.status,
       });
     } else {
       existing.orderCount += 1;
-      existing.totalSpendMinor += o.totalMinor || 0;
+      const orderCurrency = o.currency || config.baseCurrency;
+      existing.spendByCurrency[orderCurrency] = (existing.spendByCurrency[orderCurrency] || 0) + (o.totalMinor || 0);
       if (new Date(o.createdAt) > new Date(existing.recentOrderDate)) {
         existing.recentOrderDate = o.createdAt;
         existing.recentStatus = o.status;
@@ -319,7 +320,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const supplierReportColumns = [{ key: 'name', label: 'Supplier Name' }, { key: 'code', label: 'Supplier Code' }, { key: 'contact', label: 'Contact Person' }, { key: 'email', label: 'Email' }, { key: 'phone', label: 'Phone' }, { key: 'terms', label: 'Payment Terms (Days)' }, { key: 'currency', label: 'Currency' }, { key: 'leadTime', label: 'Lead Time (Days)' }];
   const supplierReportRows = suppliers.map(s => ({ name: s.name, code: s.code, contact: s.contactName || '', email: s.email || '', phone: s.phone || '', terms: s.paymentTermsDays, currency: s.currency, leadTime: s.leadTimeDays }));
   const customerReportColumns = [{ key: 'name', label: 'Customer Name' }, { key: 'email', label: 'Email' }, { key: 'phone', label: 'Phone' }, { key: 'address', label: 'Shipping Address' }, { key: 'orders', label: 'Orders Placed' }, { key: 'spend', label: 'Lifetime Spend' }, { key: 'recent', label: 'Recent Activity' }];
-  const customerReportRows = customerList.map(c => ({ name: c.name, email: c.email, phone: c.phone, address: c.address, orders: c.orderCount, spend: formatMoney(c.totalSpendMinor, config.baseCurrency), recent: c.recentOrderDate + ' (' + c.recentStatus + ')' }));
+  const customerReportRows = customerList.map(c => ({ name: c.name, email: c.email, phone: c.phone, address: c.address, orders: c.orderCount, spend: Object.entries(c.spendByCurrency).map(([currency, minor]) => formatMoney(minor, currency)).join(' + '), recent: c.recentOrderDate + ' (' + c.recentStatus + ')' }));
 
   const poCurrency = suppliers.find(supplier => supplier.id === poSupplierId)?.currency || config.baseCurrency;
   const poSubtotalMinor = poLines.reduce((sum, line) =>
@@ -820,7 +821,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-right font-bold text-gray-900">
-                        {formatMoney(c.totalSpendMinor, config.baseCurrency)}
+                        {Object.entries(c.spendByCurrency).map(([currency, minor]) => formatMoney(minor, currency)).join(' + ')}
                       </td>
                       <td className="py-2.5 px-3 text-gray-500 font-mono text-[11px]">
                         {c.recentOrderDate.split('T')[0]} ({c.recentStatus})
