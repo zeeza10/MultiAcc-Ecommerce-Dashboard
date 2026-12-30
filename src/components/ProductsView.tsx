@@ -95,7 +95,13 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     const price = Number.parseFloat(newPrice);
     const threshold = Number.parseInt(newThreshold, 10);
     const reorder = Number.parseInt(newReorder, 10);
-    const physicalValues = [newWeightKg, newLengthCm, newWidthCm, newHeightCm].filter(value => value.trim() !== '').map(Number);
+    const dimensionValues = [newLengthCm, newWidthCm, newHeightCm];
+    const enteredDimensions = dimensionValues.filter(value => value.trim() !== '').length;
+    if (enteredDimensions > 0 && enteredDimensions < 3) {
+      setFormError('Enter length, width and height together, or leave all three blank.');
+      return;
+    }
+    const physicalValues = [newWeightKg, ...dimensionValues].filter(value => value.trim() !== '').map(Number);
     if (physicalValues.some(value => !Number.isFinite(value) || value < 0)) {
       setFormError('Weight and dimensions must be valid non-negative numbers.');
       return;
@@ -112,10 +118,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         name: newName.trim(),
         barcode: newBarcode.trim() || undefined,
         weightKg: newWeightKg.trim() ? Number(newWeightKg) : undefined,
-        dimensions: [newLengthCm, newWidthCm, newHeightCm].some(value => value.trim() !== '') ? {
-          lengthCm: newLengthCm.trim() ? Number(newLengthCm) : 0,
-          widthCm: newWidthCm.trim() ? Number(newWidthCm) : 0,
-          heightCm: newHeightCm.trim() ? Number(newHeightCm) : 0,
+        dimensions: enteredDimensions === 3 ? {
+          lengthCm: Number(newLengthCm),
+          widthCm: Number(newWidthCm),
+          heightCm: Number(newHeightCm),
         } : undefined,
         category: newCategory.trim(),
         costPriceMinor: Math.round(cost * 100),
