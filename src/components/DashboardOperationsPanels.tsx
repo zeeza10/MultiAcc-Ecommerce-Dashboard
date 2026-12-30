@@ -104,7 +104,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       api.getReturns(selectedStoreId),
       api.getPayments(selectedStoreId),
       api.getOrders({ accountId: selectedStoreId, environment: selectedEnvironment, limit: 5, offset: 0 }),
-      api.getStockLedger(selectedStoreId, 'PRODUCTION'),
+      api.getStockLedger(selectedStoreId, selectedEnvironment),
       api.getStorageSnapshots(selectedStoreId),
     ]).then(results => {
       if (!active) return;
