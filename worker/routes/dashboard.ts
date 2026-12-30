@@ -335,7 +335,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
         && String(row.issue_date || '') <= now.toISOString().slice(0, 10))
       .reduce((sum, row) => sum + Number(row.total_minor || 0), 0);
     const outstandingPaymentsMinor = invoices
-      .filter(row => String(row.status).toUpperCase() === 'OVERDUE')
+      .filter(row => !['PAID', 'VOID', 'DRAFT'].includes(String(row.status).toUpperCase()))
       .reduce((sum, row) => sum + outstandingForCurrency(row), 0);
     return json({ kpis: {
       totalOrders: allTimeOrdersResult.count ?? 0,
