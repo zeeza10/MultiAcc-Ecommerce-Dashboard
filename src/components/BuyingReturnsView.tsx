@@ -830,11 +830,23 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                aria-label="Search marketplace buyers"
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
                 placeholder="Search buyers by name, email or address..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs border border-gray-300 rounded-md focus:outline-indigo-500"
+                className="w-full pl-9 pr-9 py-1.5 text-xs border border-gray-300 rounded-md focus:outline-indigo-500"
               />
+              {customerSearch && (
+                <button
+                  type="button"
+                  onClick={() => setCustomerSearch('')}
+                  aria-label="Clear buyer search"
+                  title="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
             <div className="text-xs text-gray-500">
               Showing <strong className="text-gray-900">{customerList.length}</strong> buyer records derived from imported marketplace orders. These are not Seller, Wholesale or FBA account profiles.
