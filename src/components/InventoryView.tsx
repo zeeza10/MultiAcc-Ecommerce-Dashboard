@@ -98,7 +98,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const exportCsv = () => {
     if (activeTab === 'BALANCES') {
       const headers = ['SKU', 'Owner', 'Owner ID', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Damaged', 'Quarantined', 'Total Stock'];
-      const rows = balances.map((b) => [
+      const rows = filteredBalances.map((b) => [
         `"${b.sku}"`,
         `"${getOwnerLabel(b.ownerId).replace(/"/g, '""')}"`,
         `"${b.ownerId.replace(/"/g, '""')}"`,
@@ -114,7 +114,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       downloadBlob(csvContent, 'Stock_Balances.csv');
     } else {
       const headers = ['Timestamp (UTC)', 'SKU', 'Location', 'Delta', 'State', 'Source Type', 'Doc Ref', 'Created By', 'Note'];
-      const rows = ledger.map((l) => [
+      const rows = filteredLedger.map((l) => [
         `"${formatTimestampUTC(l.createdAt)}"`,
         `"${l.sku}"`,
         `"${l.locationCode}"`,
