@@ -139,7 +139,15 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       }
       if (results[2].status === 'fulfilled') setPayments(results[2].value.payments || []);
       else errors.push('Payments data is unavailable.');
-      if (results[3].status === 'fulfilled') setRecentOrders(results[3].value.orders || []);
+      if (results[3].status === 'fulfilled') {
+        setRecentOrders([...(results[3].value.orders || [])].sort((a, b) => {
+          const aDate = new Date(a.createdAt).getTime();
+          const bDate = new Date(b.createdAt).getTime();
+          if (!Number.isFinite(aDate)) return Number.isFinite(bDate) ? 1 : 0;
+          if (!Number.isFinite(bDate)) return -1;
+          return bDate - aDate;
+        }));
+      }
       else errors.push('Recent orders are unavailable.');
       if (results[4].status === 'fulfilled') {
         setRecentStockMovements([...(results[4].value.ledger || [])].sort((a, b) => {
