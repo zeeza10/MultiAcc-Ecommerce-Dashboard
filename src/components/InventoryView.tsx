@@ -4,6 +4,7 @@ import {
   History,
   Download,
   Search,
+  XCircle,
   Filter,
   CheckCircle,
   AlertTriangle,
