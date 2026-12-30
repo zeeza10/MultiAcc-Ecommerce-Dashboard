@@ -182,13 +182,20 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
   }, [charts, ebayReturnCount, ebayReturnError, ebayReturnLoading, invoices, kpis, loading, orderKpis, returns]);
 
   const recentPaymentRows = [...payments].sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime()).slice(0, 5);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const todayUtc = new Date();
+  todayUtc.setUTCHours(0, 0, 0, 0);
   const overdueInvoices = invoices.filter(invoice => {
     if (['PAID', 'VOID', 'DRAFT'].includes(invoice.status) || outstanding(invoice) <= 0) return false;
-    const dueDate = new Date(`${invoice.dueDate}T00:00:00`);
-    return invoice.status === 'OVERDUE' || (Number.isFinite(dueDate.getTime()) && dueDate < today);
-  }).sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()).slice(0, 5);
+    const dueDate = new Date(invoice.dueDate);
+    dueDate.setUTCHours(0, 0, 0, 0);
+    return invoice.status === 'OVERDUE' || (Number.isFinite(dueDate.getTime()) && dueDate < todayUtc);
+  }).sort((a, b) => {
+    const aDue = new Date(a.dueDate).getTime();
+    const bDue = new Date(b.dueDate).getTime();
+    if (!Number.isFinite(aDue)) return Number.isFinite(bDue) ? 1 : 0;
+    if (!Number.isFinite(bDue)) return -1;
+    return aDue - bDue;
+  }).slice(0, 5);
   const latestStorageSnapshots = [...storageSnapshots].sort((a, b) => new Date(b.snapshotDate).getTime() - new Date(a.snapshotDate).getTime())
     .filter((snapshot, index, rows) => rows.findIndex(item => item.clientId === snapshot.clientId) === index).slice(0, 5);
 
