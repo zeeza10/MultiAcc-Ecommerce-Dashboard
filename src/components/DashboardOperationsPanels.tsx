@@ -74,7 +74,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
         if (results.some(result => result.status === 'rejected')) {
           console.error('[Dashboard] One or more eBay return feeds could not be loaded:', results.filter(result => result.status === 'rejected'));
         }
-        const total = results.reduce((sum, result) => result.status === 'fulfilled' ? sum + (result.value.returns || []).length : sum, 0);
+        const total = results.reduce((sum, result) => result.status === 'fulfilled' ? sum + Number(result.value.total ?? result.value.returns?.length ?? 0) : sum, 0);
         setEbayReturnCount(total);
       } catch (error) {
         console.error('[Dashboard] eBay return feed could not be loaded:', error);
@@ -93,7 +93,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       api.getInvoices(selectedStoreId),
       api.getReturns(selectedStoreId),
       api.getPayments(selectedStoreId),
-      api.getOrders({ accountId: selectedStoreId, environment: 'PRODUCTION', limit: 5, offset: 0 }),
+      api.getOrders({ accountId: selectedStoreId, environment: selectedEnvironment, limit: 5, offset: 0 }),
       api.getStockLedger(selectedStoreId, 'PRODUCTION'),
       api.getStorageSnapshots(selectedStoreId),
     ]).then(results => {
@@ -119,7 +119,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       setLoading(false);
     });
     return () => { active = false; };
-  }, [selectedStoreId]);
+  }, [selectedEnvironment, selectedStoreId]);
 
   const metrics = useMemo<DashboardMetric[]>(() => {
     const statuses = charts?.statusCounts || {};
