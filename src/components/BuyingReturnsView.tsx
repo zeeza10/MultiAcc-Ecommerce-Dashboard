@@ -739,8 +739,8 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   <div className="flex items-center gap-2"><span className="text-[10px] font-mono text-gray-400">#{index + 1}</span><h3 className="font-bold text-gray-900 text-sm">{s.name}</h3></div>
                   <div className="text-gray-500 font-mono text-[11px]">Vendor Code: {s.code}</div>
                 </div>
-                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
-                  Active Supplier
+                <span className={`px-2 py-0.5 rounded font-semibold text-[10px] ${s.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+                  {s.isActive ? "Active Supplier" : "Inactive Supplier"}
                 </span>
               </div>
               <div className="space-y-1 text-gray-700 pt-2 border-t border-gray-100">
