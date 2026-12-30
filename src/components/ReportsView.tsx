@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BarChart3,
   Download,
@@ -56,27 +56,36 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [reportSearch, setReportSearch] = useState('');
+  const reportRequestSequence = useRef(0);
 
   useEffect(() => {
     setPage(1);
   }, [selectedReportId, selectedStoreId, appliedFilters, reportSearch]);
 
   useEffect(() => {
-    loadReport(selectedReportId);
+    void loadReport(selectedReportId);
+    return () => {
+      reportRequestSequence.current += 1;
+    };
   }, [selectedReportId, currentUser.id, selectedStoreId, appliedFilters]);
 
   const loadReport = async (id: string) => {
+    const requestId = ++reportRequestSequence.current;
     setLoading(true);
     setReportError('');
     setReportData(null);
     try {
       const data = await api.getReport(id, { accountId: selectedStoreId, ...appliedFilters });
+      if (requestId !== reportRequestSequence.current) return;
       setReportData(data);
     } catch (err: any) {
+      if (requestId !== reportRequestSequence.current) return;
       console.error('Failed to run report:', err);
       setReportError(err?.message || 'The report could not be loaded. Please try again.');
     } finally {
-      setLoading(false);
+      if (requestId === reportRequestSequence.current) {
+        setLoading(false);
+      }
     }
   };
 
