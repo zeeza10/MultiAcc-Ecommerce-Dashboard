@@ -154,7 +154,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
   const csvTextCell = (value: unknown) => {
     const text = String(value ?? '');
-    const safeValue = /^\\s*[=+\\-@\\t\\r]/.test(text) ? `'${text}` : text;
+    const safeValue = /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
     return `"${safeValue.replace(/"/g, '""')}"`;
   };
 
