@@ -338,7 +338,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
         <div>
           <div className="flex items-center space-x-2">
             <h1 className="text-xl font-bold text-gray-900 tracking-tight">
-              Purchasing, Receipts, Returns & Customers
+              Purchasing, Receipts, Returns & Marketplace Buyers
             </h1>
 </div>
           <p className="text-xs text-gray-500">
@@ -394,7 +394,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>Customers Directory ({customerList.length})</span>
+          <span>Marketplace Buyers ({customerList.length})</span>
         </button>
       </div>
 
@@ -778,14 +778,14 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                 type="text"
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
-                placeholder="Search customers by name, email or city..."
+                placeholder="Search buyers by name, email or address..."
                 className="w-full pl-9 pr-3 py-1.5 text-xs border border-gray-300 rounded-md focus:outline-indigo-500"
               />
             </div>
             <div className="text-xs text-gray-500">
-              Showing <strong className="text-gray-900">{customerList.length}</strong> buyer records derived from imported orders
+              Showing <strong className="text-gray-900">{customerList.length}</strong> buyer records derived from imported marketplace orders. These are not Seller, Wholesale or FBA account profiles.
             </div>
-            <div className="flex gap-2"><button onClick={() => exportReportCsv('Customers Directory', customerReportColumns, customerReportRows)} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button onClick={() => exportReportPdf('Customers Directory', customerReportColumns, customerReportRows)} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></div>
+            <div className="flex gap-2"><button onClick={() => exportReportCsv('Marketplace Buyers Directory', customerReportColumns, customerReportRows)} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button onClick={() => exportReportPdf('Marketplace Buyers Directory', customerReportColumns, customerReportRows)} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></div>
           </div>
 
           <div className="bg-white border border-gray-200 rounded-lg shadow-2xs overflow-hidden">
@@ -794,7 +794,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                 <thead className="bg-slate-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
                   <tr>
                     <th className="py-2.5 px-3 w-12">#</th>
-                    <th className="py-2.5 px-3">Customer Name</th>
+                    <th className="py-2.5 px-3">Buyer Name</th>
                     <th className="py-2.5 px-3">Email Address</th>
                     <th className="py-2.5 px-3">Primary Shipping Address</th>
                     <th className="py-2.5 px-3 text-center">Orders Placed</th>
@@ -830,7 +830,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   {customerList.length === 0 && (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-gray-400">
-                        No customer profiles matching search criteria.
+                        No marketplace buyer records match the search criteria.
                       </td>
                     </tr>
                   )}
