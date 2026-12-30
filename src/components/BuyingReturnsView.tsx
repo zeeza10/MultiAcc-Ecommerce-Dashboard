@@ -875,7 +875,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   ))}
                   {customerList.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-gray-400">
+                      <td colSpan={7} className="py-8 text-center text-gray-400">
                         No marketplace buyer records match the search criteria.
                       </td>
                     </tr>
