@@ -59,6 +59,10 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     const requestId = ++requestSequence.current;
     setLoading(true);
     setError('');
+    // Avoid showing the previous store, environment, or date range while the new summary loads.
+    setOrderKpis(null);
+    setKpis(null);
+    setCharts(null);
     Promise.allSettled([
       api.getOrderKPIs(dateMode === 'CUSTOM' ? 'CUSTOM' : period, selectedStoreId, selectedEnvironment, appliedDateRange || undefined),
       api.getKPIs(period, selectedStoreId, selectedEnvironment),
