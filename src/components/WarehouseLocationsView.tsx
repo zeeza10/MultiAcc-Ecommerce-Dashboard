@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Warehouse, MapPin, CheckCircle, Search, Plus, X, RefreshCw } from 'lucide-react';
 import { api } from '../services/api';
 import { User, SystemConfig } from '../types';
@@ -41,6 +41,7 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
     warehouseId: '', locationCode: '', locationType: 'BIN',
     zone: '', aisle: '', shelf: '', bin: '', capacityUnits: '0',
   });
+  const loadRequestSequence = useRef(0);
 
   useEffect(() => {
     if (defaultTab) setActiveSubTab(defaultTab);
@@ -48,13 +49,20 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
 
   useEffect(() => {
     void loadData();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
   }, [currentUser.id, selectedStoreId]);
 
   const loadData = async () => {
+    const requestId = ++loadRequestSequence.current;
     setLoading(true);
     setError('');
+    setWarehouses([]);
+    setLocations([]);
     try {
       const result = await api.getWarehouseLayout(selectedStoreId);
+      if (requestId !== loadRequestSequence.current) return;
       setWarehouses(result.warehouses || []);
       setLocations(result.locations || []);
       setLocationForm(current => ({
@@ -64,9 +72,12 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
           : (result.warehouses?.[0]?.id || ''),
       }));
     } catch (err) {
+      if (requestId !== loadRequestSequence.current) return;
       setError(err instanceof Error ? err.message : 'Warehouse data could not be loaded.');
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestSequence.current) {
+        setLoading(false);
+      }
     }
   };
 
