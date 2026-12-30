@@ -352,6 +352,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       <td className="py-2.5 px-3 text-right text-gray-500 font-mono">
                         ≤ {p.lowStockThreshold}
                       </td>
+                      <td className="py-2.5 px-3 text-right text-gray-500 font-mono">
+                        {p.reorderLevel}
+                      </td>
                     </tr>
                   );
                 })
