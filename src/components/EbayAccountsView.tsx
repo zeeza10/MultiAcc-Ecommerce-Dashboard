@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Store,
   RefreshCw,
@@ -160,22 +160,34 @@ export const EbayAccountsView: React.FC<EbayAccountsViewProps> = ({
   const [clientSecretInput, setClientSecretInput] = useState('');
   const [ruNameInput, setRuNameInput] = useState('');
   const [credentialSaving, setCredentialSaving] = useState(false);
+  const loadRequestSequence = useRef(0);
 
   useEffect(() => {
     setSelectedException(null);
     setResolutionNote('');
     void loadData();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
   }, [currentUser.id, selectedStoreId]);
 
   const loadData = async () => {
+    const requestId = ++loadRequestSequence.current;
     setLoading(true);
     setSyncFeedback(null);
+    setAccounts([]);
+    setRecentSyncs([]);
+    setExceptions([]);
+    setProducts([]);
+    setIntegrationEvents([]);
+    setIntegrationConfig(null);
 
     // Load the seller account list first. Secondary panels must never block
     // the core account list from appearing.
     let liveAccountIds = new Set<string>();
     try {
       const accRes = await api.getEbayAccounts(selectedStoreId);
+      if (requestId !== loadRequestSequence.current) return;
       const liveAccounts = (accRes.accounts || []).filter(
         (account: any) => !account.isDemo && account.environment === 'PRODUCTION'
       );
@@ -188,6 +200,7 @@ export const EbayAccountsView: React.FC<EbayAccountsViewProps> = ({
         liveAccountIds.has(record.accountId || record.marketplaceAccountId)
       ));
     } catch (err) {
+      if (requestId !== loadRequestSequence.current) return;
       console.error('Failed to load eBay seller accounts:', err);
       setSyncFeedback('Seller accounts could not be loaded. Other account panels may still be available.');
       setLoading(false);
@@ -196,6 +209,7 @@ export const EbayAccountsView: React.FC<EbayAccountsViewProps> = ({
 
     // Render the real seller accounts immediately, then hydrate supporting
     // data independently so a slow endpoint cannot keep the whole page loading.
+    if (requestId !== loadRequestSequence.current) return;
     setLoading(false);
     const isLiveAccountRecord = (record: any) =>
       liveAccountIds.has(record.accountId || record.marketplaceAccountId);
@@ -209,6 +223,7 @@ export const EbayAccountsView: React.FC<EbayAccountsViewProps> = ({
         : Promise.resolve(null),
     ]);
 
+    if (requestId !== loadRequestSequence.current) return;
     if (excRes.status === 'fulfilled') {
       setExceptions((excRes.value.exceptions || []).filter(isLiveAccountRecord));
     } else {
