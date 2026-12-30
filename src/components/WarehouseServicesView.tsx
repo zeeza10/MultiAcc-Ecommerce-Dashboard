@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Boxes,
   PackageCheck,
@@ -46,6 +46,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
   const [invoices, setInvoices] = useState<any[]>([]);
   const [currency, setCurrency] = useState('GBP');
   const [loading, setLoading] = useState(true);
+  const loadRequestSequence = useRef(0);
 
   // New Job Modals
   const [showPkgModal, setShowPkgModal] = useState(false);
@@ -71,16 +72,31 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
   const [shpOrderNumber, setShpOrderNumber] = useState('');
 
   useEffect(() => {
-    loadData();
+    void loadData();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
   }, [currentUser.id, selectedStoreId]);
 
   const loadData = async () => {
+    const requestId = ++loadRequestSequence.current;
     setLoading(true);
+    setSummary(null);
+    setPackagingJobs([]);
+    setShippingJobs([]);
+    setClients([]);
+    setRateCards([]);
+    setStorageSnapshots([]);
+    setProducts([]);
+    setBalances([]);
+    setStockLedger([]);
+    setInvoices([]);
     try {
       const [sumRes, pkgRes, shpRes, clientRes, storageRes, productRes, balanceRes, ledgerRes, invoiceRes, configRes] = await Promise.all([
         api.getWarehouseServicesSummary(selectedStoreId), api.getPackagingJobs(selectedStoreId), api.getShippingJobs(selectedStoreId), api.get3PLClients(selectedStoreId),
         api.getStorageSnapshots(selectedStoreId), api.getProducts(selectedStoreId), api.getBalances(selectedStoreId), api.getStockLedger(selectedStoreId), api.getInvoices(selectedStoreId), api.getConfig(),
       ]);
+      if (requestId !== loadRequestSequence.current) return;
       setSummary(sumRes.summary || sumRes);
       setPackagingJobs(pkgRes.packagingJobs || []);
       setShippingJobs(shpRes.shippingJobs || []);
@@ -99,9 +115,10 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
         setShpClientId(clientRes.clients[0].id);
       }
     } catch (err) {
+      if (requestId !== loadRequestSequence.current) return;
       console.error('Failed to load warehouse services data', err);
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestSequence.current) setLoading(false);
     }
   };
 
