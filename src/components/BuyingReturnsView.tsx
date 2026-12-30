@@ -152,7 +152,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     setPoLines(firstProduct ? [{
       productId: firstProduct.id,
       quantity: '1',
-      unitCost: (firstProduct.costPriceMinor / 100).toFixed(2),
+      unitCost: '',
     }] : []);
     refreshPoRequestId();
     setShowPoForm(true);
@@ -160,6 +160,17 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
 
   const handleCreatePurchaseOrder = async (event: React.FormEvent) => {
     event.preventDefault();
+    const taxAmount = Number(poTaxAmount);
+    const hasValidTax = poTaxAmount.trim() !== '' && Number.isFinite(taxAmount) && taxAmount >= 0;
+    const hasValidLines = poLines.length > 0 && poLines.every(line => {
+      const quantity = Number(line.quantity);
+      const unitCost = Number(line.unitCost);
+      return Boolean(line.productId) && line.quantity.trim() !== '' && Number.isInteger(quantity) && quantity > 0 && line.unitCost.trim() !== '' && Number.isFinite(unitCost) && unitCost >= 0;
+    });
+    if (!poSupplierId || !hasValidTax || !hasValidLines) {
+      alert('Select a supplier and enter a valid tax amount, product, positive whole-number quantity, and non-negative unit cost for every line.');
+      return;
+    }
     const requestId = poRequestId || window.crypto.randomUUID();
     setPoRequestId(requestId);
     setSavingPo(true);
@@ -168,11 +179,11 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
         supplierId: poSupplierId,
         expectedDate: poExpectedDate || undefined,
         notes: poNotes || undefined,
-        taxMinor: Math.round((Number.parseFloat(poTaxAmount) || 0) * 100),
+        taxMinor: Math.round(taxAmount * 100),
         lines: poLines.map(line => ({
           productId: line.productId,
-          orderedQty: Number.parseInt(line.quantity, 10) || 0,
-          unitCostMinor: Math.round((Number.parseFloat(line.unitCost) || 0) * 100),
+          orderedQty: Number(line.quantity),
+          unitCostMinor: Math.round(Number(line.unitCost) * 100),
         })),
       }, requestId, selectedStoreId);
       setShowPoForm(false);
@@ -458,7 +469,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-gray-800">Order Lines</h4>
-                  <button type="button" onClick={() => { setPoLines(lines => [...lines, { productId: '', quantity: '1', unitCost: '0.00' }]); refreshPoRequestId(); }} className="text-xs font-semibold text-indigo-700">+ Add Item</button>
+                  <button type="button" onClick={() => { setPoLines(lines => [...lines, { productId: '', quantity: '1', unitCost: '' }]); refreshPoRequestId(); }} className="text-xs font-semibold text-indigo-700">+ Add Item</button>
                 </div>
                 {poLines.map((line, index) => {
                   const selectedProduct = products.find(product => product.id === line.productId);
@@ -470,7 +481,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                           setPoLines(lines => lines.map((item, lineIndex) => lineIndex === index ? {
                             ...item,
                             productId: e.target.value,
-                            unitCost: product ? (product.costPriceMinor / 100).toFixed(2) : item.unitCost,
+                            unitCost: '',
                           } : item));
                           refreshPoRequestId();
                         }} className="mt-1 w-full border border-gray-300 rounded-md p-2 text-sm">
@@ -496,7 +507,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         <span className="text-xs font-bold text-gray-800">{formatPoMoney((Number.parseInt(line.quantity, 10) || 0) * Math.round((Number.parseFloat(line.unitCost) || 0) * 100))}</span>
                         <button type="button" disabled={poLines.length <= 1} onClick={() => { setPoLines(lines => lines.filter((_, lineIndex) => lineIndex !== index)); refreshPoRequestId(); }} className="text-rose-600 disabled:opacity-30" aria-label="Remove purchase order line">×</button>
                       </div>
-                      {selectedProduct && <div className="md:col-span-12 text-[11px] text-gray-500">SKU: {selectedProduct.sku}</div>}
+                      {selectedProduct && <div className="md:col-span-12 text-[11px] text-gray-500">SKU: {selectedProduct.sku}. Enter the supplier's quoted unit cost in {poCurrency}; the product catalogue cost is not assumed to use the supplier's currency.</div>}
                     </div>
                   );
                 })}
@@ -512,7 +523,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   <div>Tax: <strong>{formatPoMoney(poTaxMinor)}</strong></div>
                   <div className="text-sm text-gray-900">Total: <strong>{formatPoMoney(poTotalMinor)}</strong></div>
                 </div>
-                <button type="submit" disabled={savingPo || !poSupplierId || poLines.length === 0 || poLines.some(line => !line.productId)} className="px-4 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold disabled:opacity-50">
+                <button type="submit" disabled={savingPo || !poSupplierId || poTaxAmount.trim() === '' || !Number.isFinite(Number(poTaxAmount)) || Number(poTaxAmount) < 0 || poLines.length === 0 || poLines.some(line => !line.productId || line.quantity.trim() === '' || !Number.isInteger(Number(line.quantity)) || Number(line.quantity) <= 0 || line.unitCost.trim() === '' || !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0)} className="px-4 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold disabled:opacity-50">
                   {savingPo ? 'Creating...' : 'Save Draft Purchase Order'}
                 </button>
               </div>
