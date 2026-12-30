@@ -76,7 +76,7 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
     return locations.filter(location =>
       [location.locationCode, location.warehouseName, location.zone, location.aisle,
         location.shelf, location.bin, location.locationType]
-        .some(value => value.toLowerCase().includes(term))
+        .some(value => String(value ?? '').toLowerCase().includes(term))
     );
   }, [locations, searchTerm]);
 
