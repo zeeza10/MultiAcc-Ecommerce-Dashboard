@@ -90,12 +90,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     }
   };
 
+  const getOwnerLabel = (ownerId: string) => {
+    if (ownerId === 'operator') return 'Operator';
+    return clients.find((client) => client.id === ownerId)?.companyName || ownerId;
+  };
+
   const exportCsv = () => {
     if (activeTab === 'BALANCES') {
-      const headers = ['SKU', 'Owner', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Damaged', 'Quarantined', 'Total Stock'];
+      const headers = ['SKU', 'Owner', 'Owner ID', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Damaged', 'Quarantined', 'Total Stock'];
       const rows = balances.map((b) => [
         `"${b.sku}"`,
-        `"${b.ownerId}"`,
+        `"${getOwnerLabel(b.ownerId).replace(/"/g, '""')}"`,
+        `"${b.ownerId.replace(/"/g, '""')}"`,
         b.available,
         b.onHand,
         b.reserved,
@@ -140,7 +146,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
     const ownerName = balance.ownerId === 'operator'
       ? 'operator'
-      : clients.find((client) => client.id === balance.ownerId)?.companyName || '';
+      : getOwnerLabel(balance.ownerId);
 
     return [
       balance.sku,
@@ -302,7 +308,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               : 'bg-indigo-100 text-indigo-800'
                           }`}
                         >
-                          {b.ownerId === 'operator' ? 'Operator' : (clients.find(client => client.id === b.ownerId)?.companyName || '3PL Client')}
+                          {b.ownerId === 'operator' ? 'Operator' : (getOwnerLabel(b.ownerId))}
                         </span>
                       </td>
                       <td className="py-2.5 px-3">
