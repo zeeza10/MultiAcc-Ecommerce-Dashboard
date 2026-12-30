@@ -118,17 +118,28 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
 
   const handleCreateSupplier = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (savingSupplier) return;
+
+    const paymentTermsDays = Number(supplierForm.paymentTermsDays);
+    const leadTimeDays = Number(supplierForm.leadTimeDays);
+    const validDayValue = (value: number) => Number.isInteger(value) && value >= 0 && value <= 365;
+    if (!supplierForm.name.trim() || !supplierForm.code.trim() ||
+        !validDayValue(paymentTermsDays) || !validDayValue(leadTimeDays)) {
+      alert('Enter a supplier name and code, and valid whole-number payment terms and lead time between 0 and 365 days.');
+      return;
+    }
+
     setSavingSupplier(true);
     try {
       await api.createSupplier({
-        name: supplierForm.name,
-        code: supplierForm.code,
-        contactName: supplierForm.contactName || undefined,
-        email: supplierForm.email || undefined,
-        phone: supplierForm.phone || undefined,
-        paymentTermsDays: Number.parseInt(supplierForm.paymentTermsDays, 10) || 0,
+        name: supplierForm.name.trim(),
+        code: supplierForm.code.trim(),
+        contactName: supplierForm.contactName.trim() || undefined,
+        email: supplierForm.email.trim() || undefined,
+        phone: supplierForm.phone.trim() || undefined,
+        paymentTermsDays,
         currency: supplierForm.currency,
-        leadTimeDays: Number.parseInt(supplierForm.leadTimeDays, 10) || 0,
+        leadTimeDays,
       }, selectedStoreId);
       setSupplierForm({ name: '', code: '', contactName: '', email: '', phone: '', paymentTermsDays: '30', currency: config.baseCurrency, leadTimeDays: '7' });
       setShowSupplierForm(false);
