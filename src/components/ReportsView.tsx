@@ -51,6 +51,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [sku, setSku] = useState('');
   const [appliedFilters, setAppliedFilters] = useState<{ startDate?: string; endDate?: string; sku?: string }>({});
   const [filterError, setFilterError] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedReportId, selectedStoreId, appliedFilters]);
 
   useEffect(() => {
     loadReport(selectedReportId);
@@ -67,6 +73,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       setLoading(false);
     }
   };
+
+  const reportRows = Array.isArray(reportData?.data) ? reportData.data : [];
+  const totalPages = Math.max(1, Math.ceil(reportRows.length / pageSize));
+  const visibleRows = reportRows.slice((page - 1) * pageSize, page * pageSize);
 
   const exportCurrentReport = async () => {
     if (!reportData) return;
@@ -190,7 +200,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           )}
 
-          <div className="text-xs text-gray-500">Total report records: <strong className="text-gray-900">{reportData.data?.length || 0}</strong></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500"><span>Report records: <strong className="text-gray-900">{reportRows.length}</strong></span><label className="flex items-center gap-2">Rows per page<select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-7 rounded border border-gray-300 bg-white px-2 text-xs text-gray-800"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label></div>
 
           {/* Table Data */}
           <div className="overflow-x-auto">
@@ -212,16 +222,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       Generating report...
                     </td>
                   </tr>
-                ) : reportData.data?.length === 0 ? (
+                ) : reportRows.length === 0 ? (
                   <tr>
                     <td colSpan={reportData.columns?.length || 5} className="py-8 text-center text-gray-500">
                       No records found for current criteria.
                     </td>
                   </tr>
                 ) : (
-                  reportData.data?.map((row: any, rIdx: number) => (
+                  visibleRows.map((row: any, rIdx: number) => (
                     <tr key={rIdx} className="hover:bg-gray-50 transition">
-                      <td className="py-2.5 px-3 text-gray-400 font-mono tabular-nums">{rIdx + 1}</td>
+                      <td className="py-2.5 px-3 text-gray-400 font-mono tabular-nums">{(page - 1) * pageSize + rIdx + 1}</td>
                       {Object.values(row).map((val: any, cIdx: number) => {
                         const isStatusCol = String(val) === 'BALANCED' || String(val) === 'HEALTHY' || String(val) === 'ACTIVE';
                         const isWarning = String(val).includes('WARNING') || String(val).includes('CRITICAL');
@@ -247,6 +257,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </tbody>
             </table>
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-600"><span>Showing {reportRows.length === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, reportRows.length)} of {reportRows.length}</span><div className="flex items-center gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))} className="rounded border border-gray-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Previous</button><span>Page {page} of {totalPages}</span><button type="button" disabled={page >= totalPages} onClick={() => setPage(value => Math.min(totalPages, value + 1))} className="rounded border border-gray-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Next</button></div></div>
         </div>
       )}
     </div>
