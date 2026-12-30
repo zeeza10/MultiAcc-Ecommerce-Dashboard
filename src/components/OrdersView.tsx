@@ -609,7 +609,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 {getStatusBadge(order.status)}
               </div>
               <div className="flex items-center justify-between gap-2 text-xs text-gray-600">
-                <span>{order.createdAt.split('T')[0]}</span>
+                <span>{formatOrderDateTime(order.createdAt)}</span>
                 <span className="font-semibold text-gray-900">{formatMoney(order.totalMinor, order.currency || config.baseCurrency)}</span>
               </div>
               <button onClick={() => openOrderDetail(order.id)} className="w-full rounded-md border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700">View Detail</button>
@@ -639,7 +639,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Placed on {selectedOrder.createdAt.replace('T', ' ').split('.')[0]} UTC
+                  Placed on {formatOrderDateTime(selectedOrder.createdAt)}
 
                 </p>
               </div>
