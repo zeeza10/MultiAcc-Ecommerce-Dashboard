@@ -300,7 +300,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { setPage(0); void loadOrders(0); } }}
-            placeholder="Search Order #, eBay ID, Buyer Name, SKU, Tracking #..."
+            placeholder="Search Order #, eBay ID, Customer Name or Email..."
             className="w-full pl-8 pr-9 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
           {search && (
