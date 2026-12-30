@@ -181,7 +181,13 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
     ];
   }, [charts, ebayReturnCount, ebayReturnError, ebayReturnLoading, invoices, kpis, loading, orderKpis, returns]);
 
-  const recentPaymentRows = [...payments].sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime()).slice(0, 5);
+  const recentPaymentRows = [...payments].sort((a, b) => {
+    const aDate = new Date(a.paymentDate).getTime();
+    const bDate = new Date(b.paymentDate).getTime();
+    if (!Number.isFinite(aDate)) return Number.isFinite(bDate) ? 1 : 0;
+    if (!Number.isFinite(bDate)) return -1;
+    return bDate - aDate;
+  }).slice(0, 5);
   const todayUtc = new Date();
   todayUtc.setUTCHours(0, 0, 0, 0);
   const overdueInvoices = invoices.filter(invoice => {
