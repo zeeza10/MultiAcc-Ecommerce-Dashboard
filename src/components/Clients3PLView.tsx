@@ -145,6 +145,9 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
           <p className="text-xs text-gray-500">
             Multi-client inventory isolation (AT-07), Pick & Pack waves, carrier parcel manifests, and periodic storage billing.
           </p>
+          <p className="mt-2 max-w-3xl rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] leading-relaxed text-sky-900">
+            <strong>Account scope:</strong> Records in this module are contracted 3PL logistics clients used for fulfilment and storage operations. They are not a complete customer master and must not be treated as Seller (eBay), Direct Wholesale Customer, or FBA Client profiles unless the relevant account relationship is separately established in the system.
+          </p>
         </div>
 
         {/* Sub-Tabs Selector */}
