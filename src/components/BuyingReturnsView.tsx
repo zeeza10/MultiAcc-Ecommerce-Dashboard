@@ -782,7 +782,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               </div>
               <div className="space-y-1 text-gray-700 pt-2 border-t border-gray-100">
                 <div>
-                  <span className="font-medium text-gray-500">Contact Person:</span> {s.contactName}
+                  <span className="font-medium text-gray-500">Contact Person:</span> {s.contactName || '—'}
                 </div>
                 <div>
                   <span className="font-medium text-gray-500">Email:</span> {s.email || '—'}
