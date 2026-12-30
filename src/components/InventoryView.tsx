@@ -4,6 +4,7 @@ import {
   History,
   Download,
   Search,
+  XCircle,
   Filter,
   CheckCircle,
   AlertTriangle,
@@ -249,6 +250,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
+            aria-label={activeTab === 'BALANCES' ? 'Search inventory balances' : 'Search stock ledger'}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
@@ -256,8 +258,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 ? 'Search SKU or Owner...'
                 : 'Search SKU, Location, State, Document ID, Source Type, Recorded By, Note...'
             }
-            className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            className="w-full pl-8 pr-9 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear inventory search"
+              title="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+            >
+              <XCircle className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
         <div className="flex items-center space-x-2 text-gray-500 text-[11px]">
