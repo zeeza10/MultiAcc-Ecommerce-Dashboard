@@ -153,7 +153,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   };
 
   const csvTextCell = (value: string) => {
-    const safeValue = /^[=+\\-@\\t\\r]/.test(value) ? `'${value}` : value;
+    const safeValue = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
     return `"${safeValue.replace(/"/g, '""')}"`;
   };
 
@@ -175,7 +175,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       p.lowStockThreshold,
       p.reorderLevel,
     ]);
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\\n');
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
