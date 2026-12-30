@@ -110,7 +110,11 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     const rows = kind === 'orders'
       ? [['Orders in selected period', orderKpis?.periodOrders ?? 'Not available'], ['Open order pipeline', orderKpis?.pendingOrders ?? 'Not available'], ['Orders marked Shipped', charts?.statusCounts ? dispatched : 'Not available'], ['Recorded sales revenue', orderKpis?.revenueMinor == null ? 'Not available' : money(orderKpis.revenueMinor)]]
       : [['Available units', available ?? 'Not available'], ['Inventory value', kpis?.inventoryValueMinor == null ? 'Not available' : money(kpis.inventoryValueMinor)], ['Low-stock products', kpis?.lowStockItems ?? 'Not available'], ['Reserved units', stock?.reserved ?? 'Not available']];
-    const cell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+    const cell = (value: unknown) => {
+      const raw = String(value ?? '');
+      const safe = /^[\\s]*[=+@\\-\\t\\r]/.test(raw) ? "'" + raw : raw;
+      return '"' + safe.replace(/"/g, '""') + '"';
+    };
     const csv = [['Metric', 'Live value'], ...rows].map(row => row.map(cell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' }));
     const link = document.createElement('a');
