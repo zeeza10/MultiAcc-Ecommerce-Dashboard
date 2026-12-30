@@ -40,6 +40,10 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     const requestId = ++requestSequence.current;
     setLoading(true);
     setError('');
+    // A manual refresh must not leave values from the previous response visible while it runs.
+    setOrderKpis(null);
+    setKpis(null);
+    setCharts(null);
     const results = await Promise.allSettled([
       api.getOrderKPIs(dateMode === 'CUSTOM' ? 'CUSTOM' : period, selectedStoreId, selectedEnvironment, appliedDateRange || undefined),
       api.getKPIs(period, selectedStoreId, selectedEnvironment),
