@@ -41,6 +41,8 @@ export const EmployeeAccessView: React.FC = () => {
   const [notice, setNotice] = useState('');
   const [confirmDialog, setConfirmDialog] = useState<{ title: string; description: string; confirmLabel: string; tone: 'primary' | 'danger'; busyLabel: string } | null>(null);
   const confirmResolver = useRef<((confirmed: boolean) => void) | null>(null);
+  const loadRequestSequence = useRef(0);
+  const loadedOrganizationId = useRef(organizationId);
   const askConfirmation = (dialog: NonNullable<typeof confirmDialog>) => new Promise<boolean>(resolve => {
     confirmResolver.current = resolve;
     setConfirmDialog(dialog);
@@ -64,12 +66,20 @@ export const EmployeeAccessView: React.FC = () => {
   const [selectedMemberPermissions, setSelectedMemberPermissions] = useState<string[]>([]);
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequestSequence.current;
+    if (loadedOrganizationId.current !== organizationId) {
+      loadedOrganizationId.current = organizationId;
+      setAccess(emptyAccess);
+      setSelectedMemberId('');
+      setSelectedMemberPermissions([]);
+    }
     setLoading(true);
     setError('');
     try {
       const { data, error: loadError } = await supabase.rpc('get_org_employee_access', {
         p_organization_id: organizationId,
       });
+      if (requestId !== loadRequestSequence.current) return;
       if (loadError) throw loadError;
       const next = (data || emptyAccess) as AccessData;
       setAccess(next);
@@ -83,13 +93,19 @@ export const EmployeeAccessView: React.FC = () => {
         setRolePermissions(preferred.permissions || []);
       }
     } catch (cause) {
+      if (requestId !== loadRequestSequence.current) return;
       setError(cause instanceof Error ? cause.message : 'Employee access data could not be loaded.');
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestSequence.current) setLoading(false);
     }
   }, [organizationId, inviteRole, templateId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
+  }, [load]);
 
   const permissionGroups = useMemo(() => {
     const groups = new Map<string, Permission[]>();
