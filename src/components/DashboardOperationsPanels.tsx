@@ -20,6 +20,7 @@ interface StorageSnapshot {
 
 interface DashboardOperationsPanelsProps {
   selectedStoreId: string;
+  selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
   orderKpis: any;
   kpis: any;
   charts: any;
@@ -46,7 +47,7 @@ type DashboardMetric = {
 };
 
 export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps> = ({
-  selectedStoreId, orderKpis, kpis, charts, onNavigate
+  selectedStoreId, selectedEnvironment, orderKpis, kpis, charts, onNavigate
 }) => {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [returns, setReturns] = useState<ReturnOrder[]>([]);
@@ -65,7 +66,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       try {
         const accountsResult = await api.getEbayAccounts();
         const accounts = (accountsResult.accounts || []).filter((account: any) =>
-          !account.isDemo && (account.environment || 'PRODUCTION') === 'PRODUCTION'
+          !account.isDemo && (account.environment || 'PRODUCTION') === selectedEnvironment
           && (selectedStoreId === 'ALL' || account.id === selectedStoreId)
         );
         const results = await Promise.allSettled(accounts.map((account: any) => api.getEbayReturns(account.id)));
@@ -82,7 +83,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
     };
     void loadEbayReturns();
     return () => { active = false; };
-  }, [selectedStoreId]);
+  }, [selectedEnvironment, selectedStoreId]);
 
   useEffect(() => {
     let active = true;
