@@ -30,6 +30,20 @@ interface DashboardOperationsPanelsProps {
 const formatCount = (value: number | null | undefined) =>
   value == null ? '—' : new Intl.NumberFormat('en-GB').format(value);
 
+const formatDateUTC = (value: string | null | undefined) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
+};
+
+const formatDateTimeUTC = (value: string | null | undefined) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date) + ' UTC';
+};
+
 const formatMoney = (minor: number | null | undefined, currency = 'GBP') =>
   minor == null ? '—' : new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(minor / 100);
 
@@ -226,7 +240,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
               <tbody className="divide-y divide-slate-100">
                 {loading && recentOrders.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">Loading orders…</td></tr>
                   : recentOrders.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">No recent orders recorded.</td></tr>
-                  : recentOrders.map(order => <tr key={order.id} className="hover:bg-slate-50"><td className="px-4 py-2.5 font-semibold text-slate-800">{order.orderNumber || order.externalOrderId || order.id}</td><td className="px-4 py-2.5 text-slate-500">{new Date(order.createdAt).toLocaleDateString('en-GB')}</td><td className="px-4 py-2.5"><span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">{order.status}</span></td><td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(order.totalMinor, order.currency || 'GBP')}</td></tr>)}
+                  : recentOrders.map(order => <tr key={order.id} className="hover:bg-slate-50"><td className="px-4 py-2.5 font-semibold text-slate-800">{order.orderNumber || order.externalOrderId || order.id}</td><td className="px-4 py-2.5 text-slate-500">{formatDateUTC(order.createdAt)}</td><td className="px-4 py-2.5"><span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">{order.status}</span></td><td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(order.totalMinor, order.currency || 'GBP')}</td></tr>)}
               </tbody>
             </table>
           </div>
@@ -243,7 +257,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
               <tbody className="divide-y divide-slate-100">
                 {loading && payments.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">Loading payments…</td></tr>
                   : recentPaymentRows.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">No payments recorded.</td></tr>
-                  : recentPaymentRows.map(payment => <tr key={payment.id} className="hover:bg-slate-50"><td className="px-4 py-2.5 font-semibold text-slate-800">{payment.paymentNumber}</td><td className="px-4 py-2.5 text-slate-500">{new Date(payment.paymentDate).toLocaleDateString('en-GB')}</td><td className="px-4 py-2.5 text-slate-700">{payment.payerName || '—'}</td><td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatMoney(payment.amountMinor, payment.currency || 'GBP')}</td></tr>)}
+                  : recentPaymentRows.map(payment => <tr key={payment.id} className="hover:bg-slate-50"><td className="px-4 py-2.5 font-semibold text-slate-800">{payment.paymentNumber}</td><td className="px-4 py-2.5 text-slate-500">{formatDateUTC(payment.paymentDate)}</td><td className="px-4 py-2.5 text-slate-700">{payment.payerName || '—'}</td><td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatMoney(payment.amountMinor, payment.currency || 'GBP')}</td></tr>)}
               </tbody>
             </table>
           </div>
@@ -262,7 +276,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
               {loading && recentStockMovements.length === 0 ? <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">Loading stock movements…</td></tr>
                 : recentStockMovements.length === 0 ? <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">No stock movements recorded.</td></tr>
                 : recentStockMovements.map(movement => <tr key={movement.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-2.5 text-slate-500">{movement.createdAt ? new Date(movement.createdAt).toLocaleString('en-GB') : '—'}</td>
+                  <td className="px-4 py-2.5 text-slate-500">{formatDateTimeUTC(movement.createdAt)}</td>
                   <td className="px-4 py-2.5 font-mono font-semibold text-slate-800">{movement.sku || '—'}</td>
                   <td className="px-4 py-2.5 text-slate-700">{movement.productName || '—'}</td>
                   <td className="px-4 py-2.5 font-semibold tabular-nums"><span className={movement.qtyDelta > 0 ? 'text-emerald-700' : movement.qtyDelta < 0 ? 'text-rose-700' : 'text-slate-600'}>{movement.qtyDelta > 0 ? '+' : ''}{movement.qtyDelta}</span> <span className="font-normal text-slate-500">({movement.state})</span></td>
@@ -289,7 +303,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
                   : overdueInvoices.map(invoice => <tr key={invoice.id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5 font-semibold text-slate-800">{invoice.invoiceNumber}</td>
                     <td className="px-4 py-2.5 text-slate-700">{invoice.recipientName || '—'}</td>
-                    <td className="px-4 py-2.5 text-slate-500">{invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString('en-GB') : '—'}</td>
+                    <td className="px-4 py-2.5 text-slate-500">{formatDateUTC(invoice.dueDate)}</td>
                     <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-rose-700">{formatMoney(outstanding(invoice), invoice.currency || 'GBP')}</td>
                   </tr>)}
               </tbody>
@@ -309,7 +323,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
                   : latestStorageSnapshots.length === 0 ? <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">No storage snapshots recorded.</td></tr>
                   : latestStorageSnapshots.map(snapshot => <tr key={snapshot.id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5 font-semibold text-slate-800">{snapshot.clientName || '—'}</td>
-                    <td className="px-4 py-2.5 text-slate-500">{snapshot.snapshotDate ? new Date(snapshot.snapshotDate).toLocaleDateString('en-GB') : '—'}</td>
+                    <td className="px-4 py-2.5 text-slate-500">{formatDateUTC(snapshot.snapshotDate)}</td>
                     <td className="px-4 py-2.5 tabular-nums text-slate-700">{formatCount(snapshot.occupiedPallets)}</td>
                     <td className="px-4 py-2.5 tabular-nums text-slate-700">{formatCount(snapshot.occupiedShelves)}</td>
                     <td className="px-4 py-2.5 tabular-nums text-slate-700">{formatCount(snapshot.occupiedBins)}</td>
