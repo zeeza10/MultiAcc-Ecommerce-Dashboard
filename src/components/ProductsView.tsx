@@ -128,12 +128,16 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   };
 
   const exportCsv = () => {
-    const headers = ['SKU', 'Product Name', 'Category', 'Barcode', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Threshold'];
+    const headers = ['SKU', 'Product Name', 'Category', 'Barcode', 'Weight (kg)', 'Length (cm)', 'Width (cm)', 'Height (cm)', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Threshold'];
     const rows = products.map((p) => [
       `"${p.sku}"`,
       `"${p.name.replace(/"/g, '""')}"`,
       `"${p.category}"`,
       `"${p.barcode || ''}"`,
+      p.weightKg ?? '',
+      p.dimensions?.lengthCm ?? '',
+      p.dimensions?.widthCm ?? '',
+      p.dimensions?.heightCm ?? '',
       p.stockAvailable,
       p.stockOnHand,
       p.stockReserved,
@@ -247,6 +251,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 <th className="py-2.5 px-3">Product Name & Category</th>
                 <th className="py-2.5 px-3">Owner</th>
                 <th className="py-2.5 px-3">Barcode</th>
+                <th className="py-2.5 px-3">Weight (kg)</th>
+                <th className="py-2.5 px-3">Dimensions (cm)</th>
                 {!isWarehouseStaff && <th className="py-2.5 px-3">Unit Cost (£)</th>}
                 {!isWarehouseStaff && <th className="py-2.5 px-3">Selling Price (£)</th>}
                 <th className="py-2.5 px-3">Available</th>
@@ -259,7 +265,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             <tbody className="divide-y divide-gray-100 text-gray-700">
               {loading ? (
                 <tr>
-                  <td colSpan={isWarehouseStaff ? 10 : 12} className="py-8 text-center text-gray-500">
+                  <td colSpan={isWarehouseStaff ? 12 : 14} className="py-8 text-center text-gray-500">
                     Loading catalog items...
                   </td>
                 </tr>
@@ -296,6 +302,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       <td className="py-2.5 px-3 font-mono text-gray-500 text-[11px]">
                         {p.barcode || '—'}
                       </td>
+                      <td className="py-2.5 px-3 text-gray-600">{p.weightKg != null ? `${p.weightKg} kg` : '—'}</td>
+                      <td className="py-2.5 px-3 text-gray-600 whitespace-nowrap">{p.dimensions ? `${p.dimensions.lengthCm} × ${p.dimensions.widthCm} × ${p.dimensions.heightCm}` : '—'}</td>
                       {!isWarehouseStaff && (
                         <td className="py-2.5 px-3 font-medium text-gray-700">
                           {formatMoney(p.costPriceMinor, config.baseCurrency)}
