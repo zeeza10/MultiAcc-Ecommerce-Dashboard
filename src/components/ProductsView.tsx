@@ -147,7 +147,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   };
 
   const exportCsv = () => {
-    const headers = ['SKU', 'Product Name', 'Category', 'Barcode', 'Weight (kg)', 'Length (cm)', 'Width (cm)', 'Height (cm)', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Threshold'];
+    const headers = ['SKU', 'Product Name', 'Category', 'Barcode', 'Weight (kg)', 'Length (cm)', 'Width (cm)', 'Height (cm)', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Low Stock Threshold', 'Reorder Target Level'];
     const rows = products.map((p) => [
       `"${p.sku}"`,
       `"${p.name.replace(/"/g, '""')}"`,
@@ -162,6 +162,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       p.stockReserved,
       p.stockIncoming,
       p.lowStockThreshold,
+      p.reorderLevel,
     ]);
     const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv' });
@@ -278,19 +279,20 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 <th className="py-2.5 px-3">On Hand</th>
                 <th className="py-2.5 px-3">Reserved</th>
                 <th className="py-2.5 px-3">Incoming</th>
-                <th className="py-2.5 px-3 text-right">Threshold</th>
+                <th className="py-2.5 px-3 text-right">Low Stock Threshold</th>
+                <th className="py-2.5 px-3 text-right">Reorder Target</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-gray-700">
               {loading ? (
                 <tr>
-                  <td colSpan={isWarehouseStaff ? 12 : 14} className="py-8 text-center text-gray-500">
+                  <td colSpan={isWarehouseStaff ? 13 : 15} className="py-8 text-center text-gray-500">
                     Loading catalog items...
                   </td>
                 </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={isWarehouseStaff ? 12 : 14} className="py-8 text-center text-gray-500">
+                  <td colSpan={isWarehouseStaff ? 13 : 15} className="py-8 text-center text-gray-500">
                     No products found.
                   </td>
                 </tr>
