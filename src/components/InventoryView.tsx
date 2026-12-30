@@ -90,6 +90,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     }
   };
 
+  const csvTextCell = (value: string) => {
+    const safeValue = /^[=+@\\-\\t\\r]/.test(value) ? `'${value}` : value;
+    return `"${safeValue.replace(/"/g, '""')}"`;
+  };
+
   const getOwnerLabel = (ownerId: string) => {
     if (ownerId === 'operator') return 'Operator';
     return clients.find((client) => client.id === ownerId)?.companyName || ownerId;
@@ -99,9 +104,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     if (activeTab === 'BALANCES') {
       const headers = ['SKU', 'Owner', 'Owner ID', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Damaged', 'Quarantined', 'Total Stock'];
       const rows = filteredBalances.map((b) => [
-        `"${b.sku}"`,
-        `"${getOwnerLabel(b.ownerId).replace(/"/g, '""')}"`,
-        `"${b.ownerId.replace(/"/g, '""')}"`,
+        csvTextCell(b.sku),
+        csvTextCell(getOwnerLabel(b.ownerId)),
+        csvTextCell(b.ownerId),
         b.available,
         b.onHand,
         b.reserved,
@@ -115,15 +120,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     } else {
       const headers = ['Timestamp (UTC)', 'SKU', 'Location', 'Delta', 'State', 'Source Type', 'Doc Ref', 'Created By', 'Note'];
       const rows = filteredLedger.map((l) => [
-        `"${formatTimestampUTC(l.createdAt)}"`,
-        `"${l.sku}"`,
-        `"${l.locationCode}"`,
+        csvTextCell(formatTimestampUTC(l.createdAt)),
+        csvTextCell(l.sku),
+        csvTextCell(l.locationCode),
         l.qtyDelta,
-        `"${l.state}"`,
-        `"${l.sourceType}"`,
-        `"${l.sourceId}"`,
-        `"${l.createdBy}"`,
-        `"${(l.note || '').replace(/"/g, '""')}"`,
+        csvTextCell(l.state),
+        csvTextCell(l.sourceType),
+        csvTextCell(l.sourceId),
+        csvTextCell(l.createdBy),
+        csvTextCell(l.note || ''),
       ]);
       const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
       downloadBlob(csvContent, 'Stock_Ledger_Append_Only.csv');
