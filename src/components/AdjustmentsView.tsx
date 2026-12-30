@@ -16,12 +16,14 @@ interface AdjustmentsViewProps {
   currentUser: User;
   config: SystemConfig;
   onOpenNewAdjustment: () => void;
+  permissions: string[];
 }
 
 export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
   currentUser,
   config,
   onOpenNewAdjustment,
+  permissions,
 }) => {
   const [adjustments, setAdjustments] = useState<StockAdjustment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,7 +88,8 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
     return null;
   };
 
-  const isOpsManagerOrAdmin = currentUser.role === 'OPS_MANAGER' || currentUser.role === 'SUPER_ADMIN';
+  const canManageAdjustments = permissions.includes('*') || permissions.includes('inventory.adjust');
+  const isOpsManagerOrAdmin = canManageAdjustments && (currentUser.role === 'OPS_MANAGER' || currentUser.role === 'SUPER_ADMIN');
 
   const filteredAdjustments = adjustments.filter((a) => {
     if (!search) return true;
@@ -110,7 +113,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
           </p>
         </div>
 
-        {currentUser.role !== 'CLIENT_USER' && currentUser.role !== 'FINANCE_USER' && currentUser.role !== 'VIEWER' && (
+        {canManageAdjustments && (
           <button
             onClick={onOpenNewAdjustment}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 shadow-2xs transition"
@@ -244,7 +247,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
                         {getApprover(a)}
                       </td>
                       <td className="py-2.5 px-3 text-right">
-                        {a.status === 'PENDING_APPROVAL' && (
+                        {a.status === 'PENDING_APPROVAL' && isOpsManagerOrAdmin && (
                           <button
                             onClick={() => {
                               setSelectedAdj(a);
@@ -266,7 +269,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
       </div>
 
       {/* Manager Decision Modal (SRS S6.4, AT-05) */}
-      {selectedAdj && (
+      {selectedAdj && isOpsManagerOrAdmin && (
         <div className="fixed inset-0 z-60 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full border border-gray-200 p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-gray-200 pb-3">
