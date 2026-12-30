@@ -198,7 +198,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
                     <tr key={a.id} className="hover:bg-gray-50 transition">
                       <td className="py-2.5 px-3 text-gray-400 font-mono tabular-nums">{index + 1}</td>
                       <td className="py-2.5 px-3 font-semibold font-mono text-gray-900">
-                        {a.adjustmentNumber || a.id}
+                        {a.adjustmentNumber || '—'}
                       </td>
                       <td className="py-2.5 px-3 font-mono text-gray-500 text-[11px]">
                         {dateStr}
@@ -276,7 +276,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
               <div className="flex items-center space-x-2">
                 <Sliders className="w-5 h-5 text-indigo-600" />
                 <h3 className="text-sm font-bold text-gray-900">
-                  Authorize Adjustment {selectedAdj.adjustmentNumber || selectedAdj.id}
+                  Authorize Adjustment {selectedAdj.adjustmentNumber || '—'}
                 </h3>
               </div>
               <button onClick={() => setSelectedAdj(null)}>
