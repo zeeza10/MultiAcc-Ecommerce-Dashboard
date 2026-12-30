@@ -65,6 +65,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [savingReturn, setSavingReturn] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
   const [supplierSearch, setSupplierSearch] = useState('');
+  const [returnSearch, setReturnSearch] = useState('');
   const [poSearch, setPoSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -346,6 +347,17 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       : true
   );
 
+
+  const filteredReturns = returns.filter((ret) => {
+    const query = returnSearch.trim().toLowerCase();
+    if (!query) return true;
+    const searchableValues = [
+      ret.returnNumber, ret.orderNumber, ret.customerName, ret.reasonCode,
+      ret.status, ret.refundStatus,
+      ...(ret.lines || []).flatMap(line => [line.notes, line.disposition]),
+    ];
+    return searchableValues.some(value => String(value || '').toLowerCase().includes(query));
+  });
 
   const filteredSuppliers = suppliers.filter((supplier) => {
     const query = supplierSearch.trim().toLowerCase();
@@ -669,7 +681,28 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
 
       {subTab === 'RETURNS' && (
         <div className="space-y-4">
-          <div className="flex justify-end gap-2"><button onClick={() => exportReportCsv('Customer Returns Report', returnReportColumns, returnReportRows)} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button onClick={() => exportReportPdf('Customer Returns Report', returnReportColumns, returnReportRows)} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></div>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="relative w-full sm:max-w-md">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="search"
+                aria-label="Search customer returns"
+                value={returnSearch}
+                onChange={e => setReturnSearch(e.target.value)}
+                placeholder="Search return, order, customer, reason or status..."
+                className="w-full rounded-md border border-gray-300 py-2 pl-9 pr-9 text-xs focus:outline-indigo-500"
+              />
+              {returnSearch && (
+                <button type="button" onClick={() => setReturnSearch('')} aria-label="Clear customer returns search" title="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+                  <XCircle className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="flex items-center justify-between sm:justify-end gap-3">
+              <p className="text-xs text-gray-500" aria-live="polite">Showing <strong className="text-gray-900">{filteredReturns.length}</strong> of {returns.length} returns</p>
+              <div className="flex gap-2"><button onClick={() => exportReportCsv('Customer Returns Report', returnReportColumns, returnReportRows)} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button onClick={() => exportReportPdf('Customer Returns Report', returnReportColumns, returnReportRows)} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></div>
+            </div>
+          </div>
           <div className="bg-white border border-gray-200 rounded-lg shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -687,7 +720,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 text-gray-700">
-                  {returns.map((ret, index) => {
+                  {filteredReturns.map((ret, index) => {
                     const reasonDisplay = ret.reasonCode
                       ? ret.reasonCode.replace(/_/g, ' ')
                       : (ret.lines?.[0]?.notes || (ret.lines?.[0] as any)?.reason || 'Customer Return');
@@ -737,10 +770,10 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                       </tr>
                     );
                   })}
-                  {returns.length === 0 && (
+                  {filteredReturns.length === 0 && (
                     <tr>
                       <td colSpan={9} className="py-8 text-center text-gray-400">
-                        No customer returns recorded.
+                        {returns.length === 0 ? 'No customer returns recorded.' : 'No customer returns match your search.'}
                       </td>
                     </tr>
                   )}
