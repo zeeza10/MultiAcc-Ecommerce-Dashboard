@@ -1065,7 +1065,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   className="rounded text-indigo-600"
                 />
                 <span>
-                  Issue & Record Refund in Financial Ledger ({formatMoney((selectedReturn.refundAmountMinor ?? (selectedReturn as any).totalRefundMinor ?? 0), config.baseCurrency)})
+                  Issue & Record Refund in Financial Ledger ({formatMoney((selectedReturn.refundAmountMinor ?? (selectedReturn as any).totalRefundMinor ?? 0), orders.find(order => order.id === selectedReturn.orderId)?.currency || config.baseCurrency)})
                 </span>
               </label>
             </div>
