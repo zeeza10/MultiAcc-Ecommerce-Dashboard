@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { exportReportCsv, exportReportPdf } from '../utils/reportExport';
 import {
   Truck,
@@ -69,6 +69,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [poSearch, setPoSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const loadRequestSequence = useRef(0);
 
   useEffect(() => {
     if (initialAction === 'CREATE_PURCHASE_ORDER') {
@@ -84,12 +85,22 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   }, [defaultSubTab]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
   }, [currentUser.id, selectedStoreId]);
 
   const loadData = async () => {
+    const requestId = ++loadRequestSequence.current;
     setLoading(true);
     setLoadError('');
+    setSuppliers([]);
+    setPurchaseOrders([]);
+    setReceipts([]);
+    setReturns([]);
+    setOrders([]);
+    setProducts([]);
     try {
       const [supRes, poRes, retRes, ordRes, prodRes] = await Promise.allSettled([
         api.getSuppliers(selectedStoreId),
@@ -98,6 +109,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
         api.getOrders({ accountId: selectedStoreId }),
         api.getProducts(selectedStoreId),
       ]);
+      if (requestId !== loadRequestSequence.current) return;
       const failures: string[] = [];
       if (supRes.status === 'fulfilled') setSuppliers(supRes.value.suppliers || []);
       else failures.push('Suppliers could not be loaded.');
@@ -113,9 +125,12 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       else failures.push('Production Products/SKUs could not be loaded.');
       if (failures.length) setLoadError(failures.join(' '));
     } catch (err) {
+      if (requestId !== loadRequestSequence.current) return;
       setLoadError(err instanceof Error ? err.message : 'Buying and Returns data could not be loaded.');
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestSequence.current) {
+        setLoading(false);
+      }
     }
   };
 
