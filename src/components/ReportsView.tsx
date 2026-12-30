@@ -180,10 +180,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </p>
             </div>
 
-            {reportData.id === 'R-14' && (
+            {reportData.id === 'R-14' && Math.abs(Number(String(reportData.summary?.variance ?? '').replace(/[^0-9.-]/g, ''))) < 0.005 && (
               <div className="flex items-center space-x-1.5 text-xs font-semibold px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
                 <CheckCircle className="w-4 h-4" />
-                <span>Zero Unreconciled Variance (AT-12 Passed)</span>
+                <span>Zero ledger variance</span>
               </div>
             )}
           </div>
