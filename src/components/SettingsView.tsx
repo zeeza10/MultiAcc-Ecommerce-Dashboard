@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Settings as SettingsIcon,
   Save,
@@ -40,24 +40,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     platform: string;
   } | null>(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
+  const healthRequestSequence = useRef(0);
 
   React.useEffect(() => {
-    checkHealth();
+    void checkHealth();
+    return () => {
+      healthRequestSequence.current += 1;
+    };
   }, []);
 
   const checkHealth = async () => {
+    const requestId = ++healthRequestSequence.current;
     setCheckingHealth(true);
     try {
       const res = await api.getHealth();
-      setWorkerHealth(res);
+      if (requestId === healthRequestSequence.current) setWorkerHealth(res);
     } catch {
-      setWorkerHealth({
-        success: false,
-        message: 'Unable to reach backend worker',
-        platform: 'Cloudflare Workers (Offline)',
-      });
+      if (requestId === healthRequestSequence.current) {
+        setWorkerHealth({
+          success: false,
+          message: 'Unable to reach backend worker',
+          platform: 'Cloudflare Workers (Offline)',
+        });
+      }
     } finally {
-      setCheckingHealth(false);
+      if (requestId === healthRequestSequence.current) setCheckingHealth(false);
     }
   };
 
