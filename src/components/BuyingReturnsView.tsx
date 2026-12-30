@@ -64,6 +64,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [returnRequestId, setReturnRequestId] = useState('');
   const [savingReturn, setSavingReturn] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
+  const [supplierSearch, setSupplierSearch] = useState('');
   const [poSearch, setPoSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -345,6 +346,14 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       : true
   );
 
+
+  const filteredSuppliers = suppliers.filter((supplier) => {
+    const query = supplierSearch.trim().toLowerCase();
+    if (!query) return true;
+    return [supplier.name, supplier.code, supplier.contactName, supplier.email, supplier.phone,
+      supplier.currency, supplier.isActive ? 'active' : 'inactive']
+      .some(value => String(value || '').toLowerCase().includes(query));
+  });
 
   const filteredPurchaseOrders = purchaseOrders.filter((po) => {
     const query = poSearch.trim().toLowerCase();
@@ -756,6 +765,34 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             </button>
           </div>
 
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-gray-200 bg-white p-3">
+            <div className="relative w-full sm:max-w-md">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="search"
+                aria-label="Search suppliers"
+                value={supplierSearch}
+                onChange={e => setSupplierSearch(e.target.value)}
+                placeholder="Search by supplier, code, contact, email, phone or status..."
+                className="w-full rounded-md border border-gray-300 py-2 pl-9 pr-9 text-xs focus:outline-indigo-500"
+              />
+              {supplierSearch && (
+                <button
+                  type="button"
+                  onClick={() => setSupplierSearch('')}
+                  aria-label="Clear supplier search"
+                  title="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-gray-500" aria-live="polite">
+              Showing <strong className="text-gray-900">{filteredSuppliers.length}</strong> of {suppliers.length} suppliers
+            </p>
+          </div>
+
           {showSupplierForm && (
             <form onSubmit={handleCreateSupplier} className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
               <h3 className="font-bold text-sm text-gray-900">Create Supplier</h3>
@@ -794,7 +831,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {suppliers.map((s, index) => (
+          {filteredSuppliers.map((s, index) => (
             <div key={s.id} className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs space-y-2 text-xs">
               <div className="flex justify-between items-start">
                 <div>
@@ -830,9 +867,9 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               </div>
             </div>
           ))}
-          {suppliers.length === 0 && (
+          {filteredSuppliers.length === 0 && (
             <div className="col-span-2 py-8 text-center text-gray-400 bg-white rounded-lg border border-gray-200">
-              No suppliers configured.
+              {suppliers.length === 0 ? 'No suppliers configured.' : 'No suppliers match your search.'}
             </div>
           )}
           </div>
