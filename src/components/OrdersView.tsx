@@ -542,6 +542,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-medium text-gray-900">{order.customerName}</div>
+                        {order.buyerId && <div className="text-[10px] text-gray-500 font-mono break-all">Buyer ID: {order.buyerId}</div>}
                         <div className="text-[10px] text-gray-500 truncate max-w-[140px]">
                           {order.shippingAddress.city}, {order.shippingAddress.country}
                         </div>
