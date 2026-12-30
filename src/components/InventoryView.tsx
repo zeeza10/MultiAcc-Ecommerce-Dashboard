@@ -14,6 +14,12 @@ import { api } from '../services/api';
 import { StockBalance, StockLedgerEntry, User, SystemConfig, Client3PL, Product } from '../types';
 import { EbayStockSourcePanel } from './EbayStockSourcePanel';
 
+const formatTimestampUTC = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value || '—';
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date) + ' UTC';
+};
+
 interface InventoryViewProps {
   currentUser: User;
   config: SystemConfig;
@@ -103,7 +109,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     } else {
       const headers = ['Timestamp (UTC)', 'SKU', 'Location', 'Delta', 'State', 'Source Type', 'Doc Ref', 'Created By', 'Note'];
       const rows = ledger.map((l) => [
-        `"${l.createdAt}"`,
+        `"${formatTimestampUTC(l.createdAt)}"`,
         `"${l.sku}"`,
         `"${l.locationCode}"`,
         l.qtyDelta,
@@ -341,7 +347,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     <tr key={row.id} className="hover:bg-gray-50 transition">
                       <td className="py-2 px-3 text-gray-400 tabular-nums">{index + 1}</td>
                       <td className="py-2 px-3 text-gray-500">
-                        {row.createdAt.split('.')[0].replace('T', ' ')}
+                        {formatTimestampUTC(row.createdAt)}
                       </td>
                       <td className="py-2 px-3 font-bold text-indigo-700">{row.sku}</td>
                       <td className="py-2 px-3 text-gray-600">{row.locationCode}</td>
