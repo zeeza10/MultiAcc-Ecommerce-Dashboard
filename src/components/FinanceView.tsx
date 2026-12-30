@@ -49,6 +49,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [loadError, setLoadError] = useState('');
   const [allocationAccounts, setAllocationAccounts] = useState<any[]>([]);
   const [allocationInvoices, setAllocationInvoices] = useState<Invoice[]>([]);
+  const [allocationExpenses, setAllocationExpenses] = useState<Expense[]>([]);
+  const [allocationExpenseId, setAllocationExpenseId] = useState('');
+  const [allocationExpenseAmount, setAllocationExpenseAmount] = useState('');
   const [allocationAccountId, setAllocationAccountId] = useState('');
   const [allocationInvoiceId, setAllocationInvoiceId] = useState('');
   const [allocationAmount, setAllocationAmount] = useState('');
@@ -74,7 +77,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   useEffect(() => {
     if (currentUser.role !== 'SUPER_ADMIN') return;
     let active = true;
-    Promise.allSettled([api.getEbayAccounts(), api.getInvoices('ALL')]).then(results => {
+    Promise.allSettled([api.getEbayAccounts(), api.getInvoices('ALL'), api.getExpenses('ALL')]).then(results => {
       if (!active) return;
       if (results[0].status === 'fulfilled') {
         const accounts = (results[0].value.accounts || []).filter((account: any) => !account.isDemo && (account.environment || 'PRODUCTION') === 'PRODUCTION');
@@ -85,6 +88,11 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         const rows = results[1].value.invoices || [];
         setAllocationInvoices(rows);
         if (rows.length && !allocationInvoiceId) setAllocationInvoiceId(rows[0].id);
+      }
+      if (results[2].status === 'fulfilled') {
+        const rows = results[2].value.expenses || [];
+        setAllocationExpenses(rows);
+        if (rows.length && !allocationExpenseId) setAllocationExpenseId(rows[0].id);
       }
     });
     return () => { active = false; };
@@ -219,6 +227,36 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     }
   };
 
+  const handleAllocateExpenseToStore = async () => {
+    const expense = allocationExpenses.find(row => row.id === allocationExpenseId);
+    if (!expense || !allocationAccountId) return;
+    const amount = Number(allocationExpenseAmount);
+    const amountMinor = Math.round(amount * 100);
+    if (!Number.isFinite(amount) || amountMinor <= 0) {
+      setAllocationMessage('Enter a positive expense allocation amount.');
+      return;
+    }
+    setAllocationSaving(true);
+    setAllocationMessage('');
+    try {
+      await api.allocateStoreFinance({
+        marketplaceAccountId: allocationAccountId,
+        sourceType: 'EXPENSE',
+        sourceId: expense.id,
+        amountMinor,
+        currency: expense.currency || config.baseCurrency,
+        note: allocationNote.trim() || undefined,
+      });
+      setAllocationMessage('Expense allocation saved. Refresh the Dashboard to see allocated expenses for this seller.');
+      setAllocationExpenseAmount('');
+      setAllocationNote('');
+    } catch (error: any) {
+      setAllocationMessage(error?.message || 'Expense allocation could not be saved. Check the remaining allocatable balance and your finance permissions.');
+    } finally {
+      setAllocationSaving(false);
+    }
+  };
+
   const totalDebits = ledger.reduce((a, b) => a + (b.debitMinor || 0), 0);
   const totalCredits = ledger.reduce((a, b) => a + (b.creditMinor || 0), 0);
   const isBalanced = totalDebits === totalCredits;
@@ -257,10 +295,21 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <label className="text-xs font-semibold text-slate-700">Production seller account<select value={allocationAccountId} onChange={event => setAllocationAccountId(event.target.value)} className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal" disabled={!allocationAccounts.length}><option value="">Select account</option>{allocationAccounts.map(account => <option key={account.id} value={account.id}>{account.name || account.username || account.id}</option>)}</select></label>
             <label className="text-xs font-semibold text-slate-700">Invoice<select value={allocationInvoiceId} onChange={event => setAllocationInvoiceId(event.target.value)} className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal"><option value="">Select invoice</option>{allocationInvoices.map(invoice => <option key={invoice.id} value={invoice.id}>{invoice.invoiceNumber} · {invoice.recipientName} · {formatMoney(invoice.totalMinor, invoice.currency)}</option>)}</select></label>
-            <label className="text-xs font-semibold text-slate-700">Amount to allocate ({config.baseCurrency})<input type="number" min="0.01" step="0.01" value={allocationAmount} onChange={event => setAllocationAmount(event.target.value)} placeholder="Enter actual account share" className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal" /></label>
+            <label className="text-xs font-semibold text-slate-700">Amount to allocate ({allocationInvoices.find(row => row.id === allocationInvoiceId)?.currency || config.baseCurrency})<input type="number" min="0.01" step="0.01" value={allocationAmount} onChange={event => setAllocationAmount(event.target.value)} placeholder="Enter actual account share" className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal" /></label>
             <label className="text-xs font-semibold text-slate-700">Allocation note<input value={allocationNote} onChange={event => setAllocationNote(event.target.value)} placeholder="Reason / account reference" className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal" /></label>
           </div>
           <div className="flex flex-wrap items-center gap-3"><button type="button" disabled={allocationSaving || !allocationAccountId || !allocationInvoiceId || !allocationAmount} onClick={() => void handleAllocateInvoiceToStore()} className="rounded-md bg-indigo-700 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">{allocationSaving ? 'Saving allocation…' : 'Save Account Allocation'}</button>{allocationMessage && <span role="status" className="text-xs text-slate-700">{allocationMessage}</span>}</div>
+        </section>
+      )}
+
+      {currentUser.role === 'SUPER_ADMIN' && (
+        <section className="rounded-lg border border-indigo-200 bg-white p-4 space-y-3">
+          <div><h2 className="text-sm font-bold text-slate-900">Assign an Operating Expense to a Seller Account</h2><p className="mt-1 text-xs text-slate-600">Allocate only the actual portion of this recorded expense attributable to the selected seller. The original expense remains unchanged.</p></div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <label className="text-xs font-semibold text-slate-700">Production expense<select value={allocationExpenseId} onChange={event => setAllocationExpenseId(event.target.value)} className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal"><option value="">Select expense</option>{allocationExpenses.map(expense => <option key={expense.id} value={expense.id}>{expense.expenseNumber} · {expense.category} · {formatMoney(expense.amountMinor, expense.currency)}</option>)}</select></label>
+            <label className="text-xs font-semibold text-slate-700">Amount to allocate ({allocationExpenses.find(row => row.id === allocationExpenseId)?.currency || config.baseCurrency})<input type="number" min="0.01" step="0.01" value={allocationExpenseAmount} onChange={event => setAllocationExpenseAmount(event.target.value)} placeholder="Enter actual account share" className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal" /></label>
+            <div className="flex items-end"><button type="button" disabled={allocationSaving || !allocationAccountId || !allocationExpenseId || !allocationExpenseAmount} onClick={() => void handleAllocateExpenseToStore()} className="rounded-md bg-indigo-700 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">Allocate Expense</button></div>
+          </div>
         </section>
       )}
 
