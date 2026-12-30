@@ -34,6 +34,10 @@ interface OrdersViewProps {
 
 const formatMoney = (minor: number, currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format((Number(minor) || 0) / 100);
 const getSourceOrderNumber = (order: Order) => order.salesSource === 'EBAY' && order.externalOrderId ? order.externalOrderId : order.orderNumber;
+const formatOrderDateTime = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(date) + ' UTC';
+};
 
 export const OrdersView: React.FC<OrdersViewProps> = ({
   currentUser,
@@ -221,13 +225,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
   const reportColumns = [
     { key: 'orderNumber', label: 'Order Number' }, { key: 'marketplaceId', label: 'Marketplace ID' }, { key: 'buyerId', label: 'Buyer User ID' },
-    { key: 'date', label: 'Order Date (UTC)' }, { key: 'customer', label: 'Customer' },
+    { key: 'date', label: 'Order Date & Time (UTC)' }, { key: 'customer', label: 'Customer' },
     { key: 'status', label: 'Status' }, { key: 'payment', label: 'Payment Status' },
     { key: 'total', label: 'Total' }, { key: 'carrier', label: 'Carrier' }, { key: 'tracking', label: 'Tracking Number' },
   ];
   const reportRows = orders.map(order => ({
     orderNumber: order.orderNumber, marketplaceId: order.externalOrderId || '', buyerId: order.buyerId || '',
-    date: order.createdAt, customer: order.customerName, status: order.status,
+    date: formatOrderDateTime(order.createdAt), customer: order.customerName, status: order.status,
     payment: order.paymentState, total: formatMoney(order.totalMinor, order.currency || config.baseCurrency),
     carrier: order.carrier || '', tracking: order.trackingNumber || '',
   }));
@@ -548,7 +552,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         </div>
                       </td>
                       <td className="py-2.5 px-3 font-mono text-gray-500 text-[11px]">
-                        {order.createdAt.split('T')[0]}
+                        {formatOrderDateTime(order.createdAt)}
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="text-gray-900 font-medium">{order.lines.length} line item(s)</div>
