@@ -51,6 +51,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [sku, setSku] = useState('');
   const [appliedFilters, setAppliedFilters] = useState<{ startDate?: string; endDate?: string; sku?: string }>({});
   const [filterError, setFilterError] = useState('');
+  const [reportError, setReportError] = useState('');
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
@@ -64,11 +66,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const loadReport = async (id: string) => {
     setLoading(true);
+    setReportError('');
+    setReportData(null);
     try {
       const data = await api.getReport(id, { accountId: selectedStoreId, ...appliedFilters });
       setReportData(data);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to run report:', err);
+      setReportError(err?.message || 'The report could not be loaded. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -79,7 +84,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const visibleRows = reportRows.slice((page - 1) * pageSize, page * pageSize);
 
   const exportCurrentReport = async () => {
-    if (!reportData) return;
+    if (!reportData || exporting) return;
+    setExporting(true);
     try {
       const blob = await api.exportReport(selectedReportId, { accountId: selectedStoreId, ...appliedFilters });
       const objectUrl = URL.createObjectURL(blob);
@@ -90,6 +96,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       URL.revokeObjectURL(objectUrl);
     } catch (err: any) {
       alert(err.message || 'Report export failed.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -108,10 +116,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         <button
           onClick={exportCurrentReport}
+          disabled={!reportData || loading || exporting}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-800 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition"
         >
           <Download className="w-3.5 h-3.5 text-indigo-600" />
-          <span>Export {selectedReportId} CSV</span>
+          <span>{exporting ? 'Exporting…' : `Export ${selectedReportId} CSV`}</span>
         </button>
       </div>
 
@@ -163,6 +172,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           ))}
         </div>
       </div>
+
+      {reportError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          <span>{reportError}</span>
+          <button type="button" onClick={() => loadReport(selectedReportId)} className="rounded-md border border-rose-300 bg-white px-3 py-1.5 font-semibold hover:bg-rose-100">Retry report</button>
+        </div>
+      )}
+
+      {loading && !reportData && !reportError && (
+        <div role="status" className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading {selectedReportId}…</div>
+      )}
 
       {/* Active Report Header & Summary Banner */}
       {reportData && (
