@@ -133,18 +133,25 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     a.click();
   };
 
+  const normalizedSearch = search.trim().toLowerCase();
+
   const filteredBalances = balances.filter(
-    (b) => !search || b.sku.toLowerCase().includes(search.toLowerCase())
+    (b) => !normalizedSearch || b.sku.toLowerCase().includes(normalizedSearch)
   );
 
-  const filteredLedger = ledger.filter(
-    (l) =>
-      !search ||
-      l.sku.toLowerCase().includes(search.toLowerCase()) ||
-      l.sourceId.toLowerCase().includes(search.toLowerCase()) ||
-      l.sourceType.toLowerCase().includes(search.toLowerCase()) ||
-      (l.note && l.note.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filteredLedger = ledger.filter((entry) => {
+    if (!normalizedSearch) return true;
+
+    return [
+      entry.sku,
+      entry.locationCode,
+      entry.state,
+      entry.sourceId,
+      entry.sourceType,
+      entry.createdBy,
+      entry.note || '',
+    ].some((value) => value.toLowerCase().includes(normalizedSearch));
+  });
 
   return (
     <div className="space-y-4">
@@ -226,7 +233,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             placeholder={
               activeTab === 'BALANCES'
                 ? 'Search SKU balances...'
-                : 'Search movements by SKU, Document ID, Source Type, Note...'
+                : 'Search SKU, Location, State, Document ID, Source Type, Recorded By, Note...'
             }
             className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
