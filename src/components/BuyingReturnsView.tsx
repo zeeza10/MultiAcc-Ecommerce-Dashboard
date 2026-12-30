@@ -62,6 +62,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [returnDispositions, setReturnDispositions] = useState<Record<string, string>>({});
   const [issueRefund, setIssueRefund] = useState(true);
   const [returnRequestId, setReturnRequestId] = useState('');
+  const [savingReturn, setSavingReturn] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -243,7 +244,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   };
 
   const handleConfirmDisposition = async () => {
-    if (!selectedReturn) return;
+    if (!selectedReturn || savingReturn) return;
 
     const disps = (selectedReturn.lines || []).map((l) => ({
       lineId: l.id,
@@ -253,13 +254,16 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
 
     const requestId = returnRequestId || window.crypto.randomUUID();
     setReturnRequestId(requestId);
+    setSavingReturn(true);
     try {
       await api.processReturnDisposition(selectedReturn.id, disps, issueRefund, requestId);
       setSelectedReturn(null);
       setReturnRequestId('');
-      loadData();
+      await loadData();
     } catch (err: any) {
       alert(err.message || 'Disposition recording failed');
+    } finally {
+      setSavingReturn(false);
     }
   };
 
@@ -981,7 +985,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   Inspect & Dispose Return {selectedReturn.returnNumber}
                 </h3>
               </div>
-              <button onClick={() => setSelectedReturn(null)}>
+              <button onClick={() => setSelectedReturn(null)} disabled={savingReturn}>
                 <XCircle className="w-5 h-5 text-gray-400" />
               </button>
             </div>
@@ -1039,15 +1043,17 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             <div className="flex justify-end space-x-2 pt-2 border-t border-gray-200">
               <button
                 onClick={() => setSelectedReturn(null)}
-                className="px-3 py-1.5 bg-gray-100 text-gray-700 font-medium rounded text-xs"
+                disabled={savingReturn}
+                className="px-3 py-1.5 bg-gray-100 text-gray-700 font-medium rounded text-xs disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmDisposition}
-                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded text-xs shadow-2xs"
+                disabled={savingReturn}
+                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded text-xs shadow-2xs disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Finalize Inspection & Post Ledger
+                {savingReturn ? 'Posting Return...' : 'Finalize Inspection & Post Ledger'}
               </button>
             </div>
           </div>
