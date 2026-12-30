@@ -874,6 +874,9 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         <label className="block text-gray-600 font-medium mb-1">Received (Sellable)</label>
                         <input
                           type="number"
+                          min="0"
+                          max={Math.max(0, line.orderedQty - line.receivedQty)}
+                          step="1"
                           value={input.received}
                           onChange={(e) => {
                             setReceiveInputs({
@@ -889,6 +892,9 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         <label className="block text-gray-600 font-medium mb-1">Damaged on Arrival</label>
                         <input
                           type="number"
+                          min="0"
+                          max={Math.max(0, line.orderedQty - line.receivedQty - input.received)}
+                          step="1"
                           value={input.damaged}
                           onChange={(e) => {
                             setReceiveInputs({
@@ -929,7 +935,12 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               </button>
               <button
                 onClick={handleConfirmReceipt}
-                className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded text-xs shadow-2xs"
+                disabled={(selectedPo.lines || []).some(line => {
+                  const input = receiveInputs[line.productId] || { received: 0, damaged: 0 };
+                  const remaining = Math.max(0, line.orderedQty - line.receivedQty);
+                  return input.received < 0 || input.damaged < 0 || input.received + input.damaged > remaining;
+                })}
+                className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded text-xs shadow-2xs disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Post Goods Receipt to Ledger
               </button>
