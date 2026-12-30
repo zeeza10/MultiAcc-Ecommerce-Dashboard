@@ -755,13 +755,22 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   <span className="font-medium text-gray-500">Contact Person:</span> {s.contactName}
                 </div>
                 <div>
-                  <span className="font-medium text-gray-500">Email:</span> {s.email}
+                  <span className="font-medium text-gray-500">Email:</span> {s.email || '—'}
+                </div>
+                <div>
+                  <span className="font-medium text-gray-500">Phone:</span> {s.phone || '—'}
                 </div>
                 <div>
                   <span className="font-medium text-gray-500">Payment Terms:</span> Net {s.paymentTermsDays} Days
                 </div>
                 <div>
                   <span className="font-medium text-gray-500">Default Currency:</span> {s.currency}
+                </div>
+                <div>
+                  <span className="font-medium text-gray-500">Lead Time:</span> {s.leadTimeDays} Days
+                </div>
+                <div>
+                  <span className="font-medium text-gray-500">Purchase Orders:</span> {purchaseOrders.filter(po => po.supplierId === s.id).length}
                 </div>
               </div>
             </div>
