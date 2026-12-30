@@ -171,6 +171,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
 
   const handleCreatePurchaseOrder = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (savingPo) return;
     const taxAmount = Number(poTaxAmount);
     const hasValidTax = poTaxAmount.trim() !== '' && Number.isFinite(taxAmount) && taxAmount >= 0;
     const hasValidLines = poLines.length > 0 && poLines.every(line => {
@@ -458,7 +459,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   <h3 className="font-bold text-sm text-gray-900">New Purchase Order</h3>
                   <p className="text-xs text-gray-500">A new order is saved as DRAFT and must be approved before receiving.</p>
                 </div>
-                <button type="button" onClick={() => setShowPoForm(false)} className="text-xs text-gray-500 hover:text-gray-900">Close</button>
+                <button type="button" onClick={() => setShowPoForm(false)} disabled={savingPo} className="text-xs text-gray-500 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50">Close</button>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
