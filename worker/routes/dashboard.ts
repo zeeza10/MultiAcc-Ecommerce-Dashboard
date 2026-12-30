@@ -313,8 +313,11 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     const storeAllocatedExpensesMinor = expenses.filter(row => String(row.currency || '').trim() === currency)
       .reduce((sum, row) => sum + Number(row.amount_minor || 0), 0);
     const productById = new Map(products.map(product => [product.id, product]));
-    const lowStockItems = balances.filter(balance =>
-      Number(balance.available || 0) <= Number(productById.get(balance.productId)?.low_stock_threshold || 0)
+    const productsMissingLowStockThreshold = products.filter(product =>
+      product.low_stock_threshold == null || !Number.isFinite(Number(product.low_stock_threshold))
+    ).length;
+    const lowStockItems = productsMissingLowStockThreshold > 0 ? null : balances.filter(balance =>
+      Number(balance.available || 0) <= Number(productById.get(balance.productId)?.low_stock_threshold)
     ).length;
     const totalStockUnits = balances.reduce((sum, balance) => sum + Number(balance.onHand || 0), 0);
     const inventoryHasUncostedStock = balances.some(balance => {
@@ -358,6 +361,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       pendingOrders: pendingOrders.length,
       revenueMinor,
       lowStockItems: storeScoped && storeInventoryAllocationCount === 0 ? null : lowStockItems,
+      productsMissingLowStockThreshold,
       totalStockUnits: storeScoped && storeInventoryAllocationCount === 0 ? null : totalStockUnits,
       inventoryValueMinor: storeScoped && storeInventoryAllocationCount === 0 ? null : inventoryValueMinor,
       supplierPayablesMinor: storeScoped && storeInvoiceAllocationCount === 0 ? null : supplierPayablesMinor,
