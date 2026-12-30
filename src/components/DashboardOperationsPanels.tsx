@@ -193,7 +193,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       { label: 'Outstanding Payments', value: loading ? '…' : formatMoney(kpis?.outstandingPaymentsMinor, currency), note: financeNote, icon: Wallet, color: 'text-pink-700 bg-pink-50', tab: 'invoices' },
       { label: 'Allocated Expenses', value: loading ? '…' : formatMoney(kpis?.storeAllocatedExpensesMinor, currency), note: Number(kpis?.storeExpenseAllocationCount || 0) === 0 && selectedStoreId !== 'ALL' ? 'No expenses allocated to this seller yet' : 'Explicitly allocated operating expenses', icon: Receipt, color: 'text-amber-700 bg-amber-50', tab: 'expenses' },
     ];
-  }, [charts, ebayReturnCount, ebayReturnError, ebayReturnLoading, invoices, kpis, loading, orderKpis, returns]);
+  }, [charts, ebayReturnCount, ebayReturnError, ebayReturnLoading, invoices, kpis, loading, orderKpis, returns, selectedStoreId]);
 
   const recentPaymentRows = [...payments].sort((a, b) => {
     const aDate = new Date(a.paymentDate).getTime();
