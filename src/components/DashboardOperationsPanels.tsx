@@ -315,7 +315,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
                 {loading && invoices.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">Loading invoices…</td></tr>
                   : overdueInvoices.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">No overdue invoices found.</td></tr>
                   : overdueInvoices.map(invoice => <tr key={invoice.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-2.5 font-semibold text-slate-800">{invoice.invoiceNumber}</td>
+                    <td className="px-4 py-2.5 font-semibold text-slate-800">{invoice.invoiceNumber || '—'}</td>
                     <td className="px-4 py-2.5 text-slate-700">{invoice.recipientName || '—'}</td>
                     <td className="px-4 py-2.5 text-slate-500">{formatDateUTC(invoice.dueDate)}</td>
                     <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-rose-700">{formatMoney(outstanding(invoice), invoice.currency || 'GBP')}</td>
