@@ -46,6 +46,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [newSku, setNewSku] = useState('');
   const [newName, setNewName] = useState('');
   const [newBarcode, setNewBarcode] = useState('');
+  const [newWeightKg, setNewWeightKg] = useState('');
+  const [newLengthCm, setNewLengthCm] = useState('');
+  const [newWidthCm, setNewWidthCm] = useState('');
+  const [newHeightCm, setNewHeightCm] = useState('');
   const [newCategory, setNewCategory] = useState('');
   const [newCost, setNewCost] = useState('');
   const [newPrice, setNewPrice] = useState('');
@@ -91,6 +95,11 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     const price = Number.parseFloat(newPrice);
     const threshold = Number.parseInt(newThreshold, 10);
     const reorder = Number.parseInt(newReorder, 10);
+    const physicalValues = [newWeightKg, newLengthCm, newWidthCm, newHeightCm].filter(value => value.trim() !== '').map(Number);
+    if (physicalValues.some(value => !Number.isFinite(value) || value < 0)) {
+      setFormError('Weight and dimensions must be valid non-negative numbers.');
+      return;
+    }
     if (![cost, price].every(value => Number.isFinite(value) && value >= 0) ||
         ![threshold, reorder].every(value => Number.isSafeInteger(value) && value >= 0)) {
       setFormError('Enter valid non-negative cost, price and stock thresholds.');
@@ -102,6 +111,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         sku: newSku.trim().toUpperCase(),
         name: newName.trim(),
         barcode: newBarcode.trim() || undefined,
+        weightKg: newWeightKg.trim() ? Number(newWeightKg) : undefined,
+        dimensions: [newLengthCm, newWidthCm, newHeightCm].some(value => value.trim() !== '') ? {
+          lengthCm: newLengthCm.trim() ? Number(newLengthCm) : 0,
+          widthCm: newWidthCm.trim() ? Number(newWidthCm) : 0,
+          heightCm: newHeightCm.trim() ? Number(newHeightCm) : 0,
+        } : undefined,
         category: newCategory.trim(),
         costPriceMinor: Math.round(cost * 100),
         sellingPriceMinor: Math.round(price * 100),
@@ -116,6 +131,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       setNewSku('');
       setNewName('');
       setNewBarcode('');
+      setNewWeightKg('');
+      setNewLengthCm('');
+      setNewWidthCm('');
+      setNewHeightCm('');
       setNewCategory('');
       setNewCost('');
       setNewPrice('');
@@ -407,6 +426,28 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   placeholder="e.g. 5060001001099"
                   className="w-full border border-gray-300 rounded-md p-2 font-mono"
                 />
+              </div>
+
+              <div className="rounded-md border border-gray-200 bg-slate-50 p-3 space-y-2">
+                <div className="font-semibold text-gray-800">Physical Product Specifications</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-gray-700 mb-1">Weight (kg)</label>
+                    <input type="number" min="0" step="0.001" value={newWeightKg} onChange={(e) => setNewWeightKg(e.target.value)} placeholder="Optional" className="w-full border border-gray-300 rounded-md p-2" />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <label className="block font-semibold text-gray-700 mb-1">Length (cm)
+                      <input type="number" min="0" step="0.1" value={newLengthCm} onChange={(e) => setNewLengthCm(e.target.value)} className="mt-1 w-full border border-gray-300 rounded-md p-2" />
+                    </label>
+                    <label className="block font-semibold text-gray-700 mb-1">Width (cm)
+                      <input type="number" min="0" step="0.1" value={newWidthCm} onChange={(e) => setNewWidthCm(e.target.value)} className="mt-1 w-full border border-gray-300 rounded-md p-2" />
+                    </label>
+                    <label className="block font-semibold text-gray-700 mb-1">Height (cm)
+                      <input type="number" min="0" step="0.1" value={newHeightCm} onChange={(e) => setNewHeightCm(e.target.value)} className="mt-1 w-full border border-gray-300 rounded-md p-2" />
+                    </label>
+                  </div>
+                </div>
+                <p className="text-[10px] text-gray-500">Optional values are saved only when entered. Dimensions use centimetres and weight uses kilograms.</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
