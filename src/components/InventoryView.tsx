@@ -135,9 +135,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   const normalizedSearch = search.trim().toLowerCase();
 
-  const filteredBalances = balances.filter(
-    (b) => !normalizedSearch || b.sku.toLowerCase().includes(normalizedSearch)
-  );
+  const filteredBalances = balances.filter((balance) => {
+    if (!normalizedSearch) return true;
+
+    const ownerName = balance.ownerId === 'operator'
+      ? 'operator'
+      : clients.find((client) => client.id === balance.ownerId)?.companyName || '';
+
+    return [
+      balance.sku,
+      balance.ownerId,
+      ownerName,
+    ].some((value) => value.toLowerCase().includes(normalizedSearch));
+  });
 
   const filteredLedger = ledger.filter((entry) => {
     if (!normalizedSearch) return true;
@@ -232,7 +242,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
               activeTab === 'BALANCES'
-                ? 'Search SKU balances...'
+                ? 'Search SKU or Owner...'
                 : 'Search SKU, Location, State, Document ID, Source Type, Recorded By, Note...'
             }
             className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
