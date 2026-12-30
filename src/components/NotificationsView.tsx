@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Bell,
   AlertTriangle,
@@ -35,9 +35,15 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState('');
+  const notificationsRequestSequence = useRef(0);
 
   useEffect(() => {
+    setNotifications([]);
+    setTotalCount(0);
     void loadNotifications();
+    return () => {
+      notificationsRequestSequence.current += 1;
+    };
   }, [currentUser.id]);
 
   useEffect(() => {
@@ -63,15 +69,19 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   }, []);
 
   const loadNotifications = async (showLoading = true) => {
+    const requestId = ++notificationsRequestSequence.current;
     if (showLoading) setLoading(true);
     try {
       const res = await api.getNotifications();
+      if (requestId !== notificationsRequestSequence.current) return;
       setNotifications(res.notifications);
       setTotalCount(res.totalCount || res.notifications.length);
     } catch (err) {
-      console.error('Failed to load notifications:', err);
+      if (requestId === notificationsRequestSequence.current) {
+        console.error('Failed to load notifications:', err);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === notificationsRequestSequence.current) setLoading(false);
     }
   };
 
@@ -160,7 +170,9 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       </div>
 
       <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-2xs divide-y divide-gray-100">
-        {notifications.length === 0 ? (
+        {loading ? (
+          <div className="p-8 text-center text-gray-500 text-xs">Loading notifications...</div>
+        ) : notifications.length === 0 ? (
           <div className="p-8 text-center text-gray-400 text-xs">
             No new live eBay orders have been received.
           </div>
