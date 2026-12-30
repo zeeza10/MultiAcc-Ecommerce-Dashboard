@@ -250,7 +250,8 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
         reserved: Number(row.reserved_quantity || 0),
         available: Math.max(0, Number(row.allocated_quantity || 0) - Number(row.reserved_quantity || 0)),
         incoming: 0, damaged: 0, quarantined: 0, missing: 0, totalStock: Number(row.allocated_quantity || 0),
-        weightedAverageCostMinor: Number(productByIdForAllocation.get(row.product_id)?.cost_price_minor || 0),
+        weightedAverageCostMinor: productByIdForAllocation.get(row.product_id)?.cost_price_minor == null
+          ? null : Number(productByIdForAllocation.get(row.product_id)?.cost_price_minor),
       }));
 
       const financeAllocations = financeAllocationsResult.data || [];
@@ -314,10 +315,18 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       Number(balance.available || 0) <= Number(productById.get(balance.productId)?.low_stock_threshold || 0)
     ).length;
     const totalStockUnits = balances.reduce((sum, balance) => sum + Number(balance.onHand || 0), 0);
-    const inventoryValueMinor = balances.reduce((sum, balance) => {
+    const inventoryHasUncostedStock = balances.some(balance => {
+      const product = productById.get(balance.productId);
+      const quantity = Number(balance.onHand || 0);
+      if (quantity <= 0 || String(product?.currency || 'GBP').trim() !== currency) return false;
+      const unitCost = balance.weightedAverageCostMinor ?? product?.cost_price_minor;
+      return unitCost == null || !Number.isFinite(Number(unitCost));
+    });
+    const inventoryValueMinor = inventoryHasUncostedStock ? null : balances.reduce((sum, balance) => {
       const product = productById.get(balance.productId);
       if (String(product?.currency || 'GBP').trim() !== currency) return sum;
-      return sum + Number(balance.onHand || 0) * Number(balance.weightedAverageCostMinor || 0);
+      const unitCost = balance.weightedAverageCostMinor ?? product?.cost_price_minor;
+      return sum + Number(balance.onHand || 0) * Number(unitCost);
     }, 0);
     
     const outstandingForCurrency = (row: any) =>
