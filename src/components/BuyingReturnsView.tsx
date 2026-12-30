@@ -64,6 +64,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [returnRequestId, setReturnRequestId] = useState('');
   const [savingReturn, setSavingReturn] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
+  const [poSearch, setPoSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -345,6 +346,14 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   );
 
 
+  const filteredPurchaseOrders = purchaseOrders.filter((po) => {
+    const query = poSearch.trim().toLowerCase();
+    if (!query) return true;
+    return [po.poNumber, po.supplierName, po.status, po.createdAt, po.expectedDate,
+      ...(po.lines || []).flatMap(line => [line.sku, line.productName])]
+      .some(value => String(value || '').toLowerCase().includes(query));
+  });
+
   const poReportColumns = [{ key: 'poNumber', label: 'PO Number' }, { key: 'supplier', label: 'Supplier' }, { key: 'status', label: 'Status' }, { key: 'date', label: 'Created Date' }, { key: 'expected', label: 'Expected Delivery' }, { key: 'items', label: 'Items / Quantities' }, { key: 'total', label: 'Total' }];
   const poReportRows = purchaseOrders.map(po => ({ poNumber: po.poNumber, supplier: po.supplierName, status: po.status, date: po.createdAt || '', expected: po.expectedDate || '', items: (po.lines || []).map(line => line.sku + ': ' + line.receivedQty + '/' + line.orderedQty).join('; '), total: new Intl.NumberFormat('en-GB', { style: 'currency', currency: po.currency || config.baseCurrency }).format((po.totalMinor || 0) / 100) }));
   const returnReportColumns = [{ key: 'returnNumber', label: 'Return Number' }, { key: 'orderNumber', label: 'Order Number' }, { key: 'customer', label: 'Customer' }, { key: 'reason', label: 'Reason' }, { key: 'status', label: 'Inspection Status' }, { key: 'disposition', label: 'Disposition' }, { key: 'refundStatus', label: 'Refund Status' }, { key: 'refund', label: 'Refund Amount' }];
@@ -547,6 +556,14 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
           )}
 
           <div className="bg-white border border-gray-200 rounded-lg shadow-2xs overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-gray-200 bg-white p-3">
+              <div className="relative w-full max-w-md">
+                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                <input type="text" aria-label="Search purchase orders" value={poSearch} onChange={event => setPoSearch(event.target.value)} placeholder="Search PO number, supplier, status, SKU or date..." className="w-full rounded-md border border-gray-300 py-1.5 pl-8 pr-9 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+                {poSearch && <button type="button" onClick={() => setPoSearch('')} aria-label="Clear purchase order search" title="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><XCircle className="h-3.5 w-3.5" /></button>}
+              </div>
+              <span className="shrink-0 text-xs text-gray-500">Showing {filteredPurchaseOrders.length} of {purchaseOrders.length}</span>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
@@ -563,7 +580,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 text-gray-700">
-                  {purchaseOrders.map((po, index) => (
+                  {filteredPurchaseOrders.map((po, index) => (
                     <tr key={po.id} className="hover:bg-gray-50 transition">
                       <td className="py-2.5 px-3 text-gray-400 font-mono tabular-nums">{index + 1}</td>
                       <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">{po.poNumber}</td>
@@ -624,10 +641,10 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                       </td>
                     </tr>
                   ))}
-                  {purchaseOrders.length === 0 && (
+                  {filteredPurchaseOrders.length === 0 && (
                     <tr>
                       <td colSpan={9} className="py-8 text-center text-gray-400">
-                        No purchase orders found.
+                        {purchaseOrders.length === 0 ? 'No purchase orders found.' : 'No purchase orders match your search.'}
                       </td>
                     </tr>
                   )}
