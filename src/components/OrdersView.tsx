@@ -228,7 +228,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const reportRows = orders.map(order => ({
     orderNumber: order.orderNumber, marketplaceId: order.externalOrderId || '',
     date: order.createdAt, customer: order.customerName, status: order.status,
-    payment: order.paymentState, total: (order.totalMinor / 100).toFixed(2),
+    payment: order.paymentState, total: new Intl.NumberFormat('en-GB', { style: 'currency', currency: order.currency || 'GBP' }).format(order.totalMinor / 100),
     carrier: order.carrier || '', tracking: order.trackingNumber || '',
   }));
   const exportCsv = () => exportReportCsv('Orders Report', reportColumns, reportRows);
