@@ -675,9 +675,11 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         <td className="py-2.5 px-3">
                           <span
                             className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                              ret.status === 'INSPECTED' || ret.status === 'CLOSED'
+                              ret.status === 'CLOSED' || ret.status === 'INSPECTED'
                                 ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-amber-100 text-amber-800'
+                                : ret.status === 'RECEIVED'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-amber-100 text-amber-800'
                             }`}
                           >
                             {ret.status}
@@ -687,7 +689,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                           {(ret.lines || []).map((l) => l.disposition || 'Pending Inspection').join(', ') || 'Pending'}
                         </td>
                         <td className="py-2.5 px-3">
-                          <span className="font-semibold text-emerald-700">
+                          <span className={`font-semibold ${ret.refundStatus === 'ISSUED' ? 'text-emerald-700' : 'text-amber-700'}`}>
                             {ret.refundStatus || 'Pending'} {refundAmount > 0 ? `(${formatMoney(refundAmount, config.baseCurrency)})` : ''}
                           </span>
                         </td>
