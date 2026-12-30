@@ -113,6 +113,13 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
     let active = true;
     setLoading(true);
     setLoadError('');
+    // Clear the previous account/environment's rows before loading the new scope.
+    setInvoices([]);
+    setReturns([]);
+    setPayments([]);
+    setRecentOrders([]);
+    setRecentStockMovements([]);
+    setStorageSnapshots([]);
     Promise.allSettled([
       api.getInvoices(selectedStoreId),
       api.getReturns(selectedStoreId),
