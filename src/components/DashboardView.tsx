@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Download, Package, RefreshCw } from 'lucide-react';
 import { api } from '../services/api';
 import { DashboardOperationsPanels } from './DashboardOperationsPanels';
@@ -34,8 +34,10 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
   const [charts, setCharts] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestSequence = useRef(0);
 
   const load = async () => {
+    const requestId = ++requestSequence.current;
     setLoading(true);
     setError('');
     const results = await Promise.allSettled([
@@ -43,6 +45,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
       api.getKPIs(period, selectedStoreId, selectedEnvironment),
       api.getCharts(selectedStoreId, selectedEnvironment, appliedDateRange || undefined),
     ]);
+    if (requestId !== requestSequence.current) return;
     const errors: string[] = [];
     if (results[0].status === 'fulfilled') setOrderKpis(results[0].value?.orderKpis || null); else errors.push('Order summary unavailable.');
     if (results[1].status === 'fulfilled') setKpis(results[1].value?.kpis || null); else errors.push('Inventory summary unavailable.');
@@ -53,6 +56,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
 
   useEffect(() => {
     let active = true;
+    const requestId = ++requestSequence.current;
     setLoading(true);
     setError('');
     Promise.allSettled([
@@ -60,7 +64,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
       api.getKPIs(period, selectedStoreId, selectedEnvironment),
       api.getCharts(selectedStoreId, selectedEnvironment, appliedDateRange || undefined),
     ]).then(results => {
-      if (!active) return;
+      if (!active || requestId !== requestSequence.current) return;
       const errors: string[] = [];
       if (results[0].status === 'fulfilled') setOrderKpis(results[0].value?.orderKpis || null); else {
         console.error('[Dashboard] Order KPI request failed:', results[0].reason);
@@ -77,7 +81,10 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
       setError(errors.join(' '));
       setLoading(false);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      requestSequence.current += 1;
+    };
   }, [period, dateMode, appliedDateRange, selectedStoreId, selectedEnvironment, currentUser.id]);
 
   const applyCustomDateRange = () => {
