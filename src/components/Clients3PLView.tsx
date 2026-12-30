@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Users,
   Archive,
@@ -45,6 +45,8 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
   const [selectedClientId, setSelectedClientId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [actionMsg, setActionMsg] = useState('');
+  const loadRequestSequence = useRef(0);
+  const billingPreviewRequestSequence = useRef(0);
 
   useEffect(() => {
     if (defaultSubTab) {
@@ -53,48 +55,70 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
   }, [defaultSubTab]);
 
   useEffect(() => {
-    load3PLData();
+    void load3PLData();
+    return () => {
+      loadRequestSequence.current += 1;
+      billingPreviewRequestSequence.current += 1;
+    };
   }, [currentUser.id, selectedStoreId]);
 
   const load3PLData = async () => {
+    const requestId = ++loadRequestSequence.current;
     setLoading(true);
+    setClients([]);
+    setRateCards([]);
+    setSnapshots([]);
+    setOrders([]);
+    setShipmentRecords([]);
+    setShipmentLoadError('');
+    setBillingPreview(null);
+    setSelectedClientId('');
     try {
       const [clientRes, snapRes, ordRes] = await Promise.all([
         api.get3PLClients(selectedStoreId),
         api.getStorageSnapshots(selectedStoreId),
         api.getOrders({ accountId: selectedStoreId }),
       ]);
+      if (requestId !== loadRequestSequence.current) return;
       setClients(clientRes.clients);
       setRateCards(clientRes.rateCards);
       setSnapshots(snapRes.snapshots);
       setOrders(ordRes.orders);
       try {
         const shipmentRes = await api.getSellerShippingShipments();
+        if (requestId !== loadRequestSequence.current) return;
         setShipmentRecords(Array.isArray(shipmentRes.shipments) ? shipmentRes.shipments : []);
         setShipmentLoadError('');
       } catch (shipmentErr) {
+        if (requestId !== loadRequestSequence.current) return;
         setShipmentRecords([]);
         setShipmentLoadError(shipmentErr instanceof Error ? shipmentErr.message : 'Shipment records could not be loaded.');
       }
+      if (requestId !== loadRequestSequence.current) return;
       if (clientRes.clients.length > 0) {
-        runBillingPreview(clientRes.clients[0].id);
-      } else {
-        setSelectedClientId('');
-        setBillingPreview(null);
+        void runBillingPreview(clientRes.clients[0].id);
       }
     } catch (err) {
+      if (requestId !== loadRequestSequence.current) return;
       console.error('Failed to load 3PL data:', err);
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestSequence.current) {
+        setLoading(false);
+      }
     }
   };
 
   const runBillingPreview = async (clientId: string) => {
+    const requestId = ++billingPreviewRequestSequence.current;
     setSelectedClientId(clientId);
+    setBillingPreview(null);
     try {
       const res = await api.getBillingPreview(clientId, selectedStoreId);
-      setBillingPreview(res);
+      if (requestId === billingPreviewRequestSequence.current) {
+        setBillingPreview(res);
+      }
     } catch (err) {
+      if (requestId !== billingPreviewRequestSequence.current) return;
       console.error('Billing preview failed:', err);
     }
   };
