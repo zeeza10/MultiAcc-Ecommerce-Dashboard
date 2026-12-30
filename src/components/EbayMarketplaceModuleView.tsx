@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, AlertCircle, ArrowDownToLine, ArrowUpRight, BarChart3, CalendarDays,
   CheckCircle2, ChevronDown, Clock3, CreditCard, Download, Filter, Layers3,
@@ -101,15 +101,23 @@ export const EbayMarketplaceModuleView: React.FC<{ module: ModuleKey; selectedSt
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [financeSyncing, setFinanceSyncing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const loadRequestSequence = useRef(0);
 
   const load = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true); else setRefreshing(true);
+    const requestId = ++loadRequestSequence.current;
+    if (!quiet) {
+      setLoading(true);
+      setAccount(null);
+      setRecords(null);
+      setLastUpdated(null);
+    } else setRefreshing(true);
     setError('');
     try {
       if (!selectedStoreId || selectedStoreId === 'ALL') {
         setAccount(null); setRecords(null); return;
       }
       const accountResponse = await api.getEbayAccounts(selectedStoreId);
+      if (requestId !== loadRequestSequence.current) return;
       const selected = (accountResponse.accounts || []).find((a: any) => a.id === selectedStoreId && !a.isDemo && a.environment === 'PRODUCTION' && a.authStatus === 'CONNECTED');
       if (!selected) { setAccount(null); setRecords(null); return; }
       setAccount(selected);
@@ -118,13 +126,29 @@ export const EbayMarketplaceModuleView: React.FC<{ module: ModuleKey; selectedSt
       else if (module === 'RETURNS') { const result = await api.getEbayReturns(selected.id); data = result.returns || []; }
       else if (module === 'ANALYTICS') { const result = await api.getEbayAnalytics(selected.id); data = result.resources || []; }
       else data = await api.getEbayFinances(selected.id);
+      if (requestId !== loadRequestSequence.current) return;
       setRecords(data);
       setLastUpdated(new Date().toISOString());
-    } catch (e: any) { setError(e?.message || 'Could not load marketplace data.'); }
-    finally { setLoading(false); setRefreshing(false); }
+    } catch (e: any) {
+      if (requestId !== loadRequestSequence.current) return;
+      setError(e?.message || 'Could not load marketplace data.');
+    } finally {
+      if (requestId === loadRequestSequence.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
   }, [module, selectedStoreId]);
 
-  useEffect(() => { setSearch(''); setSubTab('OVERVIEW'); setStatusFilter('ALL'); void load(); }, [load]);
+  useEffect(() => {
+    setSearch('');
+    setSubTab('OVERVIEW');
+    setStatusFilter('ALL');
+    void load();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
+  }, [load]);
 
   const runFinanceSync = async () => {
     if (!account) return;
