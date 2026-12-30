@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { History, Search, Download, ShieldCheck, Eye } from 'lucide-react';
 import { api } from '../services/api';
 import { AuditLogEntry, User, SystemConfig } from '../types';
@@ -13,22 +13,30 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ currentUser, config 
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null);
+  const loadRequestSequence = useRef(0);
 
   useEffect(() => {
-    loadLogs();
-  }, [currentUser.id]);
-
-  const loadLogs = async () => {
+    const requestId = ++loadRequestSequence.current;
+    setLogs([]);
+    setSelectedLog(null);
     setLoading(true);
-    try {
-      const res = await api.getAuditLogs();
-      setLogs(res.logs);
-    } catch (err) {
-      console.error('Failed to load audit logs:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    const loadLogs = async () => {
+      try {
+        const res = await api.getAuditLogs();
+        if (requestId !== loadRequestSequence.current) return;
+        setLogs(res.logs);
+      } catch (err) {
+        if (requestId !== loadRequestSequence.current) return;
+        console.error('Failed to load audit logs:', err);
+      } finally {
+        if (requestId === loadRequestSequence.current) setLoading(false);
+      }
+    };
+    void loadLogs();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
+  }, [currentUser.id]);
 
   const handleExportCsv = () => {
     const headers = ['Timestamp (UTC)', 'Actor', 'Action', 'Entity', 'Entity ID', 'Notes', 'Before Snapshot', 'After Snapshot'];
