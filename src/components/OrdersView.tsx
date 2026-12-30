@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { exportReportCsv, exportReportPdf } from '../utils/reportExport';
 import {
   Search,
@@ -49,6 +49,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const ordersRequestSequence = useRef(0);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -77,9 +78,14 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setShowDetailModal(false);
     setShowDispatchModal(false);
     setShowEditModal(false);
+    setOrders([]);
+    setHasMore(false);
     setPage(0);
-    loadOrders(0);
+    void loadOrders(0);
     loadProducts();
+    return () => {
+      ordersRequestSequence.current += 1;
+    };
   }, [statusFilter, currentUser.id, selectedStoreId, selectedEnvironment]);
 
   useEffect(() => {
@@ -143,6 +149,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   };
 
   const loadOrders = async (requestedPage = page, requestedSearch = search) => {
+    const requestId = ++ordersRequestSequence.current;
     setLoading(true);
     try {
       const pendingGroup = statusFilter === 'PENDING_GROUP';
@@ -153,6 +160,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         environment: selectedEnvironment,
         ...(pendingGroup ? {} : { limit: PAGE_SIZE + 1, offset: requestedPage * PAGE_SIZE }),
       });
+      if (requestId !== ordersRequestSequence.current) return;
 
       let list = res.orders;
       if (pendingGroup) {
@@ -166,9 +174,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       setPage(requestedPage);
       setOrders(list);
     } catch (err) {
-      console.error('Failed to load orders:', err);
+      if (requestId === ordersRequestSequence.current) {
+        console.error('Failed to load orders:', err);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === ordersRequestSequence.current) setLoading(false);
     }
   };
 
