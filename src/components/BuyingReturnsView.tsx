@@ -536,11 +536,17 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                       <td className="py-2.5 px-3">
                         <span
                           className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                            po.status === 'RECEIVED'
+                            po.status === 'RECEIVED' || po.status === 'CLOSED'
                               ? 'bg-emerald-100 text-emerald-800'
                               : po.status === 'PARTIALLY_RECEIVED'
                               ? 'bg-amber-100 text-amber-800'
-                              : 'bg-blue-100 text-blue-800'
+                              : po.status === 'CANCELLED'
+                              ? 'bg-rose-100 text-rose-800'
+                              : po.status === 'DRAFT'
+                              ? 'bg-slate-100 text-slate-700'
+                              : po.status === 'APPROVED' || po.status === 'SENT'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-gray-100 text-gray-700'
                           }`}
                         >
                           {(po.status || '').replace(/_/g, ' ')}
