@@ -753,6 +753,7 @@ export default function App() {
             <AdjustmentsView
               currentUser={currentUser}
               config={config}
+              permissions={permissions}
               onOpenNewAdjustment={() => setShowNewAdjustmentModal(true)}
             />
           )}
