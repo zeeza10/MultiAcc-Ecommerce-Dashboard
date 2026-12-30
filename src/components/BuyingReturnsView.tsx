@@ -21,6 +21,7 @@ interface BuyingReturnsViewProps {
   currentUser: User;
   config: SystemConfig;
   selectedStoreId: string;
+  permissions: string[];
   defaultSubTab?: 'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS';
   initialAction?: string;
 }
@@ -31,6 +32,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   currentUser,
   config,
   selectedStoreId,
+  permissions,
   defaultSubTab = 'POS',
   initialAction,
 }) => {
@@ -64,6 +66,8 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [customerSearch, setCustomerSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const canManagePurchasing = permissions.includes('*') || permissions.includes('purchasing.manage');
+  const canManageReturns = permissions.includes('*') || permissions.includes('returns.manage');
 
   useEffect(() => {
     if (initialAction === 'CREATE_PURCHASE_ORDER') {
@@ -412,7 +416,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             </div>
             <button
               onClick={openPoForm}
-              disabled={!suppliers.some(supplier => supplier.isActive) || !products.some(product => product.status === 'ACTIVE')}
+              disabled={!canManagePurchasing || !suppliers.some(supplier => supplier.isActive) || !products.some(product => product.status === 'ACTIVE')}
               className="px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-40"
             >
               + Create Purchase Order
@@ -563,7 +567,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         {new Intl.NumberFormat('en-GB', { style: 'currency', currency: po.currency || config.baseCurrency }).format((po.totalMinor || 0) / 100)}
                       </td>
                       <td className="py-2.5 px-3 text-right">
-                        {po.status === 'DRAFT' ? (
+                        {po.status === 'DRAFT' && canManagePurchasing ? (
                           <button
                             onClick={() => void handleApprovePurchaseOrder(po.id)}
                             disabled={approvingPoId === po.id}
@@ -571,7 +575,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                           >
                             {approvingPoId === po.id ? 'Approving...' : 'Approve'}
                           </button>
-                        ) : ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED'].includes(po.status) ? (
+                        ) : canManagePurchasing && ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED'].includes(po.status) ? (
                           <button
                             onClick={() => openReceiveModal(po)}
                             className="px-3 py-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-md transition shadow-2xs"
@@ -654,7 +658,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          {['OPEN', 'RECEIVED'].includes(ret.status) ? (
+                          {canManageReturns && ['OPEN', 'RECEIVED'].includes(ret.status) ? (
                             <button
                               onClick={() => openReturnModal(ret)}
                               className="px-3 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-md transition"
@@ -689,7 +693,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <p className="text-xs text-gray-500">Manage suppliers used to create purchase orders.</p>
             </div>
             <div className="flex gap-2"><button onClick={() => exportReportCsv('Suppliers Directory', supplierReportColumns, supplierReportRows)} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button onClick={() => exportReportPdf('Suppliers Directory', supplierReportColumns, supplierReportRows)} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></div>
-            <button onClick={() => setShowSupplierForm(value => !value)} className="px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
+            <button disabled={!canManagePurchasing} onClick={() => setShowSupplierForm(value => !value)} className="px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
               {showSupplierForm ? 'Close Form' : '+ Add Supplier'}
             </button>
           </div>
