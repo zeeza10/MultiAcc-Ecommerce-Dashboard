@@ -47,6 +47,14 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [selectedInvoiceForPay, setSelectedInvoiceForPay] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [allocationAccounts, setAllocationAccounts] = useState<any[]>([]);
+  const [allocationInvoices, setAllocationInvoices] = useState<Invoice[]>([]);
+  const [allocationAccountId, setAllocationAccountId] = useState('');
+  const [allocationInvoiceId, setAllocationInvoiceId] = useState('');
+  const [allocationAmount, setAllocationAmount] = useState('');
+  const [allocationNote, setAllocationNote] = useState('');
+  const [allocationSaving, setAllocationSaving] = useState(false);
+  const [allocationMessage, setAllocationMessage] = useState('');
   const isClientUser = currentUser.role === 'CLIENT_USER';
   const formatMoney = (minor: number, currency = config.baseCurrency) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format((Number(minor) || 0) / 100);
 
@@ -62,6 +70,25 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   useEffect(() => {
     loadFinanceData();
   }, [currentUser.id, selectedStoreId]);
+
+  useEffect(() => {
+    if (currentUser.role !== 'SUPER_ADMIN') return;
+    let active = true;
+    Promise.allSettled([api.getEbayAccounts(), api.getInvoices('ALL')]).then(results => {
+      if (!active) return;
+      if (results[0].status === 'fulfilled') {
+        const accounts = (results[0].value.accounts || []).filter((account: any) => !account.isDemo && (account.environment || 'PRODUCTION') === 'PRODUCTION');
+        setAllocationAccounts(accounts);
+        if (accounts.length && !allocationAccountId) setAllocationAccountId(accounts[0].id);
+      }
+      if (results[1].status === 'fulfilled') {
+        const rows = results[1].value.invoices || [];
+        setAllocationInvoices(rows);
+        if (rows.length && !allocationInvoiceId) setAllocationInvoiceId(rows[0].id);
+      }
+    });
+    return () => { active = false; };
+  }, [currentUser.id, currentUser.role]);
 
   const loadFinanceData = async () => {
     setLoading(true);
@@ -162,6 +189,36 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     }
   };
 
+  const handleAllocateInvoiceToStore = async () => {
+    const invoice = allocationInvoices.find(row => row.id === allocationInvoiceId);
+    if (!invoice || !allocationAccountId) return;
+    const amount = Number(allocationAmount);
+    const amountMinor = Math.round(amount * 100);
+    if (!Number.isFinite(amount) || amountMinor <= 0) {
+      setAllocationMessage('Enter a positive allocation amount.');
+      return;
+    }
+    setAllocationSaving(true);
+    setAllocationMessage('');
+    try {
+      await api.allocateStoreFinance({
+        marketplaceAccountId: allocationAccountId,
+        sourceType: 'INVOICE',
+        sourceId: invoice.id,
+        amountMinor,
+        currency: invoice.currency || config.baseCurrency,
+        note: allocationNote.trim() || undefined,
+      });
+      setAllocationMessage('Invoice allocation saved. Refresh the Dashboard to see the updated account KPIs.');
+      setAllocationAmount('');
+      setAllocationNote('');
+    } catch (error: any) {
+      setAllocationMessage(error?.message || 'Invoice allocation could not be saved. Check the remaining allocatable balance and your finance permissions.');
+    } finally {
+      setAllocationSaving(false);
+    }
+  };
+
   const totalDebits = ledger.reduce((a, b) => a + (b.debitMinor || 0), 0);
   const totalCredits = ledger.reduce((a, b) => a + (b.creditMinor || 0), 0);
   const isBalanced = totalDebits === totalCredits;
@@ -193,6 +250,19 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           )}
         </div>
       </div>
+
+      {currentUser.role === 'SUPER_ADMIN' && (
+        <section className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
+          <div><h2 className="text-sm font-bold text-slate-900">Assign an Invoice to a Seller Account</h2><p className="mt-1 text-xs text-slate-600">Account-level payables, receivables, storage revenue and outstanding balances use explicit finance allocations. Select the correct seller account and allocate only the amount that belongs to it; no records are assigned automatically.</p></div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className="text-xs font-semibold text-slate-700">Production seller account<select value={allocationAccountId} onChange={event => setAllocationAccountId(event.target.value)} className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal" disabled={!allocationAccounts.length}><option value="">Select account</option>{allocationAccounts.map(account => <option key={account.id} value={account.id}>{account.name || account.username || account.id}</option>)}</select></label>
+            <label className="text-xs font-semibold text-slate-700">Invoice<select value={allocationInvoiceId} onChange={event => setAllocationInvoiceId(event.target.value)} className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal"><option value="">Select invoice</option>{allocationInvoices.map(invoice => <option key={invoice.id} value={invoice.id}>{invoice.invoiceNumber} · {invoice.recipientName} · {formatMoney(invoice.totalMinor, invoice.currency)}</option>)}</select></label>
+            <label className="text-xs font-semibold text-slate-700">Amount to allocate ({config.baseCurrency})<input type="number" min="0.01" step="0.01" value={allocationAmount} onChange={event => setAllocationAmount(event.target.value)} placeholder="Enter actual account share" className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal" /></label>
+            <label className="text-xs font-semibold text-slate-700">Allocation note<input value={allocationNote} onChange={event => setAllocationNote(event.target.value)} placeholder="Reason / account reference" className="mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2 font-normal" /></label>
+          </div>
+          <div className="flex flex-wrap items-center gap-3"><button type="button" disabled={allocationSaving || !allocationAccountId || !allocationInvoiceId || !allocationAmount} onClick={() => void handleAllocateInvoiceToStore()} className="rounded-md bg-indigo-700 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">{allocationSaving ? 'Saving allocation…' : 'Save Account Allocation'}</button>{allocationMessage && <span role="status" className="text-xs text-slate-700">{allocationMessage}</span>}</div>
+        </section>
+      )}
 
       {loadError && (
         <div role="alert" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
