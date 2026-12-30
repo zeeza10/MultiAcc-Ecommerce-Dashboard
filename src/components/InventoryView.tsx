@@ -91,7 +91,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   const csvTextCell = (value: string) => {
-    const safeValue = /^[=+@\\-\\t\\r]/.test(value) ? `'${value}` : value;
+    const safeValue = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
     return `"${safeValue.replace(/"/g, '""')}"`;
   };
 
