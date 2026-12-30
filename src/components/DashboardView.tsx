@@ -112,7 +112,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
       : [['Available units', available ?? 'Not available'], ['Inventory value', kpis?.inventoryValueMinor == null ? 'Not available' : money(kpis.inventoryValueMinor)], ['Low-stock products', kpis?.lowStockItems ?? 'Not available'], ['Reserved units', stock?.reserved ?? 'Not available']];
     const cell = (value: unknown) => {
       const raw = String(value ?? '');
-      const safe = /^[\\s]*[=+@\\-\\t\\r]/.test(raw) ? "'" + raw : raw;
+      const safe = /^[\s]*[=+@\-\t\r]/.test(raw) ? "'" + raw : raw;
       return '"' + safe.replace(/"/g, '""') + '"';
     };
     const csv = [['Metric', 'Live value'], ...rows].map(row => row.map(cell).join(',')).join('\r\n');
