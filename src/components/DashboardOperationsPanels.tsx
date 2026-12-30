@@ -124,7 +124,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
   const metrics = useMemo<DashboardMetric[]>(() => {
     const statuses = charts?.statusCounts || {};
     const dispatched = Number(statuses.Shipped || 0);
-    const currency = invoices.find(invoice => invoice.currency)?.currency || orderKpis?.currency || kpis?.currency || 'GBP';
+    const currency = kpis?.currency || orderKpis?.currency || invoices.find(invoice => invoice.currency)?.currency || 'GBP';
 
     return [
       { label: 'Total Orders', value: formatCount(orderKpis?.totalOrders), note: 'All recorded orders', icon: ShoppingBag, color: 'text-indigo-700 bg-indigo-50', tab: 'orders' },
