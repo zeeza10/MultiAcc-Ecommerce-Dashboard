@@ -208,6 +208,8 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     let invoices = invoiceResult.data || [];
     let expenses = expenseResult.data || [];
     let storeFinanceAllocationCount = 0;
+    let storeInventoryAllocationCount = 0;
+    let storeInvoiceAllocationCount = 0;
 
     if (storeScoped) {
       const { data: store, error: storeError } = await auth.repositoryContext.supabase
@@ -232,6 +234,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       }
 
       const allocatedRows = inventoryAllocationsResult.data || [];
+      storeInventoryAllocationCount = allocatedRows.length;
       const productIds = [...new Set(allocatedRows.map(row => row.product_id))];
       const productResult = productIds.length
         ? await auth.repositoryContext.supabase.from('products')
@@ -253,6 +256,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       const financeAllocations = financeAllocationsResult.data || [];
       storeFinanceAllocationCount = financeAllocations.length;
       const invoiceIds = [...new Set(financeAllocations.filter(row => row.source_type === 'INVOICE').map(row => row.source_id))];
+      storeInvoiceAllocationCount = invoiceIds.length;
       const expenseIds = [...new Set(financeAllocations.filter(row => row.source_type === 'EXPENSE').map(row => row.source_id))];
       const [storeInvoices, storeExpenses] = await Promise.all([
         invoiceIds.length
@@ -342,14 +346,16 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       periodOrders: activeOrders.length,
       pendingOrders: pendingOrders.length,
       revenueMinor,
-      lowStockItems,
-      totalStockUnits,
-      inventoryValueMinor,
-      supplierPayablesMinor: storeScoped && storeFinanceAllocationCount === 0 ? null : supplierPayablesMinor,
-      clientReceivablesMinor: storeScoped && storeFinanceAllocationCount === 0 ? null : clientReceivablesMinor,
-      storageRevenueMinor: storeScoped && storeFinanceAllocationCount === 0 ? null : storageRevenueMinor,
-      outstandingPaymentsMinor: storeScoped && storeFinanceAllocationCount === 0 ? null : outstandingPaymentsMinor,
+      lowStockItems: storeScoped && storeInventoryAllocationCount === 0 ? null : lowStockItems,
+      totalStockUnits: storeScoped && storeInventoryAllocationCount === 0 ? null : totalStockUnits,
+      inventoryValueMinor: storeScoped && storeInventoryAllocationCount === 0 ? null : inventoryValueMinor,
+      supplierPayablesMinor: storeScoped && storeInvoiceAllocationCount === 0 ? null : supplierPayablesMinor,
+      clientReceivablesMinor: storeScoped && storeInvoiceAllocationCount === 0 ? null : clientReceivablesMinor,
+      storageRevenueMinor: storeScoped && storeInvoiceAllocationCount === 0 ? null : storageRevenueMinor,
+      outstandingPaymentsMinor: storeScoped && storeInvoiceAllocationCount === 0 ? null : outstandingPaymentsMinor,
       storeFinanceAllocationCount,
+      storeInventoryAllocationCount,
+      storeInvoiceAllocationCount,
       netPayoutMinor: storeScoped ? netPayoutMinor : null,
       marketplaceFeesMinor: storeScoped ? marketplaceFeesMinor : null,
       marketplaceRefundsMinor: storeScoped ? marketplaceRefundsMinor : null,
@@ -361,6 +367,8 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     }, userRole: auth.user.role, dataCoverage: {
       financeInvoices: invoices.length,
       expenseRecords: expenses.length,
+      storeInventoryAllocationCount,
+      storeInvoiceAllocationCount,
     } });
   }
 
