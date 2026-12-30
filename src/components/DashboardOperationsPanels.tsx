@@ -254,7 +254,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
               <tbody className="divide-y divide-slate-100">
                 {loading && recentOrders.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">Loading orders…</td></tr>
                   : recentOrders.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">No recent orders recorded.</td></tr>
-                  : recentOrders.map(order => <tr key={order.id} className="hover:bg-slate-50"><td className="px-4 py-2.5 font-semibold text-slate-800">{order.orderNumber || order.externalOrderId || order.id}</td><td className="px-4 py-2.5 text-slate-500">{formatDateUTC(order.createdAt)}</td><td className="px-4 py-2.5"><span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">{order.status}</span></td><td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(order.totalMinor, order.currency || 'GBP')}</td></tr>)}
+                  : recentOrders.map(order => <tr key={order.id} className="hover:bg-slate-50"><td className="px-4 py-2.5 font-semibold text-slate-800">{order.orderNumber || order.externalOrderId || '—'}</td><td className="px-4 py-2.5 text-slate-500">{formatDateUTC(order.createdAt)}</td><td className="px-4 py-2.5"><span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">{order.status}</span></td><td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(order.totalMinor, order.currency || 'GBP')}</td></tr>)}
               </tbody>
             </table>
           </div>
