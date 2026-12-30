@@ -94,16 +94,24 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
         (selectedStoreId === 'ALL' || account.id === selectedStoreId)
       );
       const accountData = await Promise.all(accounts.map(async (account: any) => {
-        const [result, mappingResult] = await Promise.all([
+        const [firstPage, mappingResult] = await Promise.all([
           api.getEbayListings(account.id, 100, 0),
           api.getEbaySkuMappings(account.id),
         ]);
+        // The endpoint paginates inventory snapshots, while its Trading API
+        // listing collection is returned in full on every response. Page only
+        // the inventory snapshots and retain Trading listings once.
+        const inventoryTotal = Math.max(0, Number(firstPage.total || 0) - Number(firstPage.tradingTotal || 0));
+        const inventoryPages = [firstPage];
+        for (let offset = 100; offset < inventoryTotal; offset += 100) {
+          inventoryPages.push(await api.getEbayListings(account.id, 100, offset));
+        }
         const sourceRows = [
-          ...(result.tradingListings || []),
-          ...(result.listings || []).map((listing: any) => ({
+          ...(firstPage.tradingListings || []),
+          ...inventoryPages.flatMap(page => (page.listings || []).map((listing: any) => ({
             ...listing,
             itemId: listing.itemId || listing.offers?.[0]?.listingId,
-          })),
+          }))),
         ];
         const unique = new Map<string, ListingRow>();
         sourceRows.forEach((listing: any) => {
