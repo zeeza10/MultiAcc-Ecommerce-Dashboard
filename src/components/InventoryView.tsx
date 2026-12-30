@@ -20,6 +20,7 @@ interface InventoryViewProps {
   selectedStoreId: string;
   selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
   onOpenNewAdjustment: () => void;
+  permissions: string[];
 }
 
 export const InventoryView: React.FC<InventoryViewProps> = ({
@@ -28,7 +29,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   selectedStoreId,
   selectedEnvironment,
   onOpenNewAdjustment,
+  permissions,
 }) => {
+  const canManageAdjustments = permissions.includes('*') || permissions.includes('inventory.adjust');
   const [activeTab, setActiveTab] = useState<'BALANCES' | 'LEDGER'>('BALANCES');
   const [balances, setBalances] = useState<StockBalance[]>([]);
   const [physicalBalances, setPhysicalBalances] = useState<StockBalance[]>([]);
@@ -168,7 +171,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <span>Export {activeTab === 'BALANCES' ? 'Balances' : 'Ledger'}</span>
           </button>
 
-          {currentUser.role !== 'CLIENT_USER' && currentUser.role !== 'FINANCE_USER' && currentUser.role !== 'VIEWER' && (
+          {canManageAdjustments && (
             <button
               onClick={onOpenNewAdjustment}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 shadow-2xs transition"

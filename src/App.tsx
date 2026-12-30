@@ -745,6 +745,7 @@ export default function App() {
               config={config}
               selectedStoreId={selectedStoreId}
               selectedEnvironment={selectedEnvironment}
+              permissions={permissions}
               onOpenNewAdjustment={() => setShowNewAdjustmentModal(true)}
             />
           )}
