@@ -271,7 +271,7 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
               <tbody className="divide-y divide-slate-100">
                 {loading && payments.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">Loading payments…</td></tr>
                   : recentPaymentRows.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">No payments recorded.</td></tr>
-                  : recentPaymentRows.map(payment => <tr key={payment.id} className="hover:bg-slate-50"><td className="px-4 py-2.5 font-semibold text-slate-800">{payment.paymentNumber}</td><td className="px-4 py-2.5 text-slate-500">{formatDateUTC(payment.paymentDate)}</td><td className="px-4 py-2.5 text-slate-700">{payment.payerName || '—'}</td><td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatMoney(payment.amountMinor, payment.currency || 'GBP')}</td></tr>)}
+                  : recentPaymentRows.map(payment => <tr key={payment.id} className="hover:bg-slate-50"><td className="px-4 py-2.5 font-semibold text-slate-800">{payment.paymentNumber || '—'}</td><td className="px-4 py-2.5 text-slate-500">{formatDateUTC(payment.paymentDate)}</td><td className="px-4 py-2.5 text-slate-700">{payment.payerName || '—'}</td><td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatMoney(payment.amountMinor, payment.currency || 'GBP')}</td></tr>)}
               </tbody>
             </table>
           </div>
