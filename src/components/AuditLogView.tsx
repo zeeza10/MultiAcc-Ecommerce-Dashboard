@@ -33,8 +33,9 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ currentUser, config 
   const handleExportCsv = () => {
     const headers = ['Timestamp (UTC)', 'Actor', 'Action', 'Entity', 'Entity ID', 'Notes', 'Before Snapshot', 'After Snapshot'];
     const escapeCsv = (value: unknown) => {
-      const text = value == null ? '' : typeof value === 'string' ? value : JSON.stringify(value);
-      return '"' + text.replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+      const rawText = value == null ? '' : typeof value === 'string' ? value : JSON.stringify(value);
+      const safeText = /^[\u0000-\u0020]*[=+\-@]/.test(rawText) ? `'${rawText}` : rawText;
+      return '"' + safeText.replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
     };
     const rows = filtered.map(log => [
       log.timestamp, log.actorName, log.action, log.entity, log.entityId, log.notes || '',
