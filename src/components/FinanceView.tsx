@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   FileText,
   CreditCard,
@@ -58,6 +58,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [allocationNote, setAllocationNote] = useState('');
   const [allocationSaving, setAllocationSaving] = useState(false);
   const [allocationMessage, setAllocationMessage] = useState('');
+  const financeRequestSequence = useRef(0);
   const isClientUser = currentUser.role === 'CLIENT_USER';
   const formatMoney = (minor: number, currency = config.baseCurrency) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format((Number(minor) || 0) / 100);
 
@@ -71,7 +72,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   }, [defaultTab, currentUser.role]);
 
   useEffect(() => {
-    loadFinanceData();
+    void loadFinanceData();
+    return () => {
+      financeRequestSequence.current += 1;
+    };
   }, [currentUser.id, selectedStoreId]);
 
   useEffect(() => {
@@ -99,6 +103,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   }, [currentUser.id, currentUser.role]);
 
   const loadFinanceData = async () => {
+    const requestId = ++financeRequestSequence.current;
     setLoading(true);
     setLoadError('');
     setInvoices([]);
@@ -113,6 +118,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         isClientUser ? Promise.resolve({ ledger: [] }) : api.getFinancialLedger(selectedStoreId),
         isClientUser ? Promise.resolve({ data: [] }) : api.getReport('R-13', { accountId: selectedStoreId }),
       ]);
+      if (requestId !== financeRequestSequence.current) return;
       const failures: string[] = [];
       if (invRes.status === 'fulfilled') {
         setInvoices(invRes.value.invoices || []);
@@ -129,10 +135,13 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       if (failures.length) setLoadError(failures.join(' '));
       if (isClientUser && !['INVOICES', 'PAYMENTS'].includes(activeTab)) setActiveTab('INVOICES');
     } catch (err) {
+      if (requestId !== financeRequestSequence.current) return;
       console.error('Failed to load finance data:', err);
       setLoadError(err instanceof Error ? err.message : 'Finance data could not be loaded. Check your connection and selected store.');
     } finally {
-      setLoading(false);
+      if (requestId === financeRequestSequence.current) {
+        setLoading(false);
+      }
     }
   };
 
