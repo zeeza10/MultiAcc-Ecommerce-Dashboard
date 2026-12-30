@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   DollarSign,
   TrendingUp,
@@ -61,23 +61,38 @@ export const EbayPayoutsView: React.FC<EbayPayoutsViewProps> = ({
   const [selectedPayoutForConfirm, setSelectedPayoutForConfirm] = useState<EbayPayout | null>(null);
   const [bankRefInput, setBankRefInput] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const loadRequestSequence = useRef(0);
 
   useEffect(() => {
     setStoreFilter(selectedStoreId);
   }, [selectedStoreId]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
   }, [storeFilter]);
 
   const loadData = async () => {
+    const requestId = ++loadRequestSequence.current;
     setLoading(true);
     setLoadError('');
+    setPayouts([]);
+    setReconciliations([]);
+    setLedger([]);
+    setBalances(null);
+    setProviderPayouts([]);
+    setProviderTransactions([]);
+    setProviderSummaries([]);
+    setProviderFinanceLastSyncedAt(null);
+    setProviderFinanceError('');
     try {
       const [payoutRes, recRes, accountRes, ledgerRes, configRes] = await Promise.allSettled([
         api.getPayouts(storeFilter), api.getReconciliations(storeFilter),
         api.getEbayAccounts(), api.getFinancialLedger(storeFilter), api.getConfig(),
       ]);
+      if (requestId !== loadRequestSequence.current) return;
       const failures: string[] = [];
       if (payoutRes.status === 'fulfilled') {
         setPayouts(payoutRes.value.payouts || []);
@@ -100,6 +115,7 @@ export const EbayPayoutsView: React.FC<EbayPayoutsViewProps> = ({
         accountName: account.name || account.sellerUsername || 'eBay Seller',
         ...(await api.getEbayFinances(account.id)),
       })));
+      if (requestId !== loadRequestSequence.current) return;
       const providerData = providerResults.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
       setProviderPayouts(providerData.flatMap(item => (item.payouts || []).map((row: any) => ({ ...row, accountId: item.accountId, accountName: item.accountName }))));
       setProviderTransactions(providerData.flatMap(item => (item.transactions || []).map((row: any) => ({ ...row, accountId: item.accountId, accountName: item.accountName }))));
@@ -114,10 +130,13 @@ export const EbayPayoutsView: React.FC<EbayPayoutsViewProps> = ({
       } else failures.push('Workspace currency settings could not be loaded.');
       if (failures.length) setLoadError(failures.join(' '));
     } catch (err) {
+      if (requestId !== loadRequestSequence.current) return;
       console.error('Failed to load eBay payouts data:', err);
       setLoadError(err instanceof Error ? err.message : 'Payout and reconciliation data could not be loaded.');
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestSequence.current) {
+        setLoading(false);
+      }
     }
   };
 
