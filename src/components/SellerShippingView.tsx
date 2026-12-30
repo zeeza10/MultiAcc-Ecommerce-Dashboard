@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Link2, PackageCheck, Plus, RefreshCw, ShieldCheck, Truck, Upload } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -27,10 +27,17 @@ export const SellerShippingView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const loadRequestSequence = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequestSequence.current;
     setLoading(true);
     setError('');
+    setSellers([]);
+    setConnections([]);
+    setMappings([]);
+    setShipments([]);
+    setAccounts([]);
     const tasks = await Promise.allSettled([
       api.getSellerShippingProfiles(),
       api.getRoyalMailConnections(),
@@ -38,6 +45,8 @@ export const SellerShippingView: React.FC = () => {
       api.getSellerShippingShipments(),
       api.getEbayAccounts(),
     ] as const);
+
+    if (requestId !== loadRequestSequence.current) return;
 
     const failures: string[] = [];
     const [sellerResult, connectionResult, mappingResult, shipmentResult, accountResult] = tasks;
@@ -70,11 +79,17 @@ export const SellerShippingView: React.FC = () => {
     else { failures.push(`eBay account list: ${accountResult.reason instanceof Error ? accountResult.reason.message : 'could not load'}`); setAccounts([]); }
 
 
+    if (requestId !== loadRequestSequence.current) return;
     if (failures.length) setError(failures.join(' · '));
-    setLoading(false);
+    if (requestId === loadRequestSequence.current) setLoading(false);
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
+  }, [load]);
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     setBusy(true); setError(''); setNotice('');
