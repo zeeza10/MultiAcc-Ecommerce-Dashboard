@@ -141,17 +141,30 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
           <span className="text-[11px] text-slate-500">Live values from existing records</span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          {metrics.map(metric => {
+          {metrics.map((metric, index) => {
             const Icon = metric.icon;
+            const palettes = [
+              'border-indigo-200 from-indigo-50 via-white to-white hover:border-indigo-300',
+              'border-amber-200 from-amber-50 via-white to-white hover:border-amber-300',
+              'border-emerald-200 from-emerald-50 via-white to-white hover:border-emerald-300',
+              'border-rose-200 from-rose-50 via-white to-white hover:border-rose-300',
+              'border-blue-200 from-blue-50 via-white to-white hover:border-blue-300',
+              'border-orange-200 from-orange-50 via-white to-white hover:border-orange-300',
+              'border-violet-200 from-violet-50 via-white to-white hover:border-violet-300',
+              'border-cyan-200 from-cyan-50 via-white to-white hover:border-cyan-300',
+              'border-teal-200 from-teal-50 via-white to-white hover:border-teal-300',
+              'border-fuchsia-200 from-fuchsia-50 via-white to-white hover:border-fuchsia-300',
+            ];
             return (
               <button key={metric.label} type="button" onClick={() => onNavigate(metric.tab, metric.filter)}
-                className="group min-h-[126px] rounded-lg border border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:border-indigo-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-600">{metric.label}</span>
-                  <span className={`rounded-lg p-2.5 ${metric.color}`}><Icon className="h-6 w-6" strokeWidth={2} /></span>
+                className={`group relative min-h-[148px] overflow-hidden rounded-xl border bg-gradient-to-br p-4 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 ${palettes[index % palettes.length]}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="pt-1 text-xs font-bold tracking-wide text-slate-700">{metric.label}</span>
+                  <span className={`shrink-0 rounded-xl p-3 shadow-sm ring-1 ring-black/5 ${metric.color}`}><Icon className="h-8 w-8" strokeWidth={2.1} aria-hidden="true" /></span>
                 </div>
-                <div className="mt-3 truncate text-xl font-bold tabular-nums text-slate-900">{metric.value}</div>
-                <p className="mt-1 text-[10px] text-slate-500">{metric.note}</p>
+                <div className="mt-3 truncate text-2xl font-extrabold tracking-tight tabular-nums text-slate-950">{metric.value}</div>
+                <p className="mt-1 text-[11px] font-medium text-slate-600">{metric.note}</p>
+                <span className="pointer-events-none absolute -bottom-5 -right-4 h-16 w-16 rounded-full bg-white/50" aria-hidden="true" />
               </button>
             );
           })}
