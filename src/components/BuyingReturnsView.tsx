@@ -350,7 +350,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     const query = poSearch.trim().toLowerCase();
     if (!query) return true;
     return [po.poNumber, po.supplierName, po.status, po.createdAt, po.expectedDate,
-      ...(po.lines || []).flatMap(line => [line.sku, line.productName])]
+      ...(po.lines || []).map(line => line.sku)]
       .some(value => String(value || '').toLowerCase().includes(query));
   });
 
