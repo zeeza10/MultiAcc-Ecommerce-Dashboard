@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Sliders,
   Plus,
@@ -32,21 +32,31 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
   const [selectedAdj, setSelectedAdj] = useState<StockAdjustment | null>(null);
   const [decisionNote, setDecisionNote] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const loadRequestSequence = useRef(0);
 
   useEffect(() => {
-    loadAdjustments();
+    void loadAdjustments();
+    return () => {
+      loadRequestSequence.current += 1;
+    };
   }, [currentUser.id]);
 
   const loadAdjustments = async () => {
+    const requestId = ++loadRequestSequence.current;
     setLoading(true);
     setLoadError('');
+    setAdjustments([]);
     try {
       const res = await api.getAdjustments();
+      if (requestId !== loadRequestSequence.current) return;
       setAdjustments(res.adjustments || []);
     } catch (err) {
+      if (requestId !== loadRequestSequence.current) return;
       setLoadError(err instanceof Error ? err.message : 'Stock adjustments could not be loaded.');
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestSequence.current) {
+        setLoading(false);
+      }
     }
   };
 
