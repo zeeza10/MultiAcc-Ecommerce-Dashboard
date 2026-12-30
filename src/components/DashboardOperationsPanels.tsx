@@ -20,6 +20,7 @@ interface StorageSnapshot {
 
 interface DashboardOperationsPanelsProps {
   selectedStoreId: string;
+  selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
   orderKpis: any;
   kpis: any;
   charts: any;
@@ -46,16 +47,43 @@ type DashboardMetric = {
 };
 
 export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps> = ({
-  selectedStoreId, orderKpis, kpis, charts, onNavigate
+  selectedStoreId, selectedEnvironment, orderKpis, kpis, charts, onNavigate
 }) => {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [returns, setReturns] = useState<ReturnOrder[]>([]);
+  const [ebayReturnCount, setEbayReturnCount] = useState<number | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [recentStockMovements, setRecentStockMovements] = useState<StockLedgerEntry[]>([]);
   const [storageSnapshots, setStorageSnapshots] = useState<StorageSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setEbayReturnCount(null);
+    const loadEbayReturns = async () => {
+      try {
+        const accountsResult = await api.getEbayAccounts();
+        const accounts = (accountsResult.accounts || []).filter((account: any) =>
+          !account.isDemo && (account.environment || 'PRODUCTION') === selectedEnvironment
+          && (selectedStoreId === 'ALL' || account.id === selectedStoreId)
+        );
+        const results = await Promise.allSettled(accounts.map((account: any) => api.getEbayReturns(account.id)));
+        if (!active) return;
+        if (results.some(result => result.status === 'rejected')) {
+          console.error('[Dashboard] One or more eBay return feeds could not be loaded:', results.filter(result => result.status === 'rejected'));
+        }
+        const total = results.reduce((sum, result) => result.status === 'fulfilled' ? sum + (result.value.returns || []).length : sum, 0);
+        setEbayReturnCount(total);
+      } catch (error) {
+        console.error('[Dashboard] eBay return feed could not be loaded:', error);
+        if (active) setEbayReturnCount(null);
+      }
+    };
+    void loadEbayReturns();
+    return () => { active = false; };
+  }, [selectedEnvironment, selectedStoreId]);
 
   useEffect(() => {
     let active = true;
@@ -96,11 +124,6 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
   const metrics = useMemo<DashboardMetric[]>(() => {
     const statuses = charts?.statusCounts || {};
     const dispatched = Number(statuses.Shipped || 0);
-    const openInvoices = invoices.filter(invoice => !['PAID', 'VOID', 'DRAFT'].includes(invoice.status));
-    const outstandingTotal = (rows: Invoice[]) => rows.reduce((sum, invoice) => sum + outstanding(invoice), 0);
-    const supplierPayables = openInvoices.filter(invoice => invoice.recipientType === 'SUPPLIER');
-    const clientReceivables = openInvoices.filter(invoice => invoice.recipientType === 'CLIENT');
-    const storageInvoices = invoices.filter(invoice => invoice.type === 'STORAGE' && invoice.status !== 'VOID');
     const currency = invoices.find(invoice => invoice.currency)?.currency || orderKpis?.currency || kpis?.currency || 'GBP';
 
     return [
@@ -108,14 +131,15 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
       { label: 'Pending Orders', value: formatCount(orderKpis?.pendingOrders), note: 'Existing open-order pipeline', icon: ClipboardList, color: 'text-amber-700 bg-amber-50', tab: 'orders', filter: { status: 'PENDING_GROUP' } },
       { label: 'Dispatched Orders', value: charts?.statusCounts ? formatCount(dispatched) : '—', note: 'Orders marked Shipped', icon: Truck, color: 'text-emerald-700 bg-emerald-50', tab: 'orders', filter: { status: 'Shipped' } },
       { label: 'Returns', value: loading ? '…' : formatCount(returns.length), note: 'Recorded return cases', icon: RotateCcw, color: 'text-rose-700 bg-rose-50', tab: 'returns' },
+      { label: 'eBay Returns', value: ebayReturnCount == null ? '—' : formatCount(ebayReturnCount), note: 'Synced returns from connected seller accounts', icon: RotateCcw, color: 'text-red-700 bg-red-50', tab: 'ebay-returns' },
       { label: 'Inventory Value', value: formatMoney(kpis?.inventoryValueMinor, currency), note: 'Existing inventory valuation', icon: Boxes, color: 'text-blue-700 bg-blue-50', tab: 'inventory' },
       { label: 'Low Stock', value: formatCount(kpis?.lowStockItems), note: 'At or below reorder threshold', icon: Package, color: 'text-orange-700 bg-orange-50', tab: 'inventory' },
-      { label: 'Supplier Payables', value: loading ? '…' : formatMoney(outstandingTotal(supplierPayables), currency), note: 'Unpaid supplier invoices', icon: ArrowDownToLine, color: 'text-violet-700 bg-violet-50', tab: 'invoices' },
-      { label: 'Client Receivables', value: loading ? '…' : formatMoney(outstandingTotal(clientReceivables), currency), note: 'Outstanding client invoices', icon: Users, color: 'text-cyan-700 bg-cyan-50', tab: 'invoices' },
-      { label: 'Storage Revenue', value: loading ? '…' : formatMoney(storageInvoices.reduce((sum, invoice) => sum + Number(invoice.totalMinor || 0), 0), currency), note: 'Recorded storage invoices', icon: DollarSign, color: 'text-teal-700 bg-teal-50', tab: 'storage' },
-      { label: 'Outstanding Payments', value: loading ? '…' : formatMoney(outstandingTotal(openInvoices), currency), note: 'All open issued invoices', icon: Wallet, color: 'text-pink-700 bg-pink-50', tab: 'invoices' },
+      { label: 'Supplier Payables', value: loading ? '…' : formatMoney(kpis?.supplierPayablesMinor, currency), note: 'Account-allocated unpaid supplier invoices', icon: ArrowDownToLine, color: 'text-violet-700 bg-violet-50', tab: 'invoices' },
+      { label: 'Client Receivables', value: loading ? '…' : formatMoney(kpis?.clientReceivablesMinor, currency), note: 'Account-allocated outstanding client invoices', icon: Users, color: 'text-cyan-700 bg-cyan-50', tab: 'invoices' },
+      { label: 'Storage Revenue', value: loading ? '…' : formatMoney(kpis?.storageRevenueMinor, currency), note: 'Storage invoices in the selected dashboard period', icon: DollarSign, color: 'text-teal-700 bg-teal-50', tab: 'storage' },
+      { label: 'Outstanding Payments', value: loading ? '…' : formatMoney(kpis?.outstandingPaymentsMinor, currency), note: 'Overdue issued invoice balances', icon: Wallet, color: 'text-pink-700 bg-pink-50', tab: 'invoices' },
     ];
-  }, [charts, invoices, kpis, loading, orderKpis, returns]);
+  }, [charts, ebayReturnCount, invoices, kpis, loading, orderKpis, returns]);
 
   const recentPaymentRows = [...payments].sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime()).slice(0, 5);
   const today = new Date();
