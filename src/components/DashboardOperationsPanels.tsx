@@ -196,8 +196,13 @@ export const DashboardOperationsPanels: React.FC<DashboardOperationsPanelsProps>
     if (!Number.isFinite(bDue)) return -1;
     return aDue - bDue;
   }).slice(0, 5);
-  const latestStorageSnapshots = [...storageSnapshots].sort((a, b) => new Date(b.snapshotDate).getTime() - new Date(a.snapshotDate).getTime())
-    .filter((snapshot, index, rows) => rows.findIndex(item => item.clientId === snapshot.clientId) === index).slice(0, 5);
+  const latestStorageSnapshots = [...storageSnapshots].sort((a, b) => {
+    const aDate = new Date(a.snapshotDate).getTime();
+    const bDate = new Date(b.snapshotDate).getTime();
+    if (!Number.isFinite(aDate)) return Number.isFinite(bDate) ? 1 : 0;
+    if (!Number.isFinite(bDate)) return -1;
+    return bDate - aDate;
+  }).filter((snapshot, index, rows) => rows.findIndex(item => item.clientId === snapshot.clientId) === index).slice(0, 5);
 
   return (
     <div className="space-y-4">
