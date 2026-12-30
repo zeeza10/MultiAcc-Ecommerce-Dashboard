@@ -2,6 +2,21 @@ import { SupabaseInventoryRepository } from '../../server/repositories/inventory
 import type { AuthContext } from '../types';
 import { json } from '../http';
 
+// PostgREST applies a server-side row cap (commonly 1,000). KPI totals must
+// read every matching row in bounded pages rather than silently summing only
+// the first response page.
+async function fetchAllRows(query: any, pageSize = 500): Promise<{ data: any[] | null; error: any }> {
+  const rows: any[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const page = await query.range(from, from + pageSize - 1);
+    if (page.error) return { data: null, error: page.error };
+    const pageRows = page.data || [];
+    rows.push(...pageRows);
+    if (pageRows.length < pageSize) break;
+  }
+  return { data: rows, error: null };
+}
+
 function getDashboardDateRange(url: URL, period: string): { start: Date; endExclusive?: Date } | null {
   const startValue = url.searchParams.get('startDate');
   const endValue = url.searchParams.get('endDate');
@@ -172,13 +187,13 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     if (auth.user.role === 'CLIENT_USER' && auth.user.clientId) allTimeOrdersQuery = allTimeOrdersQuery.eq('client_3pl_id', auth.user.clientId);
 
     const [ordersResult, allTimeOrdersResult, productsResult, inventoryBalances, invoiceResult, expenseResult, settingsResult, payoutResult] = await Promise.all([
-      ordersQuery,
+      fetchAllRows(ordersQuery.order('created_at', { ascending: true }).order('id', { ascending: true })),
       allTimeOrdersQuery,
       canViewInventory && !storeScoped
         ? (() => {
             let query = auth.repositoryContext.supabase.from('products').select('id,currency,low_stock_threshold,cost_price_minor') .eq('organization_id', auth.organizationId).eq('data_environment', dataEnvironment);
             if (auth.user.role === 'CLIENT_USER' && auth.user.clientId) query = query.eq('client_3pl_id', auth.user.clientId).eq('owner_type', 'CLIENT');
-            return query;
+            return fetchAllRows(query.order('id', { ascending: true }));
           })()
         : Promise.resolve({ data: [], error: null }),
       canViewInventory && !storeScoped
@@ -188,16 +203,16 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
           })
         : Promise.resolve([]),
       !storeScoped && auth.user.role !== 'CLIENT_USER' && (auth.permissions.has('*') || auth.permissions.has('finance.view'))
-        ? auth.repositoryContext.supabase.from('invoices').select('invoice_type,recipient_type,total_minor,paid_amount_minor,currency,status,issue_date').eq('organization_id', auth.organizationId).eq('data_environment', dataEnvironment)
+        ? fetchAllRows(auth.repositoryContext.supabase.from('invoices').select('invoice_type,recipient_type,total_minor,paid_amount_minor,currency,status,issue_date').eq('organization_id', auth.organizationId).eq('data_environment', dataEnvironment).order('id', { ascending: true }))
         : Promise.resolve({ data: [], error: null }),
       !storeScoped && auth.user.role !== 'CLIENT_USER' && (auth.permissions.has('*') || auth.permissions.has('finance.view'))
-        ? auth.repositoryContext.supabase.from('expenses').select('amount_minor,currency,status').eq('organization_id', auth.organizationId).eq('data_environment', dataEnvironment)
+        ? fetchAllRows(auth.repositoryContext.supabase.from('expenses').select('amount_minor,currency,status').eq('organization_id', auth.organizationId).eq('data_environment', dataEnvironment).order('id', { ascending: true }))
         : Promise.resolve({ data: [], error: null }),
       settingsQuery,
       storeScoped
-        ? auth.repositoryContext.supabase.from('marketplace_payouts')
+        ? fetchAllRows(auth.repositoryContext.supabase.from('marketplace_payouts')
             .select('net_payout_minor,total_fees_minor,refunds_minor,currency,status')
-            .eq('organization_id', auth.organizationId).eq('marketplace_account_id', accountId)
+            .eq('organization_id', auth.organizationId).eq('marketplace_account_id', accountId).order('id', { ascending: true }))
         : Promise.resolve({ data: [], error: null }),
     ]);
     if (ordersResult.error || allTimeOrdersResult.error || productsResult.error || invoiceResult.error || expenseResult.error || settingsResult.error || payoutResult.error) {
@@ -220,14 +235,14 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
 
       const [inventoryAllocationsResult, financeAllocationsResult] = await Promise.all([
         canViewInventory
-          ? auth.repositoryContext.supabase.from('marketplace_inventory_allocations')
+          ? fetchAllRows(auth.repositoryContext.supabase.from('marketplace_inventory_allocations')
               .select('product_id,allocated_quantity,reserved_quantity')
-              .eq('organization_id', auth.organizationId).eq('marketplace_account_id', accountId)
+              .eq('organization_id', auth.organizationId).eq('marketplace_account_id', accountId).order('product_id', { ascending: true }))
           : Promise.resolve({ data: [], error: null }),
         auth.permissions.has('*') || auth.permissions.has('finance.view')
-          ? auth.repositoryContext.supabase.from('marketplace_finance_allocations')
+          ? fetchAllRows(auth.repositoryContext.supabase.from('marketplace_finance_allocations')
               .select('source_type,source_id,amount_minor,currency')
-              .eq('organization_id', auth.organizationId).eq('marketplace_account_id', accountId)
+              .eq('organization_id', auth.organizationId).eq('marketplace_account_id', accountId).order('id', { ascending: true }))
           : Promise.resolve({ data: [], error: null }),
       ]);
       if (inventoryAllocationsResult.error || financeAllocationsResult.error) {
@@ -238,9 +253,9 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       storeInventoryAllocationCount = allocatedRows.length;
       const productIds = [...new Set(allocatedRows.map(row => row.product_id))];
       const productResult = productIds.length
-        ? await auth.repositoryContext.supabase.from('products')
+        ? await fetchAllRows(auth.repositoryContext.supabase.from('products')
             .select('id,currency,low_stock_threshold,cost_price_minor')
-            .eq('organization_id', auth.organizationId).eq('data_environment', dataEnvironment).in('id', productIds)
+            .eq('organization_id', auth.organizationId).eq('data_environment', dataEnvironment).in('id', productIds).order('id', { ascending: true }))
         : { data: [], error: null };
       if (productResult.error) throw productResult.error;
       products = productResult.data || [];
@@ -263,14 +278,14 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       storeExpenseAllocationCount = expenseIds.length;
       const [storeInvoices, storeExpenses] = await Promise.all([
         invoiceIds.length
-          ? auth.repositoryContext.supabase.from('invoices')
+          ? fetchAllRows(auth.repositoryContext.supabase.from('invoices')
               .select('invoice_type,recipient_type,total_minor,paid_amount_minor,currency,status,issue_date,id')
-              .eq('organization_id', auth.organizationId).in('id', invoiceIds)
+              .eq('organization_id', auth.organizationId).in('id', invoiceIds).order('id', { ascending: true }))
           : Promise.resolve({ data: [], error: null }),
         expenseIds.length
-          ? auth.repositoryContext.supabase.from('expenses')
+          ? fetchAllRows(auth.repositoryContext.supabase.from('expenses')
               .select('amount_minor,currency,status,id')
-              .eq('organization_id', auth.organizationId).in('id', expenseIds)
+              .eq('organization_id', auth.organizationId).in('id', expenseIds).order('id', { ascending: true }))
           : Promise.resolve({ data: [], error: null }),
       ]);
       if (storeInvoices.error || storeExpenses.error) throw new Error('Store finance source records could not be loaded.');
