@@ -55,10 +55,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [reportSearch, setReportSearch] = useState('');
 
   useEffect(() => {
     setPage(1);
-  }, [selectedReportId, selectedStoreId, appliedFilters]);
+  }, [selectedReportId, selectedStoreId, appliedFilters, reportSearch]);
 
   useEffect(() => {
     loadReport(selectedReportId);
@@ -80,8 +81,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   const reportRows = Array.isArray(reportData?.data) ? reportData.data : [];
-  const totalPages = Math.max(1, Math.ceil(reportRows.length / pageSize));
-  const visibleRows = reportRows.slice((page - 1) * pageSize, page * pageSize);
+  const normalizedSearch = reportSearch.trim().toLowerCase();
+  const filteredRows = normalizedSearch
+    ? reportRows.filter((row: any) => Object.values(row).some(value => String(value ?? '').toLowerCase().includes(normalizedSearch)))
+    : reportRows;
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  const visibleRows = filteredRows.slice((page - 1) * pageSize, page * pageSize);
 
   const exportCurrentReport = async () => {
     if (!reportData || exporting) return;
@@ -220,7 +225,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500"><span>Report records: <strong className="text-gray-900">{reportRows.length}</strong></span><label className="flex items-center gap-2">Rows per page<select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-7 rounded border border-gray-300 bg-white px-2 text-xs text-gray-800"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500"><span>Matching records: <strong className="text-gray-900">{filteredRows.length}</strong> <span className="text-gray-400">of {reportRows.length}</span></span><div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-2">Search rows<input type="search" value={reportSearch} onChange={event => setReportSearch(event.target.value)} placeholder="Search visible report data" className="h-7 w-48 rounded border border-gray-300 bg-white px-2 text-xs text-gray-800" /></label><label className="flex items-center gap-2">Rows per page<select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-7 rounded border border-gray-300 bg-white px-2 text-xs text-gray-800"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label></div></div>
 
           {/* Table Data */}
           <div className="overflow-x-auto">
@@ -242,7 +247,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       Generating report...
                     </td>
                   </tr>
-                ) : reportRows.length === 0 ? (
+                ) : filteredRows.length === 0 ? (
                   <tr>
                     <td colSpan={reportData.columns?.length || 5} className="py-8 text-center text-gray-500">
                       No records found for current criteria.
@@ -277,7 +282,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </tbody>
             </table>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-600"><span>Showing {reportRows.length === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, reportRows.length)} of {reportRows.length}</span><div className="flex items-center gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))} className="rounded border border-gray-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Previous</button><span>Page {page} of {totalPages}</span><button type="button" disabled={page >= totalPages} onClick={() => setPage(value => Math.min(totalPages, value + 1))} className="rounded border border-gray-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Next</button></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-600"><span>Showing {filteredRows.length === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, filteredRows.length)} of {filteredRows.length}</span><div className="flex items-center gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))} className="rounded border border-gray-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Previous</button><span>Page {page} of {totalPages}</span><button type="button" disabled={page >= totalPages} onClick={() => setPage(value => Math.min(totalPages, value + 1))} className="rounded border border-gray-300 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Next</button></div></div>
         </div>
       )}
     </div>
