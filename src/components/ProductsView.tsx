@@ -191,10 +191,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     if (!search) return true;
     const s = search.toLowerCase();
     return (
-      p.sku.toLowerCase().includes(s) ||
-      p.name.toLowerCase().includes(s) ||
-      p.category.toLowerCase().includes(s) ||
-      (p.barcode && p.barcode.toLowerCase().includes(s))
+      String(p.sku ?? '').toLowerCase().includes(s) ||
+      String(p.name ?? '').toLowerCase().includes(s) ||
+      String(p.category ?? '').toLowerCase().includes(s) ||
+      String(p.barcode ?? '').toLowerCase().includes(s)
     );
   });
 
