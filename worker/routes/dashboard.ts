@@ -210,6 +210,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     let storeFinanceAllocationCount = 0;
     let storeInventoryAllocationCount = 0;
     let storeInvoiceAllocationCount = 0;
+    let storeExpenseAllocationCount = 0;
 
     if (storeScoped) {
       const { data: store, error: storeError } = await auth.repositoryContext.supabase
@@ -259,7 +260,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       const invoiceIds = [...new Set(financeAllocations.filter(row => row.source_type === 'INVOICE').map(row => row.source_id))];
       storeInvoiceAllocationCount = invoiceIds.length;
       const expenseIds = [...new Set(financeAllocations.filter(row => row.source_type === 'EXPENSE').map(row => row.source_id))];
-      const storeExpenseAllocationCount = expenseIds.length;
+      storeExpenseAllocationCount = expenseIds.length;
       const [storeInvoices, storeExpenses] = await Promise.all([
         invoiceIds.length
           ? auth.repositoryContext.supabase.from('invoices')
@@ -367,7 +368,6 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
       storeInventoryAllocationCount,
       storeInvoiceAllocationCount,
       storeExpenseAllocationCount,
-      storeAllocatedExpensesMinor: storeScoped && storeExpenseAllocationCount === 0 ? null : storeAllocatedExpensesMinor,
       netPayoutMinor: storeScoped ? netPayoutMinor : null,
       marketplaceFeesMinor: storeScoped ? marketplaceFeesMinor : null,
       marketplaceRefundsMinor: storeScoped ? marketplaceRefundsMinor : null,
