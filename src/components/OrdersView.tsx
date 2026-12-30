@@ -142,13 +142,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     }
   };
 
-  const loadOrders = async (requestedPage = page) => {
+  const loadOrders = async (requestedPage = page, requestedSearch = search) => {
     setLoading(true);
     try {
       const pendingGroup = statusFilter === 'PENDING_GROUP';
       const res = await api.getOrders({
         status: pendingGroup ? undefined : statusFilter,
-        search,
+        search: requestedSearch,
         accountId: selectedStoreId,
         environment: selectedEnvironment,
         ...(pendingGroup ? {} : { limit: PAGE_SIZE + 1, offset: requestedPage * PAGE_SIZE }),
@@ -300,8 +300,19 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { setPage(0); void loadOrders(0); } }}
             placeholder="Search Order #, eBay ID, Buyer Name, SKU, Tracking #..."
-            className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            className="w-full pl-8 pr-9 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => { setSearch(''); setPage(0); void loadOrders(0, ''); }}
+              aria-label="Clear order search"
+              title="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+            >
+              <XCircle className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
         <div className="flex w-full flex-col sm:w-auto sm:flex-row sm:items-center gap-2">
