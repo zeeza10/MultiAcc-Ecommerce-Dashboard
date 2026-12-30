@@ -348,7 +348,10 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const poReportColumns = [{ key: 'poNumber', label: 'PO Number' }, { key: 'supplier', label: 'Supplier' }, { key: 'status', label: 'Status' }, { key: 'date', label: 'Created Date' }, { key: 'expected', label: 'Expected Delivery' }, { key: 'items', label: 'Items / Quantities' }, { key: 'total', label: 'Total' }];
   const poReportRows = purchaseOrders.map(po => ({ poNumber: po.poNumber, supplier: po.supplierName, status: po.status, date: po.createdAt || '', expected: po.expectedDate || '', items: (po.lines || []).map(line => line.sku + ': ' + line.receivedQty + '/' + line.orderedQty).join('; '), total: new Intl.NumberFormat('en-GB', { style: 'currency', currency: po.currency || config.baseCurrency }).format((po.totalMinor || 0) / 100) }));
   const returnReportColumns = [{ key: 'returnNumber', label: 'Return Number' }, { key: 'orderNumber', label: 'Order Number' }, { key: 'customer', label: 'Customer' }, { key: 'reason', label: 'Reason' }, { key: 'status', label: 'Inspection Status' }, { key: 'disposition', label: 'Disposition' }, { key: 'refundStatus', label: 'Refund Status' }, { key: 'refund', label: 'Refund Amount' }];
-  const returnReportRows = returns.map(ret => ({ returnNumber: ret.returnNumber, orderNumber: ret.orderNumber, customer: ret.customerName, reason: ret.reasonCode || ret.lines?.[0]?.notes || 'Customer Return', status: ret.status, disposition: (ret.lines || []).map(line => line.disposition || 'Pending').join(', '), refundStatus: ret.refundStatus || 'Pending', refund: formatMoney(ret.refundAmountMinor ?? (ret as any).totalRefundMinor ?? 0, config.baseCurrency) }));
+  const returnReportRows = returns.map(ret => {
+    const refundCurrency = orders.find(order => order.id === ret.orderId)?.currency || config.baseCurrency;
+    return { returnNumber: ret.returnNumber, orderNumber: ret.orderNumber, customer: ret.customerName, reason: ret.reasonCode || ret.lines?.[0]?.notes || 'Customer Return', status: ret.status, disposition: (ret.lines || []).map(line => line.disposition || 'Pending').join(', '), refundStatus: ret.refundStatus || 'Pending', refund: formatMoney(ret.refundAmountMinor ?? (ret as any).totalRefundMinor ?? 0, refundCurrency) };
+  });
   const supplierReportColumns = [{ key: 'name', label: 'Supplier Name' }, { key: 'code', label: 'Supplier Code' }, { key: 'status', label: 'Supplier Status' }, { key: 'contact', label: 'Contact Person' }, { key: 'email', label: 'Email' }, { key: 'phone', label: 'Phone' }, { key: 'terms', label: 'Payment Terms (Days)' }, { key: 'currency', label: 'Currency' }, { key: 'leadTime', label: 'Lead Time (Days)' }];
   const supplierReportRows = suppliers.map(s => ({ name: s.name, code: s.code, status: s.isActive ? 'Active' : 'Inactive', contact: s.contactName || '', email: s.email || '', phone: s.phone || '', terms: s.paymentTermsDays, currency: s.currency, leadTime: s.leadTimeDays }));
   const customerReportColumns = [{ key: 'name', label: 'Customer Name' }, { key: 'email', label: 'Email' }, { key: 'phone', label: 'Phone' }, { key: 'address', label: 'Shipping Address' }, { key: 'orders', label: 'Orders Placed' }, { key: 'spend', label: 'Lifetime Spend' }, { key: 'recent', label: 'Recent Activity' }];
@@ -665,6 +668,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
 
                     const refundAmount =
                       ret.refundAmountMinor ?? (ret as any).totalRefundMinor ?? 0;
+                    const refundCurrency = orders.find(order => order.id === ret.orderId)?.currency || config.baseCurrency;
 
                     return (
                       <tr key={ret.id} className="hover:bg-gray-50 transition">
@@ -691,7 +695,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         </td>
                         <td className="py-2.5 px-3">
                           <span className={`font-semibold ${ret.refundStatus === 'ISSUED' ? 'text-emerald-700' : 'text-amber-700'}`}>
-                            {ret.refundStatus || 'Pending'} {refundAmount > 0 ? `(${formatMoney(refundAmount, config.baseCurrency)})` : ''}
+                            {ret.refundStatus || 'Pending'} {refundAmount > 0 ? `(${formatMoney(refundAmount, refundCurrency)})` : ''}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-right">
