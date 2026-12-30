@@ -290,7 +290,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={isWarehouseStaff ? 10 : 12} className="py-8 text-center text-gray-500">
+                  <td colSpan={isWarehouseStaff ? 12 : 14} className="py-8 text-center text-gray-500">
                     No products found.
                   </td>
                 </tr>
