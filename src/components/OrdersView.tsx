@@ -220,13 +220,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   };
 
   const reportColumns = [
-    { key: 'orderNumber', label: 'Order Number' }, { key: 'marketplaceId', label: 'Marketplace ID' },
+    { key: 'orderNumber', label: 'Order Number' }, { key: 'marketplaceId', label: 'Marketplace ID' }, { key: 'buyerId', label: 'Buyer User ID' },
     { key: 'date', label: 'Order Date (UTC)' }, { key: 'customer', label: 'Customer' },
     { key: 'status', label: 'Status' }, { key: 'payment', label: 'Payment Status' },
     { key: 'total', label: 'Total' }, { key: 'carrier', label: 'Carrier' }, { key: 'tracking', label: 'Tracking Number' },
   ];
   const reportRows = orders.map(order => ({
-    orderNumber: order.orderNumber, marketplaceId: order.externalOrderId || '',
+    orderNumber: order.orderNumber, marketplaceId: order.externalOrderId || '', buyerId: order.buyerId || '',
     date: order.createdAt, customer: order.customerName, status: order.status,
     payment: order.paymentState, total: new Intl.NumberFormat('en-GB', { style: 'currency', currency: order.currency || 'GBP' }).format(order.totalMinor / 100),
     carrier: order.carrier || '', tracking: order.trackingNumber || '',
@@ -492,7 +492,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 <th className="py-2.5 px-3">Date (UTC)</th>
                 <th className="py-2.5 px-3">Items / SKUs</th>
                 <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3">Total (£)</th>
+                <th className="py-2.5 px-3">Total</th>
                 <th className="py-2.5 px-3">Dispatch Details</th>
                 <th className="py-2.5 px-3 text-right">Actions</th>
               </tr>
