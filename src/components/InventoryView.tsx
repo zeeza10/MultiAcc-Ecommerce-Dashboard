@@ -266,7 +266,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       </div>
 
-      <div className="text-xs text-gray-500">Current stock records: <strong className="text-gray-900">{filteredBalances.length}</strong> · Ledger entries: <strong className="text-gray-900">{filteredLedger.length}</strong></div>
+      <div className="text-xs text-gray-500">
+        {activeTab === 'BALANCES' ? (
+          <>Matching stock balance records: <strong className="text-gray-900">{filteredBalances.length}</strong></>
+        ) : (
+          <>Matching ledger entries: <strong className="text-gray-900">{filteredLedger.length}</strong></>
+        )}
+      </div>
 
       {/* Tab 1: Current Balances */}
       {activeTab === 'BALANCES' && (
