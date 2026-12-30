@@ -208,6 +208,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   };
 
   const handleApprovePurchaseOrder = async (id: string) => {
+    if (approvingPoId) return;
     setApprovingPoId(id);
     try {
       await api.approvePurchaseOrder(id);
@@ -603,7 +604,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         {po.status === 'DRAFT' ? (
                           <button
                             onClick={() => void handleApprovePurchaseOrder(po.id)}
-                            disabled={approvingPoId === po.id}
+                            disabled={approvingPoId !== null}
                             className="px-3 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition shadow-2xs disabled:opacity-50"
                           >
                             {approvingPoId === po.id ? 'Approving...' : 'Approve'}
