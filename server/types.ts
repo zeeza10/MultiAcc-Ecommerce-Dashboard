@@ -324,6 +324,7 @@ export interface GoodsReceipt {
   receivedBy: string;
   receivedAt: string;
   lines: {
+    id: string;
     productId: string;
     sku: string;
     receivedQty: number;
