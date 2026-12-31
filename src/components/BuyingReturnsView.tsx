@@ -54,6 +54,8 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [invoiceDraftLines, setInvoiceDraftLines] = useState<Array<{ receiptItemId: string; purchaseOrderItemId: string; productId: string; sku: string; quantity: string; unitPrice: string }>>([]);
   const [invoiceRequestId, setInvoiceRequestId] = useState('');
   const [expandedInvoiceId, setExpandedInvoiceId] = useState<string | null>(null);
+  const [invoiceSearch, setInvoiceSearch] = useState('');
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState('ALL');
   const [productionLocations, setProductionLocations] = useState<Array<{ id: string; locationCode: string; warehouseName: string; isActive: boolean }>>([]);
   const [receiptLocationId, setReceiptLocationId] = useState('');
   const [returns, setReturns] = useState<ReturnOrder[]>([]);
@@ -503,6 +505,19 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     return searchableValues.some(value => String(value || '').toLowerCase().includes(query));
   });
 
+  const filteredSupplierInvoices = supplierInvoices.filter(invoice => {
+    const status = String(invoice.status || '').toUpperCase();
+    if (invoiceStatusFilter !== 'ALL' && status !== invoiceStatusFilter) return false;
+    const supplier = suppliers.find(item => item.id === invoice.supplier_id);
+    const po = purchaseOrders.find(item => item.id === invoice.purchase_order_id);
+    const query = invoiceSearch.trim().toLowerCase();
+    if (!query) return true;
+    return [
+      invoice.supplier_invoice_number, invoice.invoice_number, invoice.invoice_date,
+      supplier?.name, po?.poNumber, invoice.match_status, invoice.status,
+    ].some(value => String(value || '').toLowerCase().includes(query));
+  });
+
   const filteredSuppliers = suppliers.filter((supplier) => {
     const query = supplierSearch.trim().toLowerCase();
     if (!query) return true;
@@ -695,6 +710,17 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <p className="text-[10px] text-gray-500">Saving creates a DRAFT only. It does not approve, post to the ledger or make a supplier payment.</p>
             </form>
           )}
+          <div className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row">
+            <input type="search" value={invoiceSearch} onChange={event => setInvoiceSearch(event.target.value)}
+              placeholder="Search invoice number, supplier, PO or match status…" aria-label="Search supplier invoices"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-xs sm:flex-1" />
+            <select value={invoiceStatusFilter} onChange={event => setInvoiceStatusFilter(event.target.value)} aria-label="Filter supplier invoices by status"
+              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-xs">
+              <option value="ALL">All invoice statuses</option>
+              {['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'POSTED', 'VOID'].map(status => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}
+            </select>
+            <span className="self-center whitespace-nowrap text-xs text-gray-500">Showing {filteredSupplierInvoices.length} of {supplierInvoices.length}</span>
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-lg border border-gray-200 bg-white p-4">
               <div className="text-xs text-gray-500">Total Invoices</div>
@@ -721,7 +747,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {supplierInvoices.map((invoice) => {
+                  {filteredSupplierInvoices.map((invoice) => {
                     const supplier = suppliers.find(item => item.id === invoice.supplier_id);
                     const po = purchaseOrders.find(item => item.id === invoice.purchase_order_id);
                     const status = String(invoice.status || 'DRAFT').toUpperCase();
@@ -774,8 +800,8 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                       </React.Fragment>
                     );
                   })}
-                  {supplierInvoices.length === 0 && (
-                    <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-500">No Production supplier invoices have been recorded yet.</td></tr>
+                  {filteredSupplierInvoices.length === 0 && (
+                    <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-500">{supplierInvoices.length === 0 ? 'No Production supplier invoices have been recorded yet.' : 'No invoices match the current search or status filter.'}</td></tr>
                   )}
                 </tbody>
               </table>
