@@ -135,7 +135,7 @@ export class SupabasePurchasingRepository {
   }
 
   async listGoodsReceipts(accountId?: string, requestedEnvironment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION'): Promise<GoodsReceipt[]> {
-    const dataEnvironment = requestedEnvironment || await getDataEnvironment(this.context, accountId);
+    const dataEnvironment: 'PRODUCTION' = 'PRODUCTION';
     const orders = await readAll<Pick<PurchaseOrderRow, 'id' | 'po_number'>>((from, to) => {
       let query = this.context.supabase
         .from('purchase_orders')
@@ -150,6 +150,7 @@ export class SupabasePurchasingRepository {
       .from('goods_receipts')
       .select('id,receipt_number,purchase_order_id,received_by,received_at,discrepancy_note')
       .eq('organization_id', this.context.organizationId)
+      .eq('data_environment', dataEnvironment)
       .in('purchase_order_id', visiblePoIds)
       .order('received_at', { ascending: false })
       .range(from, to));
@@ -162,6 +163,7 @@ export class SupabasePurchasingRepository {
         .from('goods_receipt_items')
         .select('id,goods_receipt_id,product_id,location_id,received_qty,shortage_qty,damaged_qty')
         .eq('organization_id', this.context.organizationId)
+        .eq('data_environment', dataEnvironment)
         .in('goods_receipt_id', ids)
         .order('id', { ascending: true })
         .range(from, to)));
