@@ -452,10 +452,12 @@ apiRouter.post('/products', async (req: Request, res: Response) => {
     };
     const costPriceMinor = parseNonNegativeInteger(body.costPriceMinor, 0);
     const sellingPriceMinor = parseNonNegativeInteger(body.sellingPriceMinor, 0);
+    const packagingCostMinor = parseNonNegativeInteger(body.packagingCostMinor, 0);
+    const additionalCostMinor = parseNonNegativeInteger(body.additionalCostMinor, 0);
     const lowStockThreshold = parseNonNegativeInteger(body.lowStockThreshold, 10);
     const reorderLevel = parseNonNegativeInteger(body.reorderLevel, 30);
     const vatRatePercent = body.vatRatePercent === undefined ? 0 : Number(body.vatRatePercent);
-    if ([costPriceMinor, sellingPriceMinor, lowStockThreshold, reorderLevel].some(value => value === null)) {
+    if ([costPriceMinor, sellingPriceMinor, packagingCostMinor, additionalCostMinor, lowStockThreshold, reorderLevel].some(value => value === null)) {
       res.status(400).json({ error: 'Prices and stock thresholds must be non-negative whole numbers.' });
       return;
     }
@@ -508,6 +510,8 @@ apiRouter.post('/products', async (req: Request, res: Response) => {
       } : undefined,
       weightKg,
       costPriceMinor: costPriceMinor!,
+      packagingCostMinor: packagingCostMinor!,
+      additionalCostMinor: additionalCostMinor!,
       sellingPriceMinor: sellingPriceMinor!,
       vatRatePercent,
       primaryImageUrl: typeof body.primaryImageUrl === 'string' ? body.primaryImageUrl : undefined,
