@@ -45,6 +45,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [supplierInvoices, setSupplierInvoices] = useState<Array<Record<string, any>>>([]);
   const [showInvoiceForm, setShowInvoiceForm] = useState(false);
   const [savingInvoice, setSavingInvoice] = useState(false);
+  const [transitioningInvoiceId, setTransitioningInvoiceId] = useState<string | null>(null);
   const [invoicePoId, setInvoicePoId] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
@@ -249,6 +250,24 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       alert(err.message || 'Supplier invoice draft creation failed.');
     } finally {
       setSavingInvoice(false);
+    }
+  };
+
+  const transitionSupplierInvoice = async (invoiceId: string, action: 'SUBMIT_FOR_REVIEW' | 'APPROVE') => {
+    if (transitioningInvoiceId) return;
+    const confirmed = window.confirm(action === 'APPROVE'
+      ? 'Approve this Production supplier invoice? This does not post a ledger entry or make a payment.'
+      : 'Submit this Production supplier invoice for review?');
+    if (!confirmed) return;
+    setTransitioningInvoiceId(invoiceId);
+    try {
+      if (action === 'APPROVE') await api.approveSupplierInvoice(invoiceId);
+      else await api.submitSupplierInvoiceForReview(invoiceId);
+      await loadData();
+    } catch (err: any) {
+      alert(err?.message || 'Supplier invoice status could not be updated.');
+    } finally {
+      setTransitioningInvoiceId(null);
     }
   };
 
@@ -836,7 +855,21 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                             <div className="mb-3 rounded-md border border-indigo-100 bg-white p-3">
                               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                 <h4 className="text-[10px] font-bold uppercase tracking-wide text-gray-600">Review readiness</h4>
-                                <span className="text-[10px] text-gray-500">Informational checks only · no approval or ledger posting</span>
+                                <span className="text-[10px] text-gray-500">Approval is permission-controlled · approval does not post or pay</span>
+                              </div>
+                              <div className="mb-3 flex flex-wrap gap-2">
+                                {status === 'DRAFT' && (
+                                  <button type="button" onClick={() => void transitionSupplierInvoice(String(invoice.id), 'SUBMIT_FOR_REVIEW')} disabled={transitioningInvoiceId !== null}
+                                    className="rounded-md bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                                    {transitioningInvoiceId === String(invoice.id) ? 'Submitting…' : 'Submit for Review'}
+                                  </button>
+                                )}
+                                {status === 'UNDER_REVIEW' && (
+                                  <button type="button" onClick={() => void transitionSupplierInvoice(String(invoice.id), 'APPROVE')} disabled={transitioningInvoiceId !== null}
+                                    className="rounded-md bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+                                    {transitioningInvoiceId === String(invoice.id) ? 'Approving…' : 'Approve Invoice'}
+                                  </button>
+                                )}
                               </div>
                               <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
                                 {getSupplierInvoiceReviewChecks(invoice, lines).map(check => (
