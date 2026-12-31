@@ -36,6 +36,9 @@ export const permissionByRoute = (method: string, path: string): string | null |
   if (method === 'GET' && path === '/catalogue/seller-prices') return 'products.view';
   if (method === 'PUT' && path === '/catalogue/seller-prices') return 'products.manage';
   if (method === 'DELETE' && path === '/catalogue/seller-prices') return 'products.manage';
+  if (method === 'GET' && path === '/wholesale/product-prices') return 'products.view';
+  if (method === 'PUT' && path === '/wholesale/product-prices') return 'products.manage';
+  if (method === 'DELETE' && path === '/wholesale/product-prices') return 'products.manage';
   if (method === 'GET' && path === '/products') return 'products.view';
   if (method === 'POST' && path === '/products') return 'products.create';
   if (method === 'GET' && path === '/inventory/balances') return 'inventory.view';
