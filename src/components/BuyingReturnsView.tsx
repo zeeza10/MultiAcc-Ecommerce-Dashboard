@@ -23,6 +23,7 @@ interface BuyingReturnsViewProps {
   config: SystemConfig;
   selectedStoreId: string;
   selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
+  permissions: string[];
   defaultSubTab?: 'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS' | 'INVOICES';
   initialAction?: string;
 }
@@ -34,6 +35,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   config,
   selectedStoreId,
   selectedEnvironment,
+  permissions,
   defaultSubTab = 'POS',
   initialAction,
 }) => {
@@ -251,6 +253,19 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     } finally {
       setSavingInvoice(false);
     }
+  };
+
+  const rejectSupplierInvoice = async (invoiceId: string) => {
+    if (transitioningInvoiceId) return;
+    const reason = window.prompt('Enter the reason for rejecting this supplier invoice (1–2,000 characters):');
+    if (reason === null) return;
+    const trimmedReason = reason.trim();
+    if (trimmedReason.length < 1 || trimmedReason.length > 2000) { alert('Please enter a rejection reason between 1 and 2,000 characters.'); return; }
+    if (!window.confirm('Reject this supplier invoice? This will not post a ledger entry or make a payment.')) return;
+    setTransitioningInvoiceId(invoiceId);
+    try { await api.rejectSupplierInvoice(invoiceId, trimmedReason); await loadData(); }
+    catch (err: any) { alert(err?.message || 'Supplier invoice could not be rejected.'); }
+    finally { setTransitioningInvoiceId(null); }
   };
 
   const transitionSupplierInvoice = async (invoiceId: string, action: 'SUBMIT_FOR_REVIEW' | 'APPROVE') => {
@@ -772,7 +787,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             <select value={invoiceStatusFilter} onChange={event => setInvoiceStatusFilter(event.target.value)} aria-label="Filter supplier invoices by status"
               className="rounded-md border border-gray-300 bg-white px-3 py-2 text-xs">
               <option value="ALL">All invoice statuses</option>
-              {['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'POSTED', 'VOID'].map(status => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}
+              {['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'POSTED', 'VOID'].map(status => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}
             </select>
             <span className="self-center whitespace-nowrap text-xs text-gray-500">Showing {filteredSupplierInvoices.length} of {supplierInvoices.length}</span>
           </div>
@@ -833,7 +848,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         <td className="px-3 py-3 text-gray-600">{po?.poNumber || invoice.purchase_order_id || '—'}</td>
                         <td className="px-3 py-3 text-right font-semibold text-gray-900">{formatMoney(Number(invoice.total_minor || 0), currency)}</td>
                         <td className="px-3 py-3"><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">{match.replaceAll('_', ' ')}</span></td>
-                        <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${status === 'POSTED' ? 'bg-emerald-100 text-emerald-700' : status === 'VOID' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>{status.replaceAll('_', ' ')}</span></td>
+                        <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${status === 'POSTED' || status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' : status === 'VOID' || status === 'REJECTED' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>{status.replaceAll('_', ' ')}</span></td>
                         <td className="px-3 py-3 text-center">
                           <button type="button" onClick={() => setExpandedInvoiceId(current => current === String(invoice.id) ? null : String(invoice.id))}
                             aria-expanded={expandedInvoiceId === String(invoice.id)}
@@ -852,6 +867,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                               <div><span className="text-gray-500">Subtotal / Tax</span><strong className="mt-1 block text-gray-800">{formatMoney(Number(invoice.subtotal_minor || 0), currency)} / {formatMoney(Number(invoice.tax_minor || 0), currency)}</strong></div>
                             </div>
                             {invoice.notes && <p className="mb-3 rounded-md bg-white px-3 py-2 text-xs text-gray-600"><strong>Notes:</strong> {String(invoice.notes)}</p>}
+                            {status === 'REJECTED' && <div className="mb-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"><strong>Rejection reason:</strong> {String(invoice.rejection_reason || 'No reason returned')}</div>}
                             <div className="mb-3 rounded-md border border-indigo-100 bg-white p-3">
                               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                 <h4 className="text-[10px] font-bold uppercase tracking-wide text-gray-600">Review readiness</h4>
@@ -864,11 +880,14 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                                     {transitioningInvoiceId === String(invoice.id) ? 'Submitting…' : 'Submit for Review'}
                                   </button>
                                 )}
-                                {status === 'UNDER_REVIEW' && (
+                                {status === 'UNDER_REVIEW' && permissions.includes('finance.manage') && (
+                                  <>
                                   <button type="button" onClick={() => void transitionSupplierInvoice(String(invoice.id), 'APPROVE')} disabled={transitioningInvoiceId !== null}
                                     className="rounded-md bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
                                     {transitioningInvoiceId === String(invoice.id) ? 'Approving…' : 'Approve Invoice'}
                                   </button>
+                                  <button type="button" onClick={() => void rejectSupplierInvoice(String(invoice.id))} disabled={transitioningInvoiceId !== null} className="rounded-md bg-rose-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50">{transitioningInvoiceId === String(invoice.id) ? 'Processing…' : 'Reject Invoice'}</button>
+                                  </>
                                 )}
                               </div>
                               <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
