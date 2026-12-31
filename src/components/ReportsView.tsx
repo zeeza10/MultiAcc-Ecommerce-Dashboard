@@ -109,8 +109,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const a = document.createElement('a');
       a.href = objectUrl;
       a.download = `${selectedReportId}_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(objectUrl);
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch (err: any) {
       alert(err.message || 'Report export failed.');
     } finally {
@@ -264,7 +266,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </tr>
                 ) : filteredRows.length === 0 ? (
                   <tr>
-                    <td colSpan={reportData.columns?.length || 5} className="py-8 text-center text-gray-500">
+                    <td colSpan={(reportData.columns?.length || 5) + 1} className="py-8 text-center text-gray-500">
                       No records found for current criteria.
                     </td>
                   </tr>
