@@ -8,6 +8,8 @@ export interface ProductCreateInput {
   dimensions?: { lengthCm: number; widthCm: number; heightCm: number };
   weightKg?: number;
   costPriceMinor: number;
+  packagingCostMinor: number;
+  additionalCostMinor: number;
   sellingPriceMinor: number;
   vatRatePercent: number;
   primaryImageUrl?: string;
@@ -45,6 +47,8 @@ type ProductRow = {
   client_3pl_id: string | null;
   status: Product['status'];
   cost_price_minor: number;
+  packaging_cost_minor: number;
+  additional_cost_minor: number;
   selling_price_minor: number;
   vat_rate_percent: number | string;
   primary_image_url: string | null;
@@ -61,7 +65,7 @@ type ProductRow = {
 
 const PRODUCT_COLUMNS = [
   'id', 'organization_id', 'sku', 'name', 'barcode', 'dimensions_cm',
-  'weight_kg', 'owner_type', 'client_3pl_id', 'status', 'cost_price_minor',
+  'weight_kg', 'owner_type', 'client_3pl_id', 'status', 'cost_price_minor', 'packaging_cost_minor', 'additional_cost_minor',
   'selling_price_minor', 'vat_rate_percent', 'primary_image_url', 'additional_image_urls', 'packaging_defaults', 'currency', 'low_stock_threshold', 'reorder_level',
   'category_name', 'created_at', 'updated_at', 'external_id',
 ].join(',');
@@ -86,6 +90,8 @@ const toProduct = (row: ProductRow): Product => {
     ownerId: row.client_3pl_id || 'operator',
     status: row.status,
     costPriceMinor: Number(row.cost_price_minor),
+    packagingCostMinor: Number(row.packaging_cost_minor ?? 0),
+    additionalCostMinor: Number(row.additional_cost_minor ?? 0),
     sellingPriceMinor: Number(row.selling_price_minor),
     vatRatePercent: Number(row.vat_rate_percent ?? 0),
     primaryImageUrl: row.primary_image_url || undefined,
@@ -192,6 +198,8 @@ export class SupabaseProductRepository implements ProductRepository {
       client_3pl_id: client3plId,
       status: 'ACTIVE',
       cost_price_minor: input.costPriceMinor,
+      packaging_cost_minor: input.packagingCostMinor,
+      additional_cost_minor: input.additionalCostMinor,
       selling_price_minor: input.sellingPriceMinor,
       vat_rate_percent: input.vatRatePercent,
       primary_image_url: input.primaryImageUrl?.trim() || null,
