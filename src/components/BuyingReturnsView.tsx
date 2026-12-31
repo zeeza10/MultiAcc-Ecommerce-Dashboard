@@ -647,7 +647,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center space-x-2 border-b border-gray-200 text-xs overflow-x-auto">
+      <div className="flex flex-nowrap items-center gap-1 sm:gap-2 border-b border-gray-200 text-xs overflow-x-auto overscroll-x-contain">
         <button
           onClick={() => setSubTab('POS')}
           className={`flex items-center gap-2 px-4 py-2 font-semibold border-b-2 whitespace-nowrap transition ${
@@ -710,26 +710,26 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       {/* Tab: Production Supplier Invoice Register */}
       {subTab === 'INVOICES' && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-gray-200 bg-white p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-gray-200 bg-white p-3 sm:p-4 min-w-0">
             <div>
               <h2 className="text-sm font-bold text-gray-900">Supplier Invoice Register</h2>
               <p className="mt-1 text-xs text-gray-500">Production supplier invoices and their purchase-order / goods-receipt matching lines.</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex w-full sm:w-auto flex-col min-[420px]:flex-row flex-wrap gap-2">
               {canManagePurchasing && <button type="button" onClick={openSupplierInvoiceForm} disabled={loading || !purchaseOrders.some(po => ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(String(po.status).toUpperCase()))}
-                className="rounded-md bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
+                className="flex-1 rounded-md bg-indigo-600 px-3 py-2 text-xs font-semibold text-center text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
                 + New Supplier Invoice
               </button>}
               <button type="button" onClick={() => void loadData()} disabled={loading}
-                className="rounded-md border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-xs font-semibold text-center text-gray-700 hover:bg-gray-50 disabled:opacity-50">
                 {loading ? 'Refreshing…' : 'Refresh Register'}
               </button>
             </div>
           </div>
           {showInvoiceForm && (
             <form onSubmit={handleCreateSupplierInvoice} className="space-y-4 rounded-lg border border-indigo-200 bg-white p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-gray-900">Create Production Supplier Invoice Draft</h3>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h3 className="min-w-0 break-words text-sm font-bold text-gray-900">Create Production Supplier Invoice Draft</h3>
                 <button type="button" onClick={() => setShowInvoiceForm(false)} disabled={savingInvoice} className="text-xs font-semibold text-gray-500 hover:text-gray-800">Close</button>
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -778,7 +778,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                 </table>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3">
-                <div className="grid grid-cols-3 gap-4 text-xs">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3 sm:gap-4 text-xs">
                   <div className="text-gray-500">Subtotal<strong className="mt-1 block text-gray-900">{formatMoney(invoiceDraftLines.reduce((sum, line) => sum + Math.round(Number(line.quantity || 0) * Number(line.unitPrice || 0) * 100), 0), purchaseOrders.find(po => po.id === invoicePoId)?.currency || config.baseCurrency)}</strong></div>
                   <div className="text-gray-500">Tax<strong className="mt-1 block text-gray-900">{formatMoney(Math.round(Math.max(0, Number(invoiceTax) || 0) * 100), purchaseOrders.find(po => po.id === invoicePoId)?.currency || config.baseCurrency)}</strong></div>
                   <div className="text-gray-500">Invoice Total<strong className="mt-1 block text-indigo-700">{formatMoney(invoiceDraftLines.reduce((sum, line) => sum + Math.round(Number(line.quantity || 0) * Number(line.unitPrice || 0) * 100), 0) + Math.round(Math.max(0, Number(invoiceTax) || 0) * 100), purchaseOrders.find(po => po.id === invoicePoId)?.currency || config.baseCurrency)}</strong></div>
@@ -788,18 +788,18 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <p className="text-[10px] text-gray-500">Saving creates a DRAFT only. It does not approve, post to the ledger or make a supplier payment.</p>
             </form>
           )}
-          <div className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row">
+          <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row sm:items-center">
             <input type="search" value={invoiceSearch} onChange={event => setInvoiceSearch(event.target.value)}
               placeholder="Search invoice number, supplier, PO or match status…" aria-label="Search supplier invoices"
               className="w-full rounded-md border border-gray-300 px-3 py-2 text-xs sm:flex-1" />
             <select value={invoiceStatusFilter} onChange={event => setInvoiceStatusFilter(event.target.value)} aria-label="Filter supplier invoices by status"
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-xs">
+              className="w-full sm:w-auto min-w-0 rounded-md border border-gray-300 bg-white px-3 py-2 text-xs">
               <option value="ALL">All invoice statuses</option>
               {['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'POSTED', 'VOID'].map(status => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}
             </select>
-            <span className="self-center whitespace-nowrap text-xs text-gray-500">Showing {filteredSupplierInvoices.length} of {supplierInvoices.length}</span>
+            <span className="self-start sm:self-center text-xs text-gray-500 break-words">Showing {filteredSupplierInvoices.length} of {supplierInvoices.length}</span>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 xl:grid-cols-6">
             <div className="rounded-lg border border-gray-200 bg-white p-4">
               <div className="text-xs text-gray-500">Total Invoices</div>
               <div className="mt-1 text-2xl font-bold text-gray-900">{supplierInvoices.length}</div>
@@ -1178,7 +1178,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               )}
             </div>
             <div className="flex items-center justify-between sm:justify-end gap-3">
-              <p className="text-xs text-gray-500" aria-live="polite">Showing <strong className="text-gray-900">{filteredReturns.length}</strong> of {returns.length} returns</p>
+              <p className="min-w-0 text-xs text-gray-500 break-words" aria-live="polite">Showing <strong className="text-gray-900">{filteredReturns.length}</strong> of {returns.length} returns</p>
               <div className="flex gap-2"><button onClick={() => exportReportCsv('Customer Returns Report', returnReportColumns, returnReportRows)} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button onClick={() => exportReportPdf('Customer Returns Report', returnReportColumns, returnReportRows)} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></div>
             </div>
           </div>
@@ -1266,15 +1266,17 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       {/* Tab: Suppliers */}
       {subTab === 'SUPPLIERS' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex-1">
-              <h2 className="font-bold text-sm text-gray-900">Suppliers Directory</h2>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
+            <div className="min-w-0 flex-1">
+              <h2 className="font-bold text-sm text-gray-900 break-words">Suppliers Directory</h2>
               <p className="text-xs text-gray-500">Manage suppliers used to create purchase orders.</p>
             </div>
-            {canExportReports && <div className="flex gap-2"><button type="button" onClick={() => { if (canExportReports) exportReportCsv('Suppliers Directory', supplierReportColumns, supplierReportRows); }} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button type="button" onClick={() => { if (canExportReports) exportReportPdf('Suppliers Directory', supplierReportColumns, supplierReportRows); }} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></div>}
-            {canManagePurchasing && <button type="button" onClick={() => setShowSupplierForm(value => !value)} className="px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
+            <div className="flex w-full sm:w-auto flex-wrap gap-2">
+              {canExportReports && <><button type="button" onClick={() => { if (canExportReports) exportReportCsv('Suppliers Directory', supplierReportColumns, supplierReportRows); }} className="flex-1 sm:flex-none px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button type="button" onClick={() => { if (canExportReports) exportReportPdf('Suppliers Directory', supplierReportColumns, supplierReportRows); }} className="flex-1 sm:flex-none px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></>}
+              {canManagePurchasing && <button type="button" onClick={() => setShowSupplierForm(value => !value)} className="flex-1 sm:flex-none px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
               {showSupplierForm ? 'Close Form' : '+ Add Supplier'}
             </button>}
+            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-gray-200 bg-white p-3">
@@ -1345,16 +1347,16 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredSuppliers.map((s, index) => (
             <div key={s.id} className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs space-y-2 text-xs">
-              <div className="flex justify-between items-start">
-                <div>
-                  <div className="flex items-center gap-2"><span className="text-[10px] font-mono text-gray-400">#{index + 1}</span><h3 className="font-bold text-gray-900 text-sm">{s.name}</h3></div>
+              <div className="flex flex-col min-[420px]:flex-row min-[420px]:justify-between items-start gap-2 min-w-0">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start gap-2 min-w-0"><span className="shrink-0 text-[10px] font-mono text-gray-400">#{index + 1}</span><h3 className="min-w-0 break-words font-bold text-gray-900 text-sm">{s.name}</h3></div>
                   <div className="text-gray-500 font-mono text-[11px]">Vendor Code: {s.code}</div>
                 </div>
                 <span className={`px-2 py-0.5 rounded font-semibold text-[10px] ${s.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
                   {s.isActive ? "Active Supplier" : "Inactive Supplier"}
                 </span>
               </div>
-              <div className="space-y-1 text-gray-700 pt-2 border-t border-gray-100">
+              <div className="space-y-1 text-gray-700 pt-2 border-t border-gray-100 break-words [overflow-wrap:anywhere]">
                 <div>
                   <span className="font-medium text-gray-500">Contact Person:</span> {s.contactName || '—'}
                 </div>
