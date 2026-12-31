@@ -263,6 +263,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     setInvoiceRequestId(window.crypto.randomUUID());
     setInvoiceDraftLines([]);
     setShowInvoiceForm(true);
+    if (eligiblePo) handleInvoicePurchaseOrderChange(eligiblePo.id);
   };
 
   const handleInvoicePurchaseOrderChange = (purchaseOrderId: string) => {
