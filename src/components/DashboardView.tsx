@@ -73,7 +73,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     setCharts(null);
     Promise.allSettled([
       api.getOrderKPIs(dateMode === 'CUSTOM' ? 'CUSTOM' : period, selectedStoreId, productionEnvironment, appliedDateRange || undefined),
-      api.getKPIs(period, selectedStoreId, selectedEnvironment),
+      api.getKPIs(period, selectedStoreId, productionEnvironment),
       api.getCharts(selectedStoreId, productionEnvironment, appliedDateRange || undefined),
     ]).then(results => {
       if (!active || requestId !== requestSequence.current) return;
