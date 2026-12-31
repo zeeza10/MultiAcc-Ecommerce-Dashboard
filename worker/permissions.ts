@@ -63,6 +63,9 @@ export const permissionByRoute = (method: string, path: string): string | null |
   if (method === 'PUT' && /^\/orders\/[^/]+$/.test(path)) return 'orders.edit';
   if (method === 'POST' && /^\/orders\/[^/]+\/transition$/.test(path)) return 'orders.edit';
   if (method === 'GET' && path === '/suppliers') return 'purchasing.view';
+  if (method === 'GET' && path === '/purchasing/supplier-products') return 'purchasing.view';
+  if (method === 'PUT' && path === '/purchasing/supplier-products') return 'purchasing.manage';
+  if (method === 'DELETE' && path === '/purchasing/supplier-products') return 'purchasing.manage';
   if (method === 'POST' && path === '/suppliers') return 'purchasing.manage';
   if (method === 'POST' && path === '/purchase-orders') return 'purchasing.manage';
   if (method === 'POST' && /^\/purchase-orders\/[^/]+\/(approve|receive)$/.test(path)) return 'purchasing.manage';
