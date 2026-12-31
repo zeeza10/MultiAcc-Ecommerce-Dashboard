@@ -30,6 +30,7 @@ interface OrdersViewProps {
   selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
   initialFilter?: any;
   onOpenNewOrder: () => void;
+  permissions: string[];
 }
 
 const formatMoney = (minor: number, currency: string) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format((Number(minor) || 0) / 100);
@@ -46,7 +47,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   selectedEnvironment,
   initialFilter,
   onOpenNewOrder,
+  permissions,
 }) => {
+  const canExportReports = permissions.includes('*') || permissions.includes('reports.export');
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const ordersRequestSequence = useRef(0);
@@ -267,8 +270,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     payment: order.paymentState, total: formatMoney(order.totalMinor, order.currency || config.baseCurrency),
     carrier: order.carrier || '', tracking: order.trackingNumber || '',
   }));
-  const exportCsv = () => exportReportCsv('Orders Report', reportColumns, reportRows);
-  const exportPdf = () => exportReportPdf('Orders Report', reportColumns, reportRows);
+  const exportCsv = () => { if (canExportReports) exportReportCsv('Orders Report', reportColumns, reportRows); };
+  const exportPdf = () => { if (canExportReports) exportReportPdf('Orders Report', reportColumns, reportRows); };
 
   const getStatusBadge = (status: OrderStatus) => {
     switch (status) {
@@ -307,8 +310,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={exportCsv} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition"><Download className="w-3.5 h-3.5" /><span>Export CSV</span></button>
-          <button onClick={exportPdf} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-slate-800 rounded-md hover:bg-slate-900 shadow-2xs transition"><Download className="w-3.5 h-3.5" /><span>Export PDF</span></button>
+          {canExportReports && <button type="button" onClick={exportCsv} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition"><Download className="w-3.5 h-3.5" /><span>Export CSV</span></button>}
+          {canExportReports && <button type="button" onClick={exportPdf} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-slate-800 rounded-md hover:bg-slate-900 shadow-2xs transition"><Download className="w-3.5 h-3.5" /><span>Export PDF</span></button>}
 
           {currentUser.role !== 'CLIENT_USER' && currentUser.role !== 'VIEWER' && (
             <button
