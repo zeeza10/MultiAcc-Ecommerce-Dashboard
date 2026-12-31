@@ -42,6 +42,9 @@ export const permissionByRoute = (method: string, path: string): string | null |
   if (method === 'GET' && path === '/catalogue/product-images') return 'products.view';
   if (method === 'POST' && path === '/catalogue/product-images') return 'products.manage';
   if (method === 'DELETE' && path === '/catalogue/product-images') return 'products.manage';
+  if (method === 'GET' && path === '/fulfilment/client-product-costs') return 'fulfilment.view';
+  if (method === 'PUT' && path === '/fulfilment/client-product-costs') return 'fulfilment.manage';
+  if (method === 'DELETE' && path === '/fulfilment/client-product-costs') return 'fulfilment.manage';
   if (method === 'GET' && path === '/products') return 'products.view';
   if (method === 'POST' && path === '/products') return 'products.create';
   if (method === 'GET' && path === '/inventory/replenishment-policies') return 'inventory.view';
