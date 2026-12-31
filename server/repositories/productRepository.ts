@@ -10,6 +10,9 @@ export interface ProductCreateInput {
   costPriceMinor: number;
   sellingPriceMinor: number;
   vatRatePercent: number;
+  primaryImageUrl?: string;
+  additionalImageUrls?: string[];
+  packagingDefaults?: { packagingType?: string; weightKg?: number; lengthCm?: number; widthCm?: number; heightCm?: number };
   lowStockThreshold: number;
   reorderLevel: number;
   category: string;
@@ -44,6 +47,9 @@ type ProductRow = {
   cost_price_minor: number;
   selling_price_minor: number;
   vat_rate_percent: number | string;
+  primary_image_url: string | null;
+  additional_image_urls: string[] | null;
+  packaging_defaults: Record<string, unknown> | null;
   currency: string;
   low_stock_threshold: number;
   reorder_level: number;
@@ -56,7 +62,7 @@ type ProductRow = {
 const PRODUCT_COLUMNS = [
   'id', 'organization_id', 'sku', 'name', 'barcode', 'dimensions_cm',
   'weight_kg', 'owner_type', 'client_3pl_id', 'status', 'cost_price_minor',
-  'selling_price_minor', 'vat_rate_percent', 'currency', 'low_stock_threshold', 'reorder_level',
+  'selling_price_minor', 'vat_rate_percent', 'primary_image_url', 'additional_image_urls', 'packaging_defaults', 'currency', 'low_stock_threshold', 'reorder_level',
   'category_name', 'created_at', 'updated_at', 'external_id',
 ].join(',');
 
@@ -82,6 +88,9 @@ const toProduct = (row: ProductRow): Product => {
     costPriceMinor: Number(row.cost_price_minor),
     sellingPriceMinor: Number(row.selling_price_minor),
     vatRatePercent: Number(row.vat_rate_percent ?? 0),
+    primaryImageUrl: row.primary_image_url || undefined,
+    additionalImageUrls: Array.isArray(row.additional_image_urls) ? row.additional_image_urls : [],
+    packagingDefaults: row.packaging_defaults || undefined,
     lowStockThreshold: row.low_stock_threshold,
     reorderLevel: row.reorder_level,
     category: row.category_name || 'General',
@@ -185,6 +194,9 @@ export class SupabaseProductRepository implements ProductRepository {
       cost_price_minor: input.costPriceMinor,
       selling_price_minor: input.sellingPriceMinor,
       vat_rate_percent: input.vatRatePercent,
+      primary_image_url: input.primaryImageUrl?.trim() || null,
+      additional_image_urls: (input.additionalImageUrls || []).map(url => url.trim()).filter(Boolean),
+      packaging_defaults: input.packagingDefaults || {},
       low_stock_threshold: input.lowStockThreshold,
       reorder_level: input.reorderLevel,
       category_name: input.category.trim() || 'General',
