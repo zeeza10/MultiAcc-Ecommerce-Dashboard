@@ -52,6 +52,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [newHeightCm, setNewHeightCm] = useState('');
   const [newCategory, setNewCategory] = useState('');
   const [newCost, setNewCost] = useState('');
+  const [newPackagingCost, setNewPackagingCost] = useState('');
+  const [newAdditionalCost, setNewAdditionalCost] = useState('');
   const [newPrice, setNewPrice] = useState('');
   const [newVatRate, setNewVatRate] = useState(String(config.defaultVatRatePercent ?? 0));
   const [newPrimaryImageUrl, setNewPrimaryImageUrl] = useState('');
@@ -97,6 +99,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       return;
     }
     const cost = Number.parseFloat(newCost);
+    const packagingCost = newPackagingCost.trim() ? Number.parseFloat(newPackagingCost) : 0;
+    const additionalCost = newAdditionalCost.trim() ? Number.parseFloat(newAdditionalCost) : 0;
     const price = Number.parseFloat(newPrice);
     const vatRate = Number.parseFloat(newVatRate);
     const threshold = Number.parseInt(newThreshold, 10);
@@ -112,7 +116,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       setFormError('Weight and dimensions must be valid non-negative numbers.');
       return;
     }
-    if (![cost, price].every(value => Number.isFinite(value) && value >= 0) ||
+    if (![cost, packagingCost, additionalCost, price].every(value => Number.isFinite(value) && value >= 0) ||
         !Number.isFinite(vatRate) || vatRate < 0 || vatRate > 100 ||
         ![threshold, reorder].every(value => Number.isSafeInteger(value) && value >= 0)) {
       setFormError('Enter valid non-negative cost, price and stock thresholds.');
@@ -132,6 +136,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         } : undefined,
         category: newCategory.trim(),
         costPriceMinor: Math.round(cost * 100),
+        packagingCostMinor: Math.round(packagingCost * 100),
+        additionalCostMinor: Math.round(additionalCost * 100),
         sellingPriceMinor: Math.round(price * 100),
         vatRatePercent: vatRate,
         primaryImageUrl: newPrimaryImageUrl.trim() || undefined,
@@ -153,7 +159,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       setNewWidthCm('');
       setNewHeightCm('');
       setNewCategory('');
-      setNewCost('');
+      setNewCost(''); setNewPackagingCost(''); setNewAdditionalCost('');
       setNewPrice('');
       setNewVatRate(String(config.defaultVatRatePercent ?? 0));
       setNewPrimaryImageUrl(''); setNewAdditionalImageUrls(''); setNewPackagingType('STANDARD_BOX'); setNewPackagingWeightKg('');
@@ -172,12 +178,16 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   };
 
   const exportCsv = () => {
-    const headers = ['SKU', 'Product Name', 'Category', 'Barcode', 'VAT Rate (%)', 'Weight (kg)', 'Length (cm)', 'Width (cm)', 'Height (cm)', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Low Stock Threshold', 'Reorder Target Level'];
+    const headers = ['SKU', 'Product Name', 'Category', 'Barcode', 'Purchase Cost', 'Packaging Cost', 'Additional Cost', 'Total Landed Cost', 'Selling Price', 'Gross Profit', 'VAT Rate (%)', 'Weight (kg)', 'Length (cm)', 'Width (cm)', 'Height (cm)', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Low Stock Threshold', 'Reorder Target Level'];
     const rows = filteredProducts.map((p) => [
       csvTextCell(p.sku),
       csvTextCell(p.name),
       csvTextCell(p.category),
       csvTextCell(p.barcode || ''),
+      p.costPriceMinor / 100, p.packagingCostMinor / 100, p.additionalCostMinor / 100,
+      (Number(p.costPriceMinor || 0) + Number(p.packagingCostMinor || 0) + Number(p.additionalCostMinor || 0)) / 100,
+      p.sellingPriceMinor / 100,
+      (Number(p.sellingPriceMinor || 0) - Number(p.costPriceMinor || 0) - Number(p.packagingCostMinor || 0) - Number(p.additionalCostMinor || 0)) / 100,
       p.vatRatePercent ?? 0,
       p.weightKg ?? '',
       p.dimensions?.lengthCm ?? '',
@@ -518,7 +528,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Cost Price (£)</label>
+                  <label className="block font-semibold text-gray-700 mb-1">Purchase Cost (£)</label>
                   <input
                     type="number"
                     step="0.01"
@@ -526,6 +536,14 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     onChange={(e) => setNewCost(e.target.value)}
                     className="w-full border border-gray-300 rounded-md p-2"
                   />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">Packaging Cost (£)</label>
+                  <input type="number" min="0" step="0.01" value={newPackagingCost} onChange={e => setNewPackagingCost(e.target.value)} className="w-full border border-gray-300 rounded-md p-2" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">Additional Costs (£)</label>
+                  <input type="number" min="0" step="0.01" value={newAdditionalCost} onChange={e => setNewAdditionalCost(e.target.value)} className="w-full border border-gray-300 rounded-md p-2" />
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">Selling Price (£)</label>
