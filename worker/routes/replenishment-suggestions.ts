@@ -125,7 +125,7 @@ export async function handleReplenishmentSuggestionsRoute(
       if (!supplier || !supplier.is_active || lines.some(row => row.currency !== String(supplier.currency || '').trim())) {
         return json({ error: 'Supplier must be active in Production and all mapped product costs must use the supplier currency.', supplierId }, 409);
       }
-      const requestKey = body!.idempotencyKey.trim() + ':' + supplierId;
+      const requestKey = String(body!.idempotencyKey).trim() + ':' + supplierId;
       const { data, error } = await db.rpc('create_workspace_production_purchase_order', {
         p_organization_id: auth.organizationId,
         p_order: {
