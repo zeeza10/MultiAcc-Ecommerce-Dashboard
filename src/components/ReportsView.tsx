@@ -121,9 +121,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900 tracking-tight">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold text-gray-900 tracking-tight break-words">
             Operational & Financial Reports (14 Standard Reports)
           </h1>
           <p className="text-xs text-gray-500">
@@ -136,7 +136,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             type="button"
             onClick={exportCurrentReport}
             disabled={!reportData || loading || exporting}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-800 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-800 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5 text-indigo-600" />
             <span>{exporting ? 'Exporting…' : `Export ${selectedReportId} CSV`}</span>
@@ -144,18 +144,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         )}
       </div>
 
-      <section className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-2xs">
+      <section className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-2xs min-w-0">
         <label className="flex flex-col gap-1 text-[11px] font-semibold text-gray-600">From date
-          <input type="date" value={startDate} max={endDate || undefined} onChange={event => setStartDate(event.target.value)} className="h-8 rounded-md border border-gray-300 px-2 text-xs font-normal text-gray-800" />
+          <input type="date" value={startDate} max={endDate || undefined} onChange={event => setStartDate(event.target.value)} className="h-8 w-full min-w-0 rounded-md border border-gray-300 px-2 text-xs font-normal text-gray-800 sm:w-auto" />
         </label>
         <label className="flex flex-col gap-1 text-[11px] font-semibold text-gray-600">To date
           <input type="date" value={endDate} min={startDate || undefined} onChange={event => setEndDate(event.target.value)} className="h-8 rounded-md border border-gray-300 px-2 text-xs font-normal text-gray-800" />
         </label>
-        <label className="flex min-w-40 flex-col gap-1 text-[11px] font-semibold text-gray-600">SKU (optional)
+        <label className="col-span-2 sm:col-span-1 flex min-w-0 flex-col gap-1 text-[11px] font-semibold text-gray-600 sm:min-w-40">SKU (optional)
           <input type="search" value={sku} onChange={event => setSku(event.target.value)} placeholder="Filter by SKU" className="h-8 rounded-md border border-gray-300 px-2 text-xs font-normal text-gray-800" />
         </label>
-        <button type="button" onClick={() => { if (startDate && endDate && endDate < startDate) { setFilterError('End date must be on or after start date.'); return; } setFilterError(''); setAppliedFilters({ startDate: startDate || undefined, endDate: endDate || undefined, sku: sku.trim() || undefined }); }} className="h-8 rounded-md bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700">Apply filters</button>
-        <button type="button" onClick={() => { setStartDate(''); setEndDate(''); setSku(''); setFilterError(''); setAppliedFilters({}); }} className="h-8 rounded-md border border-gray-300 px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50">Clear</button>
+        <button type="button" onClick={() => { if (startDate && endDate && endDate < startDate) { setFilterError('End date must be on or after start date.'); return; } setFilterError(''); setAppliedFilters({ startDate: startDate || undefined, endDate: endDate || undefined, sku: sku.trim() || undefined }); }} className="col-span-1 h-8 w-full rounded-md bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 sm:w-auto">Apply filters</button>
+        <button type="button" onClick={() => { setStartDate(''); setEndDate(''); setSku(''); setFilterError(''); setAppliedFilters({}); }} className="col-span-1 h-8 w-full rounded-md border border-gray-300 px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50 sm:w-auto">Clear</button>
         {filterError && <p role="alert" className="w-full text-xs text-rose-700">{filterError}</p>}
       </section>
 
@@ -209,8 +209,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
             <div>
-              <div className="flex items-center space-x-2">
-                <h2 className="text-base font-bold text-gray-900">{reportData.name}</h2>
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h2 className="min-w-0 break-words text-base font-bold text-gray-900">{reportData.name}</h2>
                 <span className="text-xs px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold">
                   {reportData.id} ({reportData.phase})
                 </span>
@@ -240,11 +240,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500"><span>Matching records: <strong className="text-gray-900">{filteredRows.length}</strong> <span className="text-gray-400">of {reportRows.length}</span></span><div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-2">Search rows<input type="search" value={reportSearch} onChange={event => setReportSearch(event.target.value)} placeholder="Search visible report data" className="h-7 w-48 rounded border border-gray-300 bg-white px-2 text-xs text-gray-800" /></label><label className="flex items-center gap-2">Rows per page<select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-7 rounded border border-gray-300 bg-white px-2 text-xs text-gray-800"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500"><span>Matching records: <strong className="text-gray-900">{filteredRows.length}</strong> <span className="text-gray-400">of {reportRows.length}</span></span><div className="flex flex-wrap items-center gap-3"><label className="flex w-full flex-col items-start gap-1 sm:w-auto sm:flex-row sm:items-center sm:gap-2">Search rows<input type="search" value={reportSearch} onChange={event => setReportSearch(event.target.value)} placeholder="Search visible report data" className="h-8 w-full min-w-0 rounded border border-gray-300 bg-white px-2 text-xs text-gray-800 sm:h-7 sm:w-48" /></label><label className="flex w-full flex-col items-start gap-1 sm:w-auto sm:flex-row sm:items-center sm:gap-2">Rows per page<select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-8 w-full rounded border border-gray-300 bg-white px-2 text-xs text-gray-800 sm:h-7 sm:w-auto"><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label></div></div>
 
           {/* Table Data */}
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border border-gray-200 rounded-lg overflow-hidden">
+            <table className="w-full min-w-[640px] text-left text-xs border border-gray-200 rounded-lg overflow-hidden">
               <thead className="bg-slate-50 border-b border-gray-200 text-gray-700 font-semibold text-[11px] uppercase tracking-wider">
                 <tr>
                   <th className="py-2.5 px-3 w-12">#</th>
