@@ -53,7 +53,7 @@ jobs:
         run: npx wrangler deploy
 
       - name: Verify production health and security headers
-        if: steps.cloudflare-token.outputs.available == 'true'
+        if: success()
         env:
           WORKER_URL: https://app.oriafuture.com
         run: |
