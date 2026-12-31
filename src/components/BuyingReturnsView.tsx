@@ -13,6 +13,7 @@ import {
   Users,
   Search,
   ExternalLink,
+  FileText,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { Supplier, PurchaseOrder, ReturnOrder, Order, User, SystemConfig, Product } from '../types';
@@ -22,7 +23,7 @@ interface BuyingReturnsViewProps {
   config: SystemConfig;
   selectedStoreId: string;
   selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
-  defaultSubTab?: 'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS';
+  defaultSubTab?: 'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS' | 'INVOICES';
   initialAction?: string;
 }
 
@@ -36,11 +37,12 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   defaultSubTab = 'POS',
   initialAction,
 }) => {
-  const [subTab, setSubTab] = useState<'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS'>(defaultSubTab);
+  const [subTab, setSubTab] = useState<'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS' | 'INVOICES'>(defaultSubTab);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
+  const [supplierInvoices, setSupplierInvoices] = useState<Array<Record<string, any>>>([]);
   const [productionLocations, setProductionLocations] = useState<Array<{ id: string; locationCode: string; warehouseName: string; isActive: boolean }>>([]);
   const [receiptLocationId, setReceiptLocationId] = useState('');
   const [returns, setReturns] = useState<ReturnOrder[]>([]);
@@ -102,17 +104,19 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     setSuppliers([]);
     setPurchaseOrders([]);
     setReceipts([]);
+    setSupplierInvoices([]);
     setReturns([]);
     setOrders([]);
     setProducts([]);
     try {
-      const [supRes, poRes, retRes, ordRes, prodRes, warehouseRes] = await Promise.allSettled([
+      const [supRes, poRes, retRes, ordRes, prodRes, warehouseRes, invoiceRes] = await Promise.allSettled([
         api.getSuppliers(selectedStoreId, selectedEnvironment),
         api.getPurchaseOrders(selectedStoreId),
         api.getReturns(selectedStoreId),
         api.getOrders({ accountId: selectedStoreId }),
         api.getProducts(selectedStoreId),
         api.getWarehouseLayout('ALL'),
+        api.getSupplierInvoices(),
       ]);
       if (requestId !== loadRequestSequence.current) return;
       const failures: string[] = [];
@@ -128,6 +132,8 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       else failures.push('Orders could not be loaded.');
       if (prodRes.status === 'fulfilled') setProducts(prodRes.value.products || []);
       else failures.push('Production Products/SKUs could not be loaded.');
+      if (invoiceRes.status === 'fulfilled') setSupplierInvoices(invoiceRes.value.supplierInvoices || []);
+      else failures.push('Production supplier invoices could not be loaded.');
       if (warehouseRes.status === 'fulfilled') {
         const activeLocations = (warehouseRes.value.locations || []).filter((location: any) => location.isActive);
         setProductionLocations(activeLocations);
@@ -455,6 +461,16 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
         </button>
 
         <button
+          onClick={() => setSubTab('INVOICES')}
+          className={`flex items-center gap-2 px-4 py-2 font-semibold border-b-2 whitespace-nowrap transition ${
+            subTab === 'INVOICES' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          <span>Supplier Invoices ({supplierInvoices.length})</span>
+        </button>
+
+        <button
           onClick={() => setSubTab('RETURNS')}
           className={`flex items-center gap-2 px-4 py-2 font-semibold border-b-2 whitespace-nowrap transition ${
             subTab === 'RETURNS'
@@ -490,6 +506,76 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
           <span>Marketplace Buyers ({customerList.length})</span>
         </button>
       </div>
+
+      {/* Tab: Production Supplier Invoice Register */}
+      {subTab === 'INVOICES' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-gray-200 bg-white p-4">
+            <div>
+              <h2 className="text-sm font-bold text-gray-900">Supplier Invoice Register</h2>
+              <p className="mt-1 text-xs text-gray-500">Production supplier invoices and their purchase-order / goods-receipt matching lines.</p>
+            </div>
+            <button type="button" onClick={() => void loadData()} disabled={loading}
+              className="rounded-md border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+              {loading ? 'Refreshing…' : 'Refresh Register'}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border border-gray-200 bg-white p-4">
+              <div className="text-xs text-gray-500">Total Invoices</div>
+              <div className="mt-1 text-2xl font-bold text-gray-900">{supplierInvoices.length}</div>
+            </div>
+            <div className="rounded-lg border border-gray-200 bg-white p-4">
+              <div className="text-xs text-gray-500">Draft / Under Review</div>
+              <div className="mt-1 text-2xl font-bold text-amber-600">{supplierInvoices.filter(invoice => ['DRAFT', 'UNDER_REVIEW'].includes(String(invoice.status || '').toUpperCase())).length}</div>
+            </div>
+            <div className="rounded-lg border border-gray-200 bg-white p-4">
+              <div className="text-xs text-gray-500">Posted Invoices</div>
+              <div className="mt-1 text-2xl font-bold text-emerald-600">{supplierInvoices.filter(invoice => String(invoice.status || '').toUpperCase() === 'POSTED').length}</div>
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[900px] text-left text-xs">
+                <thead className="border-b border-gray-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                  <tr>
+                    <th className="px-3 py-3">Invoice No.</th><th className="px-3 py-3">Invoice Date</th>
+                    <th className="px-3 py-3">Supplier</th><th className="px-3 py-3">PO Reference</th>
+                    <th className="px-3 py-3 text-right">Total</th><th className="px-3 py-3">Match</th>
+                    <th className="px-3 py-3">Status</th><th className="px-3 py-3 text-center">Lines</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {supplierInvoices.map((invoice) => {
+                    const supplier = suppliers.find(item => item.id === invoice.supplier_id);
+                    const po = purchaseOrders.find(item => item.id === invoice.purchase_order_id);
+                    const status = String(invoice.status || 'DRAFT').toUpperCase();
+                    const match = String(invoice.match_status || 'UNMATCHED').toUpperCase();
+                    const currency = String(invoice.currency || supplier?.currency || config.baseCurrency).trim();
+                    const lines = Array.isArray(invoice.lines) ? invoice.lines : [];
+                    return (
+                      <tr key={String(invoice.id)} className="hover:bg-gray-50">
+                        <td className="px-3 py-3 font-semibold text-gray-900">{invoice.invoice_number || '—'}</td>
+                        <td className="px-3 py-3 text-gray-600">{invoice.invoice_date || '—'}</td>
+                        <td className="px-3 py-3 text-gray-700">{supplier?.name || invoice.supplier_id || '—'}</td>
+                        <td className="px-3 py-3 text-gray-600">{po?.poNumber || invoice.purchase_order_id || '—'}</td>
+                        <td className="px-3 py-3 text-right font-semibold text-gray-900">{formatMoney(Number(invoice.total_minor || 0), currency)}</td>
+                        <td className="px-3 py-3"><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">{match.replaceAll('_', ' ')}</span></td>
+                        <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${status === 'POSTED' ? 'bg-emerald-100 text-emerald-700' : status === 'VOID' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>{status.replaceAll('_', ' ')}</span></td>
+                        <td className="px-3 py-3 text-center text-gray-600">{lines.length}</td>
+                      </tr>
+                    );
+                  })}
+                  {supplierInvoices.length === 0 && (
+                    <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-500">No Production supplier invoices have been recorded yet.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <p className="text-[11px] text-gray-500">This register is read-only at this stage. Invoice creation, matching review and ledger posting are separate controlled workflows.</p>
+        </div>
+      )}
 
       {/* Tab: Purchase Orders */}
       {subTab === 'POS' && (
