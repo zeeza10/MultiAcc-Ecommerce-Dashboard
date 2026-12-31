@@ -1478,8 +1478,8 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       {/* Receive Goods Modal (FR-PO-02, AT-06) */}
       {selectedPo && canManagePurchasing && (
         <div className="fixed inset-0 z-60 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full border border-gray-200 p-5 space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto border border-gray-200 p-4 sm:p-5 space-y-4 text-xs">
+            <div className="flex items-start justify-between gap-3 border-b border-gray-200 pb-3">
               <div className="flex items-center space-x-2">
                 <PackageCheck className="w-5 h-5 text-indigo-600" />
                 <h3 className="text-sm font-bold text-gray-900">Goods Receiving: {selectedPo.poNumber}</h3>
@@ -1568,7 +1568,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               </div>
             </div>
 
-            <div className="flex justify-end space-x-2 pt-2 border-t border-gray-200">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-gray-200">
               <button
                 onClick={() => setSelectedPo(null)}
                 disabled={savingReceipt}
@@ -1596,8 +1596,8 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       {/* Return Disposition Modal (FR-RET-02, AT-10) */}
       {selectedReturn && (
         <div className="fixed inset-0 z-60 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full border border-gray-200 p-5 space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto border border-gray-200 p-4 sm:p-5 space-y-4 text-xs">
+            <div className="flex items-start justify-between gap-3 border-b border-gray-200 pb-3">
               <div className="flex items-center space-x-2">
                 <RotateCcw className="w-5 h-5 text-indigo-600" />
                 <h3 className="text-sm font-bold text-gray-900">
@@ -1659,7 +1659,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               </label>
             </div>
 
-            <div className="flex justify-end space-x-2 pt-2 border-t border-gray-200">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-gray-200">
               <button
                 onClick={() => setSelectedReturn(null)}
                 disabled={savingReturn}
