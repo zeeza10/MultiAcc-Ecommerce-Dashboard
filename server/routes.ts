@@ -454,8 +454,13 @@ apiRouter.post('/products', async (req: Request, res: Response) => {
     const sellingPriceMinor = parseNonNegativeInteger(body.sellingPriceMinor, 0);
     const lowStockThreshold = parseNonNegativeInteger(body.lowStockThreshold, 10);
     const reorderLevel = parseNonNegativeInteger(body.reorderLevel, 30);
+    const vatRatePercent = body.vatRatePercent === undefined ? 0 : Number(body.vatRatePercent);
     if ([costPriceMinor, sellingPriceMinor, lowStockThreshold, reorderLevel].some(value => value === null)) {
       res.status(400).json({ error: 'Prices and stock thresholds must be non-negative whole numbers.' });
+      return;
+    }
+    if (!Number.isFinite(vatRatePercent) || vatRatePercent < 0 || vatRatePercent > 100) {
+      res.status(400).json({ error: 'Product VAT rate must be between 0 and 100 percent.' });
       return;
     }
 
@@ -504,6 +509,7 @@ apiRouter.post('/products', async (req: Request, res: Response) => {
       weightKg,
       costPriceMinor: costPriceMinor!,
       sellingPriceMinor: sellingPriceMinor!,
+      vatRatePercent,
       lowStockThreshold: lowStockThreshold!,
       reorderLevel: reorderLevel!,
       category: typeof body.category === 'string' ? body.category : 'General',

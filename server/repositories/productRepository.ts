@@ -9,6 +9,7 @@ export interface ProductCreateInput {
   weightKg?: number;
   costPriceMinor: number;
   sellingPriceMinor: number;
+  vatRatePercent: number;
   lowStockThreshold: number;
   reorderLevel: number;
   category: string;
@@ -42,6 +43,7 @@ type ProductRow = {
   status: Product['status'];
   cost_price_minor: number;
   selling_price_minor: number;
+  vat_rate_percent: number | string;
   currency: string;
   low_stock_threshold: number;
   reorder_level: number;
@@ -54,7 +56,7 @@ type ProductRow = {
 const PRODUCT_COLUMNS = [
   'id', 'organization_id', 'sku', 'name', 'barcode', 'dimensions_cm',
   'weight_kg', 'owner_type', 'client_3pl_id', 'status', 'cost_price_minor',
-  'selling_price_minor', 'currency', 'low_stock_threshold', 'reorder_level',
+  'selling_price_minor', 'vat_rate_percent', 'currency', 'low_stock_threshold', 'reorder_level',
   'category_name', 'created_at', 'updated_at', 'external_id',
 ].join(',');
 
@@ -79,6 +81,7 @@ const toProduct = (row: ProductRow): Product => {
     status: row.status,
     costPriceMinor: Number(row.cost_price_minor),
     sellingPriceMinor: Number(row.selling_price_minor),
+    vatRatePercent: Number(row.vat_rate_percent ?? 0),
     lowStockThreshold: row.low_stock_threshold,
     reorderLevel: row.reorder_level,
     category: row.category_name || 'General',
@@ -181,6 +184,7 @@ export class SupabaseProductRepository implements ProductRepository {
       status: 'ACTIVE',
       cost_price_minor: input.costPriceMinor,
       selling_price_minor: input.sellingPriceMinor,
+      vat_rate_percent: input.vatRatePercent,
       low_stock_threshold: input.lowStockThreshold,
       reorder_level: input.reorderLevel,
       category_name: input.category.trim() || 'General',

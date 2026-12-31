@@ -81,6 +81,7 @@ export interface Product {
   status: 'ACTIVE' | 'DISCONTINUED' | 'DRAFT';
   costPriceMinor: number; // in cents/pence
   sellingPriceMinor: number;
+  vatRatePercent: number;
   lowStockThreshold: number;
   reorderLevel: number;
   category: string;
