@@ -173,36 +173,9 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
 
   if (path === '/supplier-invoices' && request.method === 'GET') {
     if (auth.user.role === 'CLIENT_USER') return json({ error: 'Client users cannot view supplier invoices.' }, 403);
-    const { data: invoices, error } = await auth.repositoryContext.supabase
-      .from('supplier_invoices')
-      .select('*')
-      .eq('organization_id', auth.organizationId)
-      .eq('data_environment', 'PRODUCTION')
-      .order('invoice_date', { ascending: false })
-      .limit(500);
-    if (error) throw error;
-    const invoiceIds = (invoices || []).map((invoice: { id: string }) => invoice.id);
-    let lines: Record<string, unknown>[] = [];
-    for (let start = 0; start < invoiceIds.length; start += 100) {
-      const ids = invoiceIds.slice(start, start + 100);
-      const { data, error: lineError } = await auth.repositoryContext.supabase
-        .from('supplier_invoice_lines').select('*')
-        .eq('organization_id', auth.organizationId)
-        .eq('data_environment', 'PRODUCTION')
-        .in('supplier_invoice_id', ids);
-      if (lineError) throw lineError;
-      lines = lines.concat((data || []) as Record<string, unknown>[]);
-    }
-    const linesByInvoice = new Map<string, Record<string, unknown>[]>();
-    for (const line of lines) {
-      const invoiceId = String(line.supplier_invoice_id || '');
-      const group = linesByInvoice.get(invoiceId) || [];
-      group.push(line);
-      linesByInvoice.set(invoiceId, group);
-    }
-    return json({ supplierInvoices: (invoices || []).map((invoice: Record<string, unknown>) => ({
-      ...invoice, lines: linesByInvoice.get(String(invoice.id)) || [],
-    })) });
+    const supplierInvoices = await new SupabasePurchasingRepository(auth.repositoryContext)
+      .listProductionSupplierInvoices();
+    return json({ supplierInvoices });
   }
 
   if (path === '/supplier-invoices' && request.method === 'POST') {
