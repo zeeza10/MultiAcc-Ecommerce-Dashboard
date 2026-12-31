@@ -263,7 +263,7 @@ export default function App() {
         const [ordRes, prodRes, supplierRes, clientRes, invoiceRes] = await Promise.all([
           can('orders.view') ? api.getOrders({ search: globalSearch, accountId: selectedStoreId, environment: selectedEnvironment, limit: 50, offset: 0 }) : Promise.resolve({ orders: [] }),
           can('products.view') ? api.getProducts(selectedStoreId, selectedEnvironment) : Promise.resolve({ products: [] }),
-          can('purchasing.view') ? api.getSuppliers(selectedStoreId) : Promise.resolve({ suppliers: [] }),
+          can('purchasing.view') ? api.getSuppliers(selectedStoreId, selectedEnvironment) : Promise.resolve({ suppliers: [] }),
           can('fulfilment.view') ? api.get3PLClients(selectedStoreId) : Promise.resolve({ clients: [], rateCards: [] }),
           can('finance.view') ? api.getInvoices(selectedStoreId) : Promise.resolve({ invoices: [] }),
         ]);
