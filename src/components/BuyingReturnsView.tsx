@@ -53,6 +53,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [invoiceNotes, setInvoiceNotes] = useState('');
   const [invoiceDraftLines, setInvoiceDraftLines] = useState<Array<{ receiptItemId: string; purchaseOrderItemId: string; productId: string; sku: string; quantity: string; unitPrice: string }>>([]);
   const [invoiceRequestId, setInvoiceRequestId] = useState('');
+  const [expandedInvoiceId, setExpandedInvoiceId] = useState<string | null>(null);
   const [productionLocations, setProductionLocations] = useState<Array<{ id: string; locationCode: string; warehouseName: string; isActive: boolean }>>([]);
   const [receiptLocationId, setReceiptLocationId] = useState('');
   const [returns, setReturns] = useState<ReturnOrder[]>([]);
@@ -728,7 +729,8 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                     const currency = String(invoice.currency || supplier?.currency || config.baseCurrency).trim();
                     const lines = Array.isArray(invoice.lines) ? invoice.lines : [];
                     return (
-                      <tr key={String(invoice.id)} className="hover:bg-gray-50">
+                      <React.Fragment key={String(invoice.id)}>
+                      <tr className="hover:bg-gray-50">
                         <td className="px-3 py-3 font-semibold text-gray-900">{invoice.supplier_invoice_number || invoice.invoiceNumber || '—'}</td>
                         <td className="px-3 py-3 text-gray-600">{invoice.invoice_date || '—'}</td>
                         <td className="px-3 py-3 text-gray-700">{supplier?.name || invoice.supplier_id || '—'}</td>
@@ -736,8 +738,40 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         <td className="px-3 py-3 text-right font-semibold text-gray-900">{formatMoney(Number(invoice.total_minor || 0), currency)}</td>
                         <td className="px-3 py-3"><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">{match.replaceAll('_', ' ')}</span></td>
                         <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${status === 'POSTED' ? 'bg-emerald-100 text-emerald-700' : status === 'VOID' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>{status.replaceAll('_', ' ')}</span></td>
-                        <td className="px-3 py-3 text-center text-gray-600">{lines.length}</td>
+                        <td className="px-3 py-3 text-center">
+                          <button type="button" onClick={() => setExpandedInvoiceId(current => current === String(invoice.id) ? null : String(invoice.id))}
+                            aria-expanded={expandedInvoiceId === String(invoice.id)}
+                            className="rounded px-2 py-1 font-semibold text-indigo-700 hover:bg-indigo-50">
+                            {lines.length} · {expandedInvoiceId === String(invoice.id) ? 'Hide' : 'View'}
+                          </button>
+                        </td>
                       </tr>
+                      {expandedInvoiceId === String(invoice.id) && (
+                        <tr className="bg-slate-50">
+                          <td colSpan={8} className="px-4 py-3">
+                            <div className="mb-2 text-[10px] font-bold uppercase tracking-wide text-gray-500">Invoice line matching details</div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full min-w-[620px] text-left text-[11px]">
+                                <thead className="text-gray-500"><tr><th className="p-2">SKU</th><th className="p-2">Quantity</th><th className="p-2 text-right">Unit Price</th><th className="p-2 text-right">Line Total</th><th className="p-2 text-right">Variance</th><th className="p-2">Match</th></tr></thead>
+                                <tbody className="divide-y divide-gray-200">
+                                  {lines.map((line: any, lineIndex: number) => (
+                                    <tr key={String(line.id || lineIndex)}>
+                                      <td className="p-2 font-mono">{line.sku || '—'}</td>
+                                      <td className="p-2">{Number(line.invoiced_qty ?? line.invoicedQty ?? 0)}</td>
+                                      <td className="p-2 text-right">{formatMoney(Number(line.unit_price_minor ?? line.unitPriceMinor ?? 0), currency)}</td>
+                                      <td className="p-2 text-right">{formatMoney(Number(line.line_total_minor ?? line.lineTotalMinor ?? 0), currency)}</td>
+                                      <td className={`p-2 text-right ${Number(line.variance_minor ?? line.varianceMinor ?? 0) === 0 ? 'text-gray-500' : 'font-semibold text-rose-700'}`}>{formatMoney(Number(line.variance_minor ?? line.varianceMinor ?? 0), currency)}</td>
+                                      <td className="p-2">{String(line.match_status || line.matchStatus || 'UNMATCHED').replaceAll('_', ' ')}</td>
+                                    </tr>
+                                  ))}
+                                  {lines.length === 0 && <tr><td colSpan={6} className="p-3 text-center text-gray-500">No invoice lines recorded.</td></tr>}
+                                </tbody>
+                              </table>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </React.Fragment>
                     );
                   })}
                   {supplierInvoices.length === 0 && (
