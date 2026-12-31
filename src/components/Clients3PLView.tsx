@@ -441,7 +441,7 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
             </div>
           )}
 
-          <div className="overflow-x-auto">
+          <div className="max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
             <table className="w-full min-w-[800px] text-left text-xs">
               <thead className="bg-slate-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
@@ -502,7 +502,7 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
             </div>
             <p className="mt-1 text-[11px] text-gray-500">These order statuses are preserved as-is. They are not counted as dispatched parcels unless a separate shipment record exists.</p>
             {!shipmentLoadError && shippedOrdersWithoutRecords.length > 0 && (
-              <div className="mt-2 overflow-x-auto">
+              <div className="mt-2 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
                 <table className="w-full min-w-[800px] text-left text-xs">
                   <thead className="bg-amber-50 text-gray-600"><tr><th className="px-3 py-2">Order Number</th><th className="px-3 py-2">Customer</th><th className="px-3 py-2">Order Status</th><th className="px-3 py-2">Shipment Record</th></tr></thead>
                   <tbody className="divide-y divide-gray-100">
