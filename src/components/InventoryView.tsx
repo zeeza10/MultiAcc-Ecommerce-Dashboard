@@ -25,7 +25,6 @@ interface InventoryViewProps {
   currentUser: User;
   config: SystemConfig;
   selectedStoreId: string;
-  selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
   onOpenNewAdjustment: () => void;
   permissions: string[];
 }
@@ -34,7 +33,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   currentUser,
   config,
   selectedStoreId,
-  selectedEnvironment,
   onOpenNewAdjustment,
   permissions,
 }) => {
@@ -187,7 +185,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <EbayStockSourcePanel selectedStoreId={selectedStoreId} selectedEnvironment={selectedEnvironment} localRecords={products} stockRecords={physicalBalances} allocationRecords={balances} mode="INVENTORY" onAllocationSaved={loadInventoryData} />
+      <EbayStockSourcePanel selectedStoreId={selectedStoreId} selectedEnvironment={productionEnvironment} localRecords={products} stockRecords={physicalBalances} allocationRecords={balances} mode="INVENTORY" onAllocationSaved={loadInventoryData} />
 
       {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"><span>{loadError}</span><button type="button" onClick={() => void loadInventoryData()} className="shrink-0 rounded-md border border-rose-300 bg-white px-3 py-1.5 font-semibold">Retry</button></div>}
       {!loading && !loadError && products.length === 0 && balances.length === 0 && ledger.length === 0 && (
