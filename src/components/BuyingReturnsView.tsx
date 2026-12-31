@@ -1473,7 +1473,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       )}
 
       {/* Receive Goods Modal (FR-PO-02, AT-06) */}
-      {selectedPo && (
+      {selectedPo && canManagePurchasing && (
         <div className="fixed inset-0 z-60 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full border border-gray-200 p-5 space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-gray-200 pb-3">
@@ -1574,8 +1574,9 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleConfirmReceipt}
-                disabled={savingReceipt || !receiptLocationId || (selectedPo.lines || []).some(line => {
+                disabled={!canManagePurchasing || savingReceipt || !receiptLocationId || (selectedPo.lines || []).some(line => {
                   const input = receiveInputs[line.productId] || { received: 0, damaged: 0 };
                   const remaining = Math.max(0, line.orderedQty - line.receivedQty);
                   return input.received < 0 || input.damaged < 0 || input.received + input.damaged > remaining;
