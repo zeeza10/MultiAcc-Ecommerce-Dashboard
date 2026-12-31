@@ -40,6 +40,8 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   initialAction,
 }) => {
   const [subTab, setSubTab] = useState<'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS' | 'INVOICES'>(defaultSubTab);
+  const canManagePurchasing = permissions.includes('*') || permissions.includes('purchasing.manage');
+  const canManageFinance = permissions.includes('*') || permissions.includes('finance.manage');
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -874,13 +876,13 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                                 <span className="text-[10px] text-gray-500">Approval is permission-controlled · approval does not post or pay</span>
                               </div>
                               <div className="mb-3 flex flex-wrap gap-2">
-                                {status === 'DRAFT' && (
+                                {status === 'DRAFT' && canManagePurchasing && (
                                   <button type="button" onClick={() => void transitionSupplierInvoice(String(invoice.id), 'SUBMIT_FOR_REVIEW')} disabled={transitioningInvoiceId !== null}
                                     className="rounded-md bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
                                     {transitioningInvoiceId === String(invoice.id) ? 'Submitting…' : 'Submit for Review'}
                                   </button>
                                 )}
-                                {status === 'UNDER_REVIEW' && permissions.includes('finance.manage') && (
+                                {status === 'UNDER_REVIEW' && canManageFinance && (
                                   <>
                                   <button type="button" onClick={() => void transitionSupplierInvoice(String(invoice.id), 'APPROVE')} disabled={transitioningInvoiceId !== null}
                                     className="rounded-md bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
