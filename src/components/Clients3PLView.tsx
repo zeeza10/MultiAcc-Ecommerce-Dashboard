@@ -159,10 +159,10 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-xl font-bold text-gray-900 tracking-tight">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <h1 className="min-w-0 break-words text-xl font-bold text-gray-900 tracking-tight">
               3PL Logistics & Fulfilment Operations
             </h1>
 </div>
@@ -175,10 +175,10 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
         </div>
 
         {/* Sub-Tabs Selector */}
-        <div className="flex items-center bg-gray-100 p-1 rounded-lg text-xs font-semibold">
+        <div className="flex max-w-full flex-nowrap items-center overflow-x-auto overscroll-x-contain bg-gray-100 p-1 rounded-lg text-xs font-semibold">
           <button
             onClick={() => setSubTab('CLIENTS')}
-            className={`px-3 py-1.5 rounded-md transition ${
+            className={`shrink-0 px-3 py-1.5 rounded-md transition ${
               subTab === 'CLIENTS' ? 'bg-white text-gray-900 shadow-2xs' : 'text-gray-600 hover:text-gray-900'
             }`}
           >
@@ -186,7 +186,7 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
           </button>
           <button
             onClick={() => setSubTab('FULFILMENT')}
-            className={`px-3 py-1.5 rounded-md transition ${
+            className={`shrink-0 px-3 py-1.5 rounded-md transition ${
               subTab === 'FULFILMENT' ? 'bg-white text-gray-900 shadow-2xs' : 'text-gray-600 hover:text-gray-900'
             }`}
           >
@@ -194,7 +194,7 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
           </button>
           <button
             onClick={() => setSubTab('SHIPPING')}
-            className={`px-3 py-1.5 rounded-md transition ${
+            className={`shrink-0 px-3 py-1.5 rounded-md transition ${
               subTab === 'SHIPPING' ? 'bg-white text-gray-900 shadow-2xs' : 'text-gray-600 hover:text-gray-900'
             }`}
           >
@@ -202,7 +202,7 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
           </button>
           <button
             onClick={() => setSubTab('STORAGE')}
-            className={`px-3 py-1.5 rounded-md transition ${
+            className={`shrink-0 px-3 py-1.5 rounded-md transition ${
               subTab === 'STORAGE' ? 'bg-white text-gray-900 shadow-2xs' : 'text-gray-600 hover:text-gray-900'
             }`}
           >
@@ -212,14 +212,14 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
       </div>
 
       {actionMsg && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-800 flex items-center space-x-2">
+        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-medium text-emerald-800 flex flex-wrap items-start gap-2 min-w-0">
           <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{actionMsg}</span>
         </div>
       )}
 
       {/* 3PL Security & Isolation Banner */}
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs flex items-center space-x-2 text-slate-700">
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs flex flex-wrap items-start gap-2 text-slate-700 min-w-0">
         <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
         <span>
           <strong>Client Isolation Guarantee (FR-AUTH-07):</strong> In client user mode, queries and reports are strictly partitioned by client ID on the backend. No operator margins or other client inventories are exposed.
@@ -442,7 +442,7 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[800px] text-left text-xs">
               <thead className="bg-slate-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-2.5 px-3 w-12">#</th>
@@ -503,7 +503,7 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
             <p className="mt-1 text-[11px] text-gray-500">These order statuses are preserved as-is. They are not counted as dispatched parcels unless a separate shipment record exists.</p>
             {!shipmentLoadError && shippedOrdersWithoutRecords.length > 0 && (
               <div className="mt-2 overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[800px] text-left text-xs">
                   <thead className="bg-amber-50 text-gray-600"><tr><th className="px-3 py-2">Order Number</th><th className="px-3 py-2">Customer</th><th className="px-3 py-2">Order Status</th><th className="px-3 py-2">Shipment Record</th></tr></thead>
                   <tbody className="divide-y divide-gray-100">
                     {shippedOrdersWithoutRecords.map((order) => (
@@ -530,7 +530,7 @@ export const Clients3PLView: React.FC<Clients3PLViewProps> = ({
         <div className="space-y-4">
           {billingPreview ? (
             <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-2xs space-y-4 text-xs">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-3">
                 <div>
                   <h3 className="font-bold text-gray-900 text-sm">
                     Monthly Storage Billing Statement Preview: {billingPreview.client?.companyName}
