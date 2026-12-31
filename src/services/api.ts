@@ -189,6 +189,10 @@ export const api = {
     request<{ policy: Record<string, any> }>('/inventory/replenishment-policies', { method: 'PUT', body: JSON.stringify(payload) }),
   deleteReplenishmentPolicy: (id: string) =>
     request<{ success: boolean }>(`/inventory/replenishment-policies?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getReplenishmentSuggestions: (environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION', productId?: string) => {
+    const q = new URLSearchParams({ environment }); if (productId) q.set('productId', productId);
+    return request<{ suggestions: Array<Record<string, any>>; summary: { monitored: number; reorderRequired: number; supplierMappingRequired: number } }>(`/inventory/replenishment-suggestions?${q.toString()}`);
+  },
 
   // Inventory & Ledger
   getBalances: (accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => request<{ balances: StockBalance[] }>(`/inventory/balances?environment=${environment}${accountId && accountId !== 'ALL' ? `&accountId=${encodeURIComponent(accountId)}` : ''}`),
