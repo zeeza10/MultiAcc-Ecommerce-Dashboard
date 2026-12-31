@@ -70,6 +70,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [royalMailMatchedOrders, setRoyalMailMatchedOrders] = useState<any[]>([]);
   const [royalMailUnmatchedOrders, setRoyalMailUnmatchedOrders] = useState<any[]>([]);
   const [royalMailLoading, setRoyalMailLoading] = useState(false);
+  const royalMailRequestSequence = useRef(0);
+  const royalMailScopeRef = useRef('');
+  royalMailScopeRef.current = `${currentUser.id}:${selectedStoreId}:${selectedEnvironment}`;
   const [uploadingRoyalMailId, setUploadingRoyalMailId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -90,40 +93,59 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
   useEffect(() => {
     void loadRoyalMailShipments();
+    return () => {
+      // Invalidate any request started for the previous user/store/environment.
+      royalMailRequestSequence.current += 1;
+    };
   }, [currentUser.id, selectedStoreId, selectedEnvironment]);
 
   const loadRoyalMailShipments = async () => {
+    const requestId = ++royalMailRequestSequence.current;
+
     if (selectedEnvironment !== 'PRODUCTION') {
       setRoyalMailShipments([]);
       setRoyalMailMatchedOrders([]);
       setRoyalMailUnmatchedOrders([]);
+      setRoyalMailLoading(false);
       return;
     }
+
     setRoyalMailLoading(true);
     try {
       const res = await api.getSellerShippingShipments(true);
+      if (requestId !== royalMailRequestSequence.current) return;
+
       setRoyalMailShipments(res.shipments || []);
       setRoyalMailMatchedOrders(res.royalMailOrders?.matched || []);
       setRoyalMailUnmatchedOrders(res.royalMailOrders?.unmatched || []);
     } catch (err) {
+      if (requestId !== royalMailRequestSequence.current) return;
       console.warn('Failed to load Royal Mail orders in Orders Dashboard', err);
       setRoyalMailShipments([]);
       setRoyalMailMatchedOrders([]);
       setRoyalMailUnmatchedOrders([]);
     } finally {
-      setRoyalMailLoading(false);
+      if (requestId === royalMailRequestSequence.current) {
+        setRoyalMailLoading(false);
+      }
     }
   };
 
   const handleRoyalMailUpload = async (shipmentId: string) => {
+    const uploadScope = royalMailScopeRef.current;
     setUploadingRoyalMailId(shipmentId);
     try {
       await api.uploadRoyalMailTrackingToEbay(shipmentId);
-      await loadRoyalMailShipments();
-      await loadOrders();
+      // Do not refresh another store/environment if the user changed scope mid-upload.
+      if (uploadScope === royalMailScopeRef.current) {
+        await loadRoyalMailShipments();
+        await loadOrders();
+      }
     } catch (err: any) {
       alert(err.message || 'Royal Mail tracking could not be uploaded to eBay.');
-      await loadRoyalMailShipments();
+      if (uploadScope === royalMailScopeRef.current) {
+        await loadRoyalMailShipments();
+      }
     } finally {
       setUploadingRoyalMailId(null);
     }
