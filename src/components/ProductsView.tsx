@@ -53,6 +53,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [newCategory, setNewCategory] = useState('');
   const [newCost, setNewCost] = useState('');
   const [newPrice, setNewPrice] = useState('');
+  const [newVatRate, setNewVatRate] = useState(String(config.defaultVatRatePercent ?? 0));
   const [newThreshold, setNewThreshold] = useState('');
   const [newReorder, setNewReorder] = useState('');
   const [formError, setFormError] = useState('');
@@ -93,6 +94,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     }
     const cost = Number.parseFloat(newCost);
     const price = Number.parseFloat(newPrice);
+    const vatRate = Number.parseFloat(newVatRate);
     const threshold = Number.parseInt(newThreshold, 10);
     const reorder = Number.parseInt(newReorder, 10);
     const dimensionValues = [newLengthCm, newWidthCm, newHeightCm];
@@ -107,6 +109,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       return;
     }
     if (![cost, price].every(value => Number.isFinite(value) && value >= 0) ||
+        !Number.isFinite(vatRate) || vatRate < 0 || vatRate > 100 ||
         ![threshold, reorder].every(value => Number.isSafeInteger(value) && value >= 0)) {
       setFormError('Enter valid non-negative cost, price and stock thresholds.');
       return;
@@ -126,6 +129,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         category: newCategory.trim(),
         costPriceMinor: Math.round(cost * 100),
         sellingPriceMinor: Math.round(price * 100),
+        vatRatePercent: vatRate,
         lowStockThreshold: threshold,
         reorderLevel: reorder,
         ownerType: currentUser.role === 'CLIENT_USER' ? 'CLIENT' : 'OPERATOR',
@@ -144,6 +148,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       setNewCategory('');
       setNewCost('');
       setNewPrice('');
+      setNewVatRate(String(config.defaultVatRatePercent ?? 0));
       setNewThreshold('');
       setNewReorder('');
       loadProducts();
@@ -159,12 +164,13 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   };
 
   const exportCsv = () => {
-    const headers = ['SKU', 'Product Name', 'Category', 'Barcode', 'Weight (kg)', 'Length (cm)', 'Width (cm)', 'Height (cm)', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Low Stock Threshold', 'Reorder Target Level'];
+    const headers = ['SKU', 'Product Name', 'Category', 'Barcode', 'VAT Rate (%)', 'Weight (kg)', 'Length (cm)', 'Width (cm)', 'Height (cm)', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Low Stock Threshold', 'Reorder Target Level'];
     const rows = filteredProducts.map((p) => [
       csvTextCell(p.sku),
       csvTextCell(p.name),
       csvTextCell(p.category),
       csvTextCell(p.barcode || ''),
+      p.vatRatePercent ?? 0,
       p.weightKg ?? '',
       p.dimensions?.lengthCm ?? '',
       p.dimensions?.widthCm ?? '',
@@ -299,6 +305,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 <th className="py-2.5 px-3">Dimensions (cm)</th>
                 {!isWarehouseStaff && <th className="py-2.5 px-3">Unit Cost (£)</th>}
                 {!isWarehouseStaff && <th className="py-2.5 px-3">Selling Price (£)</th>}
+                {!isWarehouseStaff && <th className="py-2.5 px-3">VAT (%)</th>}
                 <th className="py-2.5 px-3">Available</th>
                 <th className="py-2.5 px-3">On Hand</th>
                 <th className="py-2.5 px-3">Reserved</th>
@@ -359,6 +366,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                           {formatMoney(p.sellingPriceMinor, config.baseCurrency)}
                         </td>
                       )}
+                      {!isWarehouseStaff && <td className="py-2.5 px-3 text-gray-700">{Number(p.vatRatePercent ?? 0).toFixed(2)}%</td>}
                       <td className="py-2.5 px-3">
                         <span
                           className={`font-bold px-2 py-0.5 rounded text-xs ${
@@ -500,6 +508,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     className="w-full border border-gray-300 rounded-md p-2"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Product VAT Rate (%)</label>
+                <input type="number" min="0" max="100" step="0.01" value={newVatRate} onChange={(e) => setNewVatRate(e.target.value)} className="w-full border border-gray-300 rounded-md p-2" />
+                <p className="mt-1 text-[10px] text-gray-500">Defaults to the workspace VAT rate. Set 0 for VAT-exempt products.</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
