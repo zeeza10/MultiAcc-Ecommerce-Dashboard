@@ -21,6 +21,12 @@ export async function handleSupplierProductMappingRoute(path:string,request:Requ
   if(!supplierResult.data||!supplierResult.data.is_active)return json({error:'The selected supplier is not active in this workspace.'},404);
   if(!productResult.data||productResult.data.status!=='ACTIVE')return json({error:'The selected product is not active in this workspace.'},404);
   if(supplierResult.data.data_environment!==environment||productResult.data.data_environment!==environment)return json({error:'Supplier and product must belong to the selected data environment.'},409);
+  if(b.isPreferred===true){
+   const {error:clearError}=await db.from('supplier_product_mappings').update({is_preferred:false,updated_at:new Date().toISOString()})
+    .eq('organization_id',auth.organizationId).eq('product_id',productId).eq('data_environment',environment)
+    .eq('is_preferred',true).eq('is_active',true).neq('supplier_id',supplierId);
+   if(clearError)throw clearError;
+  }
   const {data,error}=await db.from('supplier_product_mappings').upsert({organization_id:auth.organizationId,supplier_id:supplierId,product_id:productId,data_environment:environment,supplier_sku:b.supplierSku?String(b.supplierSku).slice(0,120):null,supplier_product_name:b.supplierProductName?String(b.supplierProductName).slice(0,200):null,last_cost_minor:cost,currency,minimum_order_quantity:moq,lead_time_days:lead,is_preferred:b.isPreferred===true,is_active:b.isActive!==false,note:b.note?String(b.note).slice(0,500):null,updated_at:new Date().toISOString()},{onConflict:'organization_id,supplier_id,product_id,data_environment'}).select('id,supplier_id,product_id,data_environment,supplier_sku,supplier_product_name,last_cost_minor,currency,minimum_order_quantity,lead_time_days,is_preferred,is_active,note').single();
   if(error)throw error;return json({mapping:data},200);
  }
