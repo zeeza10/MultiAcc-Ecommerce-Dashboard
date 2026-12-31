@@ -515,7 +515,7 @@ apiRouter.post('/products', async (req: Request, res: Response) => {
       sellingPriceMinor: sellingPriceMinor!,
       vatRatePercent,
       primaryImageUrl: typeof body.primaryImageUrl === 'string' ? body.primaryImageUrl : undefined,
-      additionalImageUrls: Array.isArray(body.additionalImageUrls) ? body.additionalImageUrls.filter((value): value is string => typeof value === 'string') : [],
+      additionalImageUrls: Array.isArray(body.additionalImageUrls) ? body.additionalImageUrls.filter((value: unknown): value is string => typeof value === 'string') : [],
       packagingDefaults: body.packagingDefaults && typeof body.packagingDefaults === 'object' ? body.packagingDefaults : undefined,
       lowStockThreshold: lowStockThreshold!,
       reorderLevel: reorderLevel!,
@@ -773,7 +773,7 @@ apiRouter.post('/purchase-orders', async (req: Request, res: Response) => {
       };
     });
     const repository = new SupabasePurchasingRepository(getRepositoryContext(req));
-    const purchaseOrder = await repository.createPurchaseOrder({
+    const purchaseOrder = await repository.createProductionPurchaseOrder({
       supplierId: typeof body.supplierId === 'string' ? body.supplierId : '',
       expectedDate: typeof body.expectedDate === 'string' ? body.expectedDate : undefined,
       notes: typeof body.notes === 'string' ? body.notes : undefined,
