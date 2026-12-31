@@ -255,10 +255,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           <button
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition"
+            className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition sm:w-auto"
           >
             <Download className="w-3.5 h-3.5 text-gray-500" />
             <span>Export Catalog</span>
@@ -267,7 +267,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           {canCreateProducts && !isWarehouseStaff && (
             <button
               onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 shadow-2xs transition"
+              className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 shadow-2xs transition sm:w-auto"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add New Product</span>
@@ -288,7 +288,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
       {/* Filter and Search Bar */}
       <div className="bg-white border border-gray-200 rounded-lg p-3 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex-1 min-w-[240px] relative">
+        <div className="relative w-full min-w-0 flex-1 sm:min-w-[240px]">
           <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
