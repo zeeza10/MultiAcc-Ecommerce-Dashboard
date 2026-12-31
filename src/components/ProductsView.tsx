@@ -14,6 +14,7 @@ import {
 import { api } from '../services/api';
 import { Product, User, SystemConfig, Client3PL } from '../types';
 import { EbayStockSourcePanel } from './EbayStockSourcePanel';
+import { SellerProductPriceModal } from './SellerProductPriceModal';
 
 interface ProductsViewProps {
   currentUser: User;
@@ -41,6 +42,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [search, setSearch] = useState('');
   const [filterLowStockOnly, setFilterLowStockOnly] = useState(initialFilter?.filter === 'LOW_STOCK');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [sellerPriceProduct, setSellerPriceProduct] = useState<any | null>(null);
 
   // New product form
   const [newSku, setNewSku] = useState('');
@@ -404,6 +406,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       </td>
                       <td className="py-2.5 px-3 text-right text-gray-500 font-mono">
                         {p.reorderLevel}
+                      {!isWarehouseStaff && <td className="py-2.5 px-3"><button type="button" disabled={selectedStoreId === 'ALL' || currentUser.role === 'VIEWER'} onClick={() => setSellerPriceProduct(p)} className="rounded border border-indigo-200 px-2 py-1 text-[11px] font-semibold text-indigo-700 disabled:opacity-40">Set seller price</button></td>}
                       </td>
                     </tr>
                   );
@@ -413,6 +416,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           </table>
         </div>
       </div>
+
+      {sellerPriceProduct && <SellerProductPriceModal product={sellerPriceProduct} accountId={selectedStoreId} environment={selectedEnvironment} currency={config.baseCurrency} onClose={() => setSellerPriceProduct(null)} />}
 
       {/* Add Product Modal */}
       {showAddModal && (
