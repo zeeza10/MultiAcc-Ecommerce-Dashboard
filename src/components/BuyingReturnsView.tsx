@@ -757,7 +757,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             </select>
             <span className="self-center whitespace-nowrap text-xs text-gray-500">Showing {filteredSupplierInvoices.length} of {supplierInvoices.length}</span>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
             <div className="rounded-lg border border-gray-200 bg-white p-4">
               <div className="text-xs text-gray-500">Total Invoices</div>
               <div className="mt-1 text-2xl font-bold text-gray-900">{supplierInvoices.length}</div>
@@ -774,6 +774,11 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <div className="text-xs text-rose-700">Invoices with Price Variance</div>
               <div className="mt-1 text-2xl font-bold text-rose-700">{supplierInvoices.filter(invoice => Array.isArray(invoice.lines) && invoice.lines.some((line: any) => Number(line.variance_minor ?? line.varianceMinor ?? 0) !== 0)).length}</div>
               <div className="mt-1 text-[10px] text-rose-600">Calculated from persisted invoice lines</div>
+            </div>
+            <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4">
+              <div className="text-xs text-indigo-700">Review Ready</div>
+              <div className="mt-1 text-2xl font-bold text-indigo-700">{supplierInvoices.filter(invoice => ['DRAFT', 'UNDER_REVIEW'].includes(String(invoice.status || '').toUpperCase()) && getSupplierInvoiceReviewChecks(invoice, Array.isArray(invoice.lines) ? invoice.lines : []).every(check => check.passed)).length}</div>
+              <div className="mt-1 text-[10px] text-indigo-600">All informational checks passed</div>
             </div>
             <div className="rounded-lg border border-orange-200 bg-orange-50 p-4">
               <div className="text-xs text-orange-700">Gross Price Variance</div>
