@@ -17,6 +17,7 @@ interface ReportsViewProps {
   currentUser: User;
   config: SystemConfig;
   selectedStoreId: string;
+  permissions: string[];
   initialReportId?: string;
 }
 
@@ -41,6 +42,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   currentUser,
   config,
   selectedStoreId,
+  permissions,
   initialReportId = 'R-01',
 }) => {
   const [selectedReportId, setSelectedReportId] = useState(initialReportId);
@@ -57,6 +59,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [pageSize, setPageSize] = useState(25);
   const [reportSearch, setReportSearch] = useState('');
   const reportRequestSequence = useRef(0);
+  const canExportReports = permissions.includes('*') || permissions.includes('reports.export');
 
   useEffect(() => {
     setPage(1);
@@ -98,7 +101,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const visibleRows = filteredRows.slice((page - 1) * pageSize, page * pageSize);
 
   const exportCurrentReport = async () => {
-    if (!reportData || exporting) return;
+    if (!canExportReports || !reportData || exporting) return;
     setExporting(true);
     try {
       const blob = await api.exportReport(selectedReportId, { accountId: selectedStoreId, ...appliedFilters });
@@ -128,14 +131,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={exportCurrentReport}
-          disabled={!reportData || loading || exporting}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-800 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition"
-        >
-          <Download className="w-3.5 h-3.5 text-indigo-600" />
-          <span>{exporting ? 'Exporting…' : `Export ${selectedReportId} CSV`}</span>
-        </button>
+        {canExportReports && (
+          <button
+            type="button"
+            onClick={exportCurrentReport}
+            disabled={!reportData || loading || exporting}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-800 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5 text-indigo-600" />
+            <span>{exporting ? 'Exporting…' : `Export ${selectedReportId} CSV`}</span>
+          </button>
+        )}
       </div>
 
       <section className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-2xs">
