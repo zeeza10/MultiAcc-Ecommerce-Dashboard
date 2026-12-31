@@ -859,6 +859,7 @@ export default function App() {
               currentUser={currentUser}
               config={config}
               selectedStoreId={selectedStoreId}
+              permissions={permissions}
               initialReportId={tabFilterState?.reportId || 'R-01'}
             />
           )}
