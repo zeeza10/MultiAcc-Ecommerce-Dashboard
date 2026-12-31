@@ -113,10 +113,10 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"><span>{loadError}</span><button type="button" onClick={() => void loadAdjustments()} className="shrink-0 rounded-md border border-rose-300 bg-white px-3 py-1.5 font-semibold">Retry</button></div>}
+      {loadError && <div role="alert" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 min-w-0"><span className="min-w-0 break-words">{loadError}</span><button type="button" onClick={() => void loadAdjustments()} className="w-full sm:w-auto shrink-0 rounded-md border border-rose-300 bg-white px-3 py-1.5 font-semibold">Retry</button></div>}
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
+        <div className="min-w-0">
           <h1 className="text-xl font-bold text-gray-900 tracking-tight">Stock Adjustments & Variance</h1>
           <p className="text-xs text-gray-500">
             Controlled stock corrections with dual-control manager sign-offs (Threshold: {config.adjustmentApprovalThresholdQuantity} units or £{(config.adjustmentApprovalThresholdValueMinor / 100).toFixed(2)}).
@@ -126,7 +126,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
         {canManageAdjustments && (
           <button
             onClick={onOpenNewAdjustment}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 shadow-2xs transition"
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 shadow-2xs transition"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Create Stock Adjustment</span>
@@ -135,8 +135,8 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
       </div>
 
       {/* Threshold Explanation Banner */}
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs flex items-center justify-between">
-        <div className="flex items-center space-x-2 text-slate-700">
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs flex flex-wrap items-start gap-2 min-w-0">
+        <div className="flex flex-wrap items-start gap-2 text-slate-700 min-w-0">
           <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
           <span>
             <strong>Dual Control Governance (FR-ADJ-04):</strong> Requester cannot approve their own adjustment. Adjustments exceeding {config.adjustmentApprovalThresholdQuantity} units or £{((config.adjustmentApprovalThresholdValueMinor || 5000) / 100).toFixed(2)} require distinct Operations Manager sign-off.
@@ -145,8 +145,8 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
       </div>
 
       {/* Search Bar */}
-      <div className="flex items-center justify-between gap-4 bg-white p-3 border border-gray-200 rounded-lg shadow-2xs">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-3 border border-gray-200 rounded-lg shadow-2xs min-w-0">
+        <div className="relative w-full sm:flex-1 sm:max-w-sm min-w-0">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -156,7 +156,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
             className="w-full pl-9 pr-3 py-1.5 text-xs border border-gray-300 rounded-md focus:outline-indigo-500"
           />
         </div>
-        <div className="text-xs text-gray-500">
+        <div className="text-xs text-gray-500 break-words">
           Showing <strong className="text-gray-900">{filteredAdjustments.length}</strong> adjustment records
         </div>
       </div>
@@ -164,7 +164,7 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
       {/* Adjustments Table */}
       <div className="bg-white border border-gray-200 rounded-lg shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[1200px] text-left text-xs">
             <thead className="bg-slate-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
               <tr>
                 <th className="py-2.5 px-3 w-12">#</th>
@@ -280,9 +280,9 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
 
       {/* Manager Decision Modal (SRS S6.4, AT-05) */}
       {selectedAdj && isOpsManagerOrAdmin && (
-        <div className="fixed inset-0 z-60 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full border border-gray-200 p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
+        <div className="fixed inset-0 z-60 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full max-h-[calc(100dvh-1rem)] overflow-y-auto border border-gray-200 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
               <div className="flex items-center space-x-2">
                 <Sliders className="w-5 h-5 text-indigo-600" />
                 <h3 className="text-sm font-bold text-gray-900">
@@ -354,22 +354,22 @@ export const AdjustmentsView: React.FC<AdjustmentsViewProps> = ({
               />
             </div>
 
-            <div className="flex justify-end space-x-2 pt-2 border-t border-gray-200">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-end gap-2 pt-2 border-t border-gray-200">
               <button
                 onClick={() => setSelectedAdj(null)}
-                className="px-3 py-1.5 bg-gray-100 text-gray-700 font-medium rounded-md text-xs"
+                className="w-full sm:w-auto px-3 py-2 bg-gray-100 text-gray-700 font-medium rounded-md text-xs"
               >
                 Cancel
               </button>
               <button
                 onClick={() => handleDecision('REJECT')}
-                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-md text-xs transition"
+                className="w-full sm:w-auto px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-md text-xs transition"
               >
                 Reject Adjustment
               </button>
               <button
                 onClick={() => handleDecision('APPROVE')}
-                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-md text-xs shadow-2xs transition"
+                className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-md text-xs shadow-2xs transition"
               >
                 Approve & Post to Ledger
               </button>
