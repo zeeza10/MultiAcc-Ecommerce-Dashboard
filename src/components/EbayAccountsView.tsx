@@ -1830,7 +1830,7 @@ export const EbayAccountsView: React.FC<EbayAccountsViewProps> = ({
 
       {selectedException && (
         <div className="fixed inset-0 z-60 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full border border-gray-200 p-5 space-y-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto border border-gray-200 p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-gray-200 pb-3">
               <div className="flex items-center space-x-2">
                 <Link className="w-5 h-5 text-indigo-600" />
@@ -1892,7 +1892,7 @@ export const EbayAccountsView: React.FC<EbayAccountsViewProps> = ({
               </div>
             </div>
 
-            <div className="flex justify-end space-x-2 pt-2 border-t border-gray-200">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-gray-200">
               <button
                 onClick={() => setSelectedException(null)}
                 className="px-3 py-1.5 bg-gray-100 text-gray-700 font-medium rounded-md text-xs"
