@@ -114,13 +114,23 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
   const handleCreateLocation = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canManageInventory) return;
+    const selectedWarehouse = warehouses.find(warehouse => warehouse.id === locationForm.warehouseId && warehouse.isActive);
+    const capacity = Number(locationForm.capacityUnits);
+    if (!selectedWarehouse) {
+      setError('Select an active warehouse before creating a location.');
+      return;
+    }
+    if (!Number.isFinite(capacity) || capacity < 0 || !Number.isInteger(capacity)) {
+      setError('Capacity must be a non-negative whole number.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
       const { warehouseId, capacityUnits, ...details } = locationForm;
       await api.createWarehouseLocation(warehouseId, {
         ...details,
-        capacityUnits: Number(capacityUnits) || 0,
+        capacityUnits: capacity,
       }, selectedStoreId);
       setLocationForm(current => ({
         ...current,
