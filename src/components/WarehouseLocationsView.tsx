@@ -137,9 +137,9 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center space-x-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <h1 className="text-xl font-bold text-gray-900 tracking-tight">Warehouse Hubs & Bin Hierarchy</h1>
             <span className="text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">Live Database</span>
           </div>
@@ -147,29 +147,29 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
             Manage your organization's warehouses, zones, aisles, shelves, bins and receiving locations.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => void loadData()} disabled={loading} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-gray-300 bg-white text-xs font-semibold text-gray-700 disabled:opacity-50">
+        <div className="flex w-full sm:w-auto flex-col min-[420px]:flex-row flex-wrap gap-2">
+          <button onClick={() => void loadData()} disabled={loading} className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 rounded-md border border-gray-300 bg-white text-xs font-semibold text-gray-700 disabled:opacity-50">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
-          {canManageInventory && <button onClick={() => { setShowWarehouseForm(true); setShowLocationForm(false); }} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
+          {canManageInventory && <button onClick={() => { setShowWarehouseForm(true); setShowLocationForm(false); }} className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
             <Plus className="w-3.5 h-3.5" /> Add Warehouse
           </button>}
-          {canManageInventory && <button onClick={() => { setShowLocationForm(true); setShowWarehouseForm(false); }} disabled={warehouses.length === 0} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold hover:bg-slate-900 disabled:opacity-40">
+          {canManageInventory && <button onClick={() => { setShowLocationForm(true); setShowWarehouseForm(false); }} disabled={warehouses.length === 0} className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold hover:bg-slate-900 disabled:opacity-40">
             <MapPin className="w-3.5 h-3.5" /> Add Location
           </button>}
         </div>
       </div>
 
       {error && (
-        <div className="flex items-start justify-between gap-3 p-3 rounded-lg border border-rose-200 bg-rose-50 text-sm text-rose-800">
-          <span>{error}</span>
+        <div className="flex items-start justify-between gap-3 p-3 rounded-lg border border-rose-200 bg-rose-50 text-sm text-rose-800 min-w-0">
+          <span className="min-w-0 break-words">{error}</span>
           <button onClick={() => setError('')} aria-label="Dismiss error"><X className="w-4 h-4" /></button>
         </div>
       )}
 
       {showWarehouseForm && (
         <form onSubmit={handleCreateWarehouse} className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-2">
             <h2 className="font-bold text-sm text-gray-900">Create Warehouse</h2>
             <button type="button" onClick={() => setShowWarehouseForm(false)}><X className="w-4 h-4" /></button>
           </div>
@@ -192,11 +192,11 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
 
       {showLocationForm && (
         <form onSubmit={handleCreateLocation} className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-2">
             <h2 className="font-bold text-sm text-gray-900">Create Warehouse Location</h2>
             <button type="button" onClick={() => setShowLocationForm(false)}><X className="w-4 h-4" /></button>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-4 gap-3">
             <label className="col-span-2 text-xs font-medium text-gray-600">Warehouse
               <select required value={locationForm.warehouseId} onChange={e => setLocationForm({ ...locationForm, warehouseId: e.target.value })} className="mt-1 w-full border border-gray-300 rounded-md p-2 text-sm">
                 <option value="">Select warehouse</option>
@@ -226,7 +226,7 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
         </form>
       )}
 
-      <div className="flex items-center bg-gray-100 p-1 rounded-lg text-xs font-semibold w-fit">
+      <div className="flex max-w-full flex-nowrap items-center overflow-x-auto overscroll-x-contain bg-gray-100 p-1 rounded-lg text-xs font-semibold">
         <button onClick={() => setActiveSubTab('WAREHOUSES')} className={`px-3 py-1.5 rounded-md transition ${activeSubTab === 'WAREHOUSES' ? 'bg-white text-gray-900 shadow-2xs' : 'text-gray-600 hover:text-gray-900'}`}>
           Facilities ({warehouses.length})
         </button>
@@ -249,11 +249,11 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
             const occupancy = warehouse.totalCapacity > 0 ? Math.round(warehouse.occupiedQty / warehouse.totalCapacity * 100) : 0;
             return (
               <div key={warehouse.id} className="bg-white border border-gray-200 rounded-lg p-5 shadow-2xs space-y-4 text-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center space-x-3">
+                <div className="flex flex-wrap items-start justify-between gap-3 min-w-0">
+                  <div className="flex items-start space-x-3 min-w-0">
                     <div className="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-700"><Warehouse className="w-5 h-5" /></div>
                     <div>
-                      <div className="flex items-center gap-2"><span className="text-[10px] font-mono text-gray-400">#{index + 1}</span><h3 className="text-sm font-bold text-gray-900">{warehouse.name}</h3></div>
+                      <div className="flex flex-wrap items-center gap-2 min-w-0"><span className="shrink-0 text-[10px] font-mono text-gray-400">#{index + 1}</span><h3 className="min-w-0 break-words text-sm font-bold text-gray-900">{warehouse.name}</h3></div>
                       <div className="text-gray-500 font-mono text-[11px]">Facility Code: {warehouse.code} · {warehouse.zones.reduce((sum, zone) => sum + zone.locationCount, 0)} locations · Capacity: {warehouse.totalCapacity.toLocaleString()} units</div>
                       <div className="text-gray-600 mt-0.5">{warehouse.address || 'No address provided'}</div>
                     </div>
@@ -282,15 +282,15 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
         </div>
       ) : (
         <div className="bg-white border border-gray-200 rounded-lg shadow-2xs overflow-hidden">
-          <div className="p-3 border-b border-gray-200 bg-slate-50 flex items-center justify-between gap-3 text-xs">
-            <div className="relative flex-1 max-w-sm">
+          <div className="p-3 border-b border-gray-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs min-w-0">
+            <div className="relative w-full sm:flex-1 sm:max-w-sm min-w-0">
               <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input type="text" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Search location code, zone, aisle, warehouse..." className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500" />
             </div>
-            <span className="text-gray-500 font-medium text-[11px]">Showing {filteredLocations.length} of {locations.length} database locations</span>
+            <span className="text-gray-500 font-medium text-[11px] break-words">Showing {filteredLocations.length} of {locations.length} database locations</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[900px] text-left text-xs">
               <thead className="bg-slate-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-2.5 px-3 w-12">#</th><th className="py-2.5 px-3">Location Code</th><th className="py-2.5 px-3">Warehouse</th><th className="py-2.5 px-3">Zone / Aisle / Shelf / Bin</th><th className="py-2.5 px-3">Type</th><th className="py-2.5 px-3">On-hand Qty</th><th className="py-2.5 px-3">Capacity</th><th className="py-2.5 px-3">SKUs</th><th className="py-2.5 px-3">Status</th>
