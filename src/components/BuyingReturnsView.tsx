@@ -41,6 +41,8 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
+  const [productionLocations, setProductionLocations] = useState<Array<{ id: string; locationCode: string; warehouseName: string; isActive: boolean }>>([]);
+  const [receiptLocationId, setReceiptLocationId] = useState('');
   const [returns, setReturns] = useState<ReturnOrder[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedPo, setSelectedPo] = useState<PurchaseOrder | null>(null);
@@ -104,12 +106,13 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     setOrders([]);
     setProducts([]);
     try {
-      const [supRes, poRes, retRes, ordRes, prodRes] = await Promise.allSettled([
+      const [supRes, poRes, retRes, ordRes, prodRes, warehouseRes] = await Promise.allSettled([
         api.getSuppliers(selectedStoreId, selectedEnvironment),
         api.getPurchaseOrders(selectedStoreId),
         api.getReturns(selectedStoreId),
         api.getOrders({ accountId: selectedStoreId }),
         api.getProducts(selectedStoreId),
+        api.getWarehouseLayout('ALL'),
       ]);
       if (requestId !== loadRequestSequence.current) return;
       const failures: string[] = [];
@@ -125,6 +128,11 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       else failures.push('Orders could not be loaded.');
       if (prodRes.status === 'fulfilled') setProducts(prodRes.value.products || []);
       else failures.push('Production Products/SKUs could not be loaded.');
+      if (warehouseRes.status === 'fulfilled') {
+        const activeLocations = (warehouseRes.value.locations || []).filter((location: any) => location.isActive);
+        setProductionLocations(activeLocations);
+        setReceiptLocationId(current => activeLocations.some((location: any) => location.id === current) ? current : activeLocations[0]?.id || '');
+      } else failures.push('Production warehouse locations could not be loaded.');
       if (failures.length) setLoadError(failures.join(' '));
     } catch (err) {
       if (requestId !== loadRequestSequence.current) return;
@@ -251,6 +259,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     setReceiveInputs(initialInputs);
     setDiscrepancyNote('');
     setReceiptRequestId(window.crypto.randomUUID());
+    setReceiptLocationId(current => productionLocations.some(location => location.id === current) ? current : productionLocations[0]?.id || '');
   };
 
   const handleConfirmReceipt = async () => {
@@ -261,6 +270,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       sku: l.sku,
       receivedQty: receiveInputs[l.productId]?.received || 0,
       damagedQty: receiveInputs[l.productId]?.damaged || 0,
+      locationId: receiptLocationId || undefined,
     }));
 
     setSavingReceipt(true);
@@ -1030,6 +1040,14 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             </p>
 
             <div className="space-y-3">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Production Warehouse Location</label>
+                <select value={receiptLocationId} onChange={e => setReceiptLocationId(e.target.value)} disabled={productionLocations.length === 0} className="w-full border border-gray-300 rounded p-2 bg-white">
+                  {productionLocations.length === 0 && <option value="">No active Production location available</option>}
+                  {productionLocations.map(location => <option key={location.id} value={location.id}>{location.warehouseName} · {location.locationCode}</option>)}
+                </select>
+                {productionLocations.length === 0 && <p className="mt-1 text-rose-600">Create an active Production warehouse location before posting this receipt.</p>}
+              </div>
               {(selectedPo.lines || []).map((line) => {
                 const input = receiveInputs[line.productId] || { received: 0, damaged: 0 };
                 return (
@@ -1106,7 +1124,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               </button>
               <button
                 onClick={handleConfirmReceipt}
-                disabled={savingReceipt || (selectedPo.lines || []).some(line => {
+                disabled={savingReceipt || !receiptLocationId || (selectedPo.lines || []).some(line => {
                   const input = receiveInputs[line.productId] || { received: 0, damaged: 0 };
                   const remaining = Math.max(0, line.orderedQty - line.receivedQty);
                   return input.received < 0 || input.damaged < 0 || input.received + input.damaged > remaining;
