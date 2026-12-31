@@ -30,17 +30,22 @@ type PoItem = { product_id: string; ordered_qty: number; received_qty: number };
 export async function handleReplenishmentSuggestionsRoute(
   path: string, request: Request, url: URL, auth: AuthContext,
 ): Promise<Response | null> {
-  if (path !== '/inventory/replenishment-suggestions' || request.method !== 'GET') return null;
+  if (path !== '/inventory/replenishment-suggestions' || !['GET', 'POST'].includes(request.method)) return null;
+  const body = request.method === 'POST' ? await request.json() as Record<string, unknown> : null;
   const environment = 'PRODUCTION';
   const productId = url.searchParams.get('productId');
+  const requestedProductIds = body && Array.isArray(body.productIds) ? [...new Set(body.productIds.filter((value): value is string => typeof value === 'string' && value.length > 0))] : [];
+  if (request.method === 'POST' && (!requestedProductIds.length || requestedProductIds.length > 100 || typeof body?.idempotencyKey !== 'string' || body.idempotencyKey.trim().length < 16 || body.idempotencyKey.trim().length > 80)) {
+    return json({ error: 'Select 1–100 products and provide an idempotency key between 16 and 80 characters.' }, 400);
+  }
 
   const db = auth.repositoryContext.supabase;
   const policies = await readAll<Policy>((from, to) => db.from('product_replenishment_policies')
     .select('product_id,preferred_supplier_id,reorder_point,target_stock_level,safety_stock,auto_purchase_order_enabled,is_active')
     .eq('organization_id', auth.organizationId).eq('data_environment', environment)
     .eq('is_active', true).range(from, to));
-  const selectedPolicies = productId ? policies.filter(row => row.product_id === productId) : policies;
-  if (!selectedPolicies.length) return json({ suggestions: [], summary: { monitored: 0, reorderRequired: 0 } });
+  const selectedPolicies = request.method === 'POST' ? policies.filter(row => requestedProductIds.includes(row.product_id)) : productId ? policies.filter(row => row.product_id === productId) : policies;
+  if (!selectedPolicies.length) return request.method === 'POST' ? json({ error: 'No active Production replenishment policies were found for the selected products.' }, 404) : json({ suggestions: [], summary: { monitored: 0, reorderRequired: 0 } });
 
   const productIds = [...new Set(selectedPolicies.map(row => row.product_id))];
   const [products, mappings, ledger, openOrders] = await Promise.all([
@@ -56,7 +61,7 @@ export async function handleReplenishmentSuggestionsRoute(
       .eq('data_environment', environment).in('product_id', productIds).range(from, to)),
     readAll<PurchaseOrder>((from, to) => db.from('purchase_orders').select('id')
       .eq('organization_id', auth.organizationId).eq('data_environment', environment)
-      .in('status', ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED']).range(from, to)),
+      .in('status', ['DRAFT', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED']).range(from, to)),
   ]);
   const productById = new Map(products.map(row => [row.id, row]));
   const openPoIds = openOrders.map(row => row.id);
@@ -103,6 +108,40 @@ export async function handleReplenishmentSuggestionsRoute(
       action: !needsReorder ? 'NO_ACTION' : mapping ? 'READY_FOR_DRAFT_PO' : 'SUPPLIER_MAPPING_REQUIRED',
     }];
   });
+  if (request.method === 'POST') {
+    const eligible = suggestions.filter(row => requestedProductIds.includes(row.productId) && row.needsReorder && row.supplierMapped && row.supplierId !== null && row.suggestedQuantity > 0);
+    const missing = requestedProductIds.filter(id => !eligible.some(row => row.productId === id));
+    if (missing.length) return json({ error: 'Every selected product must need replenishment and have an active Production supplier mapping.', excludedProductIds: missing }, 409);
+    const supplierIds = [...new Set(eligible.map(row => row.supplierId).filter((id): id is string => typeof id === 'string'))];
+    const { data: supplierRows, error: supplierError } = await db.from('suppliers')
+      .select('id,currency,is_active').eq('organization_id', auth.organizationId)
+      .eq('data_environment', 'PRODUCTION').in('id', supplierIds);
+    if (supplierError) throw supplierError;
+    const supplierById = new Map((supplierRows || []).map(row => [row.id, row]));
+    const createdPurchaseOrders = [];
+    for (const supplierId of supplierIds) {
+      const supplier = supplierById.get(supplierId);
+      const lines = eligible.filter(row => row.supplierId === supplierId);
+      if (!supplier || !supplier.is_active || lines.some(row => row.currency !== String(supplier.currency || '').trim())) {
+        return json({ error: 'Supplier must be active in Production and all mapped product costs must use the supplier currency.', supplierId }, 409);
+      }
+      const requestKey = String(body!.idempotencyKey).trim() + ':' + supplierId;
+      const { data, error } = await db.rpc('create_workspace_production_purchase_order', {
+        p_organization_id: auth.organizationId,
+        p_order: {
+          supplierId,
+          taxMinor: 0,
+          notes: 'Draft created from live Production replenishment recommendations. Review before approval.',
+          lines: lines.map(row => ({ productId: row.productId, orderedQty: row.suggestedQuantity, unitCostMinor: row.unitCostMinor })),
+        },
+        p_idempotency_key: requestKey,
+      });
+      if (error) throw error;
+      if (!data?.success || !data?.purchaseOrder) throw new Error('A draft purchase order could not be created.');
+      createdPurchaseOrders.push(data.purchaseOrder);
+    }
+    return json({ success: true, purchaseOrders: createdPurchaseOrders, approvalRequired: true, sendingRequired: true }, 201);
+  }
   return json({
     suggestions,
     summary: {
