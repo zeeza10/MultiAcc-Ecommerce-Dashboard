@@ -507,6 +507,36 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     return searchableValues.some(value => String(value || '').toLowerCase().includes(query));
   });
 
+  const getSupplierInvoiceReviewChecks = (invoice: Record<string, any>, lines: any[]) => {
+    const hasLines = lines.length > 0;
+    const invoiceMatch = String(invoice.match_status || invoice.matchStatus || 'UNMATCHED').toUpperCase();
+    const allLinesMatched = hasLines && lines.every(line =>
+      String(line.match_status || line.matchStatus || 'UNMATCHED').toUpperCase() === 'MATCHED' &&
+      Number(line.variance_minor ?? line.varianceMinor ?? 0) === 0
+    );
+    return [
+      {
+        label: 'Invoice line items recorded',
+        passed: hasLines,
+        detail: hasLines ? `${lines.length} persisted line item(s)` : 'No invoice lines are recorded.',
+      },
+      {
+        label: 'Purchase order / goods receipt matching',
+        passed: invoiceMatch === 'MATCHED' && allLinesMatched,
+        detail: invoiceMatch === 'MATCHED' && allLinesMatched
+          ? 'Every invoice line is matched to its recorded PO and goods-receipt references.'
+          : 'Matching is incomplete or one or more lines require investigation.',
+      },
+      {
+        label: 'No purchase-price variance',
+        passed: hasLines && lines.every(line => Number(line.variance_minor ?? line.varianceMinor ?? 0) === 0),
+        detail: hasLines && lines.every(line => Number(line.variance_minor ?? line.varianceMinor ?? 0) === 0)
+          ? 'All persisted line variances are zero.'
+          : 'Review the line-level price variance before approval.',
+      },
+    ];
+  };
+
   const filteredSupplierInvoices = supplierInvoices.filter(invoice => {
     const status = String(invoice.status || '').toUpperCase();
     if (invoiceStatusFilter !== 'ALL' && status !== invoiceStatusFilter) return false;
@@ -798,6 +828,20 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                               <div><span className="text-gray-500">Subtotal / Tax</span><strong className="mt-1 block text-gray-800">{formatMoney(Number(invoice.subtotal_minor || 0), currency)} / {formatMoney(Number(invoice.tax_minor || 0), currency)}</strong></div>
                             </div>
                             {invoice.notes && <p className="mb-3 rounded-md bg-white px-3 py-2 text-xs text-gray-600"><strong>Notes:</strong> {String(invoice.notes)}</p>}
+                            <div className="mb-3 rounded-md border border-indigo-100 bg-white p-3">
+                              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <h4 className="text-[10px] font-bold uppercase tracking-wide text-gray-600">Review readiness</h4>
+                                <span className="text-[10px] text-gray-500">Informational checks only · no approval or ledger posting</span>
+                              </div>
+                              <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                                {getSupplierInvoiceReviewChecks(invoice, lines).map(check => (
+                                  <div key={check.label} className={`rounded-md border p-2 ${check.passed ? 'border-emerald-100 bg-emerald-50' : 'border-amber-100 bg-amber-50'}`}>
+                                    <div className={`text-[11px] font-semibold ${check.passed ? 'text-emerald-800' : 'text-amber-800'}`}>{check.passed ? '✓' : '•'} {check.label}</div>
+                                    <p className={`mt-1 text-[10px] ${check.passed ? 'text-emerald-700' : 'text-amber-700'}`}>{check.detail}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
                             <div className="mb-2 text-[10px] font-bold uppercase tracking-wide text-gray-500">Invoice line matching details</div>
                             <div className="overflow-x-auto">
                               <table className="w-full min-w-[620px] text-left text-[11px]">
