@@ -53,6 +53,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const ordersRequestSequence = useRef(0);
+  const productsRequestSequence = useRef(0);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -88,9 +89,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setHasMore(false);
     setPage(0);
     void loadOrders(0);
-    loadProducts();
+    void loadProducts();
     return () => {
       ordersRequestSequence.current += 1;
+      productsRequestSequence.current += 1;
     };
   }, [statusFilter, currentUser.id, selectedStoreId, selectedEnvironment]);
 
@@ -165,11 +167,16 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   );
 
   const loadProducts = async () => {
+    const requestId = ++productsRequestSequence.current;
+    setProducts([]);
     try {
       const res = await api.getProducts(selectedStoreId, selectedEnvironment);
-      setProducts(res.products);
+      if (requestId !== productsRequestSequence.current) return;
+      setProducts(res.products || []);
     } catch (e) {
+      if (requestId !== productsRequestSequence.current) return;
       console.warn('Failed to load products for editing', e);
+      setProducts([]);
     }
   };
 
