@@ -271,8 +271,10 @@ export const api = {
 
   // Phase 2: Purchasing & Returns
   getSuppliers: (accountId?: string, environment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION') => { const q = new URLSearchParams(); if (accountId && accountId !== 'ALL') q.set('accountId', accountId); if (environment) q.set('environment', environment); return request<{ suppliers: Supplier[] }>(`/suppliers${q.size ? `?${q.toString()}` : ''}`); },
-  createSupplier: (payload: { name: string; code: string; contactName?: string; email?: string; phone?: string; paymentTermsDays: number; currency: string; leadTimeDays: number }, accountId?: string) =>
-    request<{ supplier: Supplier }>(`/suppliers${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`, { method: 'POST', body: JSON.stringify(payload) }),
+  createSupplier: (payload: { name: string; code: string; contactName?: string; email?: string; phone?: string; paymentTermsDays: number; currency: string; leadTimeDays: number }, accountId?: string, environment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION') => {
+    const q = new URLSearchParams(); if (accountId && accountId !== 'ALL') q.set('accountId', accountId); if (environment) q.set('environment', environment);
+    return request<{ supplier: Supplier }>(`/suppliers${q.toString() ? `?${q.toString()}` : ''}`, { method: 'POST', body: JSON.stringify(payload) });
+  },
   getPurchaseOrders: (accountId?: string) => request<{ purchaseOrders: PurchaseOrder[]; receipts: any[] }>(`/purchase-orders${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
   createPurchaseOrder: (payload: { supplierId: string; expectedDate?: string; notes?: string; taxMinor: number; lines: Array<{ productId: string; orderedQty: number; unitCostMinor: number }> }, idempotencyKey: string, accountId?: string) =>
     request<{ purchaseOrder: PurchaseOrder }>(`/purchase-orders${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`, {
