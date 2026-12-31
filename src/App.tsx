@@ -683,6 +683,7 @@ export default function App() {
               config={config}
               selectedStoreId={selectedStoreId}
               selectedEnvironment={selectedEnvironment}
+              permissions={permissions}
               marketplaceAccounts={marketplaceAccounts}
               onStoreChange={setSelectedStoreId}
               onNavigate={handleNavigate}
@@ -791,6 +792,7 @@ export default function App() {
               currentUser={currentUser}
               config={config}
               selectedStoreId={selectedStoreId}
+              permissions={permissions}
               defaultTab={activeTab === 'locations' ? 'LOCATIONS' : 'WAREHOUSES'}
             />
           )}
@@ -798,7 +800,7 @@ export default function App() {
           {/* Phase 3 Modules */}
           {/* Phase 3 Warehouse Services & 3PL Modules */}
           {activeTab === 'warehouse-services' && (
-            <WarehouseServicesView key={`warehouse-services:${selectedStoreId}`} currentUser={currentUser} selectedStoreId={selectedStoreId} />
+            <WarehouseServicesView key={`warehouse-services:${selectedStoreId}`} currentUser={currentUser} selectedStoreId={selectedStoreId} permissions={permissions} />
           )}
 
           {activeTab === 'seller-shipping' && <SellerShippingView />}
