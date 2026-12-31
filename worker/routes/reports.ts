@@ -22,14 +22,8 @@ async function rows(auth:AuthContext, table:string, columns:string, dateColumn?:
 }
 const result=(id:string,summary:Record<string,unknown>,columns:string[],data:Record<string,unknown>[])=>({id,name:DEFINITIONS[id].name,phase:DEFINITIONS[id].phase,summary,columns,data});
 
-async function getDataEnvironment(auth: AuthContext, accountId: string | null): Promise<'DEMO' | 'SANDBOX' | 'PRODUCTION'> {
- if (!accountId || accountId === 'ALL') return 'PRODUCTION';
- const { data, error } = await auth.repositoryContext.supabase.from('marketplace_accounts')
-  .select('id,is_demo,environment').eq('id', accountId).eq('organization_id', auth.organizationId).maybeSingle();
- if (error) throw new Error('The selected marketplace account could not be verified.');
- if (!data) throw new Error('The selected marketplace account was not found in this workspace.');
- if (data.is_demo) return 'DEMO';
- return data.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
+async function getDataEnvironment(_auth: AuthContext, _accountId: string | null): Promise<'PRODUCTION'> {
+  return 'PRODUCTION';
 }
 
 export async function handleReportRoute(path:string,request:Request,url:URL,auth:AuthContext):Promise<Response|null>{
