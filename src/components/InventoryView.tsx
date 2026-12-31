@@ -37,6 +37,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   permissions,
 }) => {
   const canManageAdjustments = permissions.includes('*') || permissions.includes('inventory.adjust');
+  const canExportReports = permissions.includes('*') || permissions.includes('reports.export');
   const productionEnvironment = 'PRODUCTION' as const;
   const [activeTab, setActiveTab] = useState<'BALANCES' | 'LEDGER'>('BALANCES');
   const [balances, setBalances] = useState<StockBalance[]>([]);
@@ -110,6 +111,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   };
 
   const exportCsv = () => {
+    if (!canExportReports) return;
     if (activeTab === 'BALANCES') {
       const headers = ['SKU', 'Owner', 'Owner ID', 'Available', 'On Hand', 'Reserved', 'Incoming', 'Damaged', 'Quarantined', 'Total Stock'];
       const rows = filteredBalances.map((b) => [
@@ -206,13 +208,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
 
         <div className="flex items-center space-x-2">
-          <button
+          {canExportReports && <button
+            type="button"
             onClick={exportCsv}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition"
           >
             <Download className="w-3.5 h-3.5 text-gray-500" />
             <span>Export {activeTab === 'BALANCES' ? 'Balances' : 'Ledger'}</span>
-          </button>
+          </button>}
 
           {canManageAdjustments && (
             <button
