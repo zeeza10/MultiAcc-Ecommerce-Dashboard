@@ -271,3 +271,24 @@ body { overflow-x: hidden; }
 @media (min-width: 640px) and (max-width: 1023px) {
   #root main { padding: 1.25rem; }
 }
+
+
+/* Mobile text and control layout safety across all authenticated modules. */
+@media (max-width: 639px) {
+  #root :where(h1, h2, h3, h4, p, td, th, label) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #root :where(button, a) {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #root :where(input, select, textarea) {
+    width: 100%;
+    max-width: 100%;
+  }
+  #root :where(.overflow-x-auto) {
+    overscroll-behavior-x: contain;
+  }
+}
