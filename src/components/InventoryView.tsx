@@ -189,7 +189,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     <div className="space-y-4">
       <EbayStockSourcePanel selectedStoreId={selectedStoreId} selectedEnvironment={productionEnvironment} localRecords={products} stockRecords={physicalBalances} allocationRecords={balances} mode="INVENTORY" onAllocationSaved={loadInventoryData} />
 
-      {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"><span>{loadError}</span><button type="button" onClick={() => void loadInventoryData()} className="shrink-0 rounded-md border border-rose-300 bg-white px-3 py-1.5 font-semibold">Retry</button></div>}
+      {loadError && <div role="alert" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 min-w-0"><span className="min-w-0 break-words">{loadError}</span><button type="button" onClick={() => void loadInventoryData()} className="w-full sm:w-auto shrink-0 rounded-md border border-rose-300 bg-white px-3 py-1.5 font-semibold">Retry</button></div>}
       {!loading && !loadError && products.length === 0 && balances.length === 0 && ledger.length === 0 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <p className="font-semibold">Production inventory has no internal Product or stock records yet.</p>
@@ -198,7 +198,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       )}
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
         <div>
           <h1 className="text-xl font-bold text-gray-900 tracking-tight">Inventory & Stock Ledger</h1>
           <p className="text-[11px] text-indigo-600 mt-1">{selectedStoreId === 'ALL' ? 'All stores — physical workspace stock' : 'Selected store — allocated marketplace stock'}</p>
@@ -207,11 +207,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex w-full sm:w-auto flex-col min-[480px]:flex-row flex-wrap gap-2">
           {canExportReports && <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition"
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 shadow-2xs transition"
           >
             <Download className="w-3.5 h-3.5 text-gray-500" />
             <span>Export {activeTab === 'BALANCES' ? 'Balances' : 'Ledger'}</span>
@@ -220,7 +220,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           {canManageAdjustments && (
             <button
               onClick={onOpenNewAdjustment}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 shadow-2xs transition"
+              className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 shadow-2xs transition"
             >
               <span>+ Stock Adjustment</span>
             </button>
@@ -229,7 +229,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center space-x-2 border-b border-gray-200 text-xs">
+      <div className="flex flex-nowrap items-center gap-1 sm:gap-2 border-b border-gray-200 text-xs overflow-x-auto overscroll-x-contain">
         <button
           onClick={() => setActiveTab('BALANCES')}
           className={`flex items-center gap-2 px-4 py-2 font-semibold border-b-2 transition ${
@@ -256,8 +256,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       </div>
 
       {/* Search */}
-      <div className="bg-white border border-gray-200 rounded-lg p-3 shadow-2xs flex items-center justify-between gap-3 text-xs">
-        <div className="flex-1 max-w-md relative">
+      <div className="bg-white border border-gray-200 rounded-lg p-3 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs min-w-0">
+        <div className="w-full sm:flex-1 sm:max-w-md min-w-0 relative">
           <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -284,13 +284,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           )}
         </div>
 
-        <div className="flex items-center space-x-2 text-gray-500 text-[11px]">
+        <div className="flex items-center gap-2 text-gray-500 text-[11px] min-w-0">
           <ShieldCheck className="w-4 h-4 text-emerald-600" />
           <span>Immutable Ledger Active (BR-01)</span>
         </div>
       </div>
 
-      <div className="text-xs text-gray-500">
+      <div className="text-xs text-gray-500 break-words">
         {activeTab === 'BALANCES' ? (
           <>Matching stock balance records: <strong className="text-gray-900">{filteredBalances.length}</strong></>
         ) : (
@@ -302,7 +302,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {activeTab === 'BALANCES' && (
         <div className="bg-white border border-gray-200 rounded-lg shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[900px] text-left text-xs">
               <thead className="bg-slate-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-2.5 px-3 w-12">#</th>
@@ -372,7 +372,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {activeTab === 'LEDGER' && (
         <div className="bg-white border border-gray-200 rounded-lg shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[1100px] text-left text-xs">
               <thead className="bg-slate-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-2.5 px-3 w-12">#</th>
