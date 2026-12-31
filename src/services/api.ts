@@ -278,6 +278,11 @@ export const api = {
     const q = new URLSearchParams(); if (accountId && accountId !== 'ALL') q.set('accountId', accountId); if (environment) q.set('environment', environment);
     return request<{ supplier: Supplier }>(`/suppliers${q.toString() ? `?${q.toString()}` : ''}`, { method: 'POST', body: JSON.stringify(payload) });
   },
+  createSupplierInvoice: (payload: Record<string, unknown>, idempotencyKey: string) =>
+    request<{ supplierInvoice: Record<string, unknown> }>('/supplier-invoices', {
+      method: 'POST',
+      body: JSON.stringify({ invoice: payload, idempotencyKey }),
+    }),
   getPurchaseOrders: (accountId?: string) => request<{ purchaseOrders: PurchaseOrder[]; receipts: any[] }>(`/purchase-orders${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
   createPurchaseOrder: (payload: { supplierId: string; expectedDate?: string; notes?: string; taxMinor: number; lines: Array<{ productId: string; orderedQty: number; unitCostMinor: number }> }, idempotencyKey: string, accountId?: string) =>
     request<{ purchaseOrder: PurchaseOrder }>(`/purchase-orders${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`, {
