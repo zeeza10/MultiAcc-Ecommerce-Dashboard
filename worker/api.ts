@@ -9,6 +9,7 @@ import { handleFinanceRoute } from './routes/finance';
 import { handleOrderPurchasingRoute } from './routes/orders-purchasing';
 import { handleReturnRoute } from './routes/returns';
 import { handleInventoryRoute } from './routes/inventory';
+import { handleProductImageAssetsRoute } from './routes/product-image-assets';
 import { handleWholesalePricingRoute } from './routes/wholesale-pricing';
 import { handleCataloguePricingRoute } from './routes/catalogue-pricing';
 import { handleDropshippingRoute } from './routes/dropshipping';
@@ -245,6 +246,9 @@ export async function handleApiRequest(request: Request, env: WorkerEnv, createS
 
     const wholesalePricingResponse = await handleWholesalePricingRoute(path, request, url, auth);
     if (wholesalePricingResponse) return wholesalePricingResponse;
+
+    const productImageAssetsResponse = await handleProductImageAssetsRoute(path, request, url, auth);
+    if (productImageAssetsResponse) return productImageAssetsResponse;
 
     const inventoryResponse = await handleInventoryRoute(path, request, url, auth);
     if (inventoryResponse) return inventoryResponse;
