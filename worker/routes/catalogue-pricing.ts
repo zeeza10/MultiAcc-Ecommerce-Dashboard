@@ -8,7 +8,7 @@ export async function handleCataloguePricingRoute(path: string, request: Request
     const accountId = url.searchParams.get('accountId');
     const productId = url.searchParams.get('productId');
     const environment = 'PRODUCTION' as const;
-    if (!accountId || !productId || false) return json({ error: 'accountId, productId and a valid environment are required.' }, 400);
+    if (!accountId || !productId ) return json({ error: 'accountId, productId and a valid environment are required.' }, 400);
     const { data: account, error: accountError } = await db.from('marketplace_accounts').select('id,environment,is_demo').eq('id', accountId).eq('organization_id', auth.organizationId).maybeSingle();
     if (accountError) throw accountError;
     if (!account || account.is_demo || account.environment !== 'PRODUCTION') return json({ error: 'Seller account must be a Production account.' }, 409);
@@ -27,7 +27,7 @@ export async function handleCataloguePricingRoute(path: string, request: Request
     const price = Number(body.sellingPriceMinor);
     const currency = String(body.currency || 'GBP').toUpperCase();
     const vat = body.vatRatePercent == null ? null : Number(body.vatRatePercent);
-    if (!accountId || !productId || false) return json({ error: 'A valid accountId, productId and environment are required.' }, 400);
+    if (!accountId || !productId  ) return json({ error: 'A valid accountId, productId and environment are required.' }, 400);
     const { data: account, error: accountError } = await db.from('marketplace_accounts').select('id,environment,is_demo').eq('id', accountId).eq('organization_id', auth.organizationId).maybeSingle();
     if (accountError) throw accountError;
     if (!account || account.is_demo || account.environment !== 'PRODUCTION') return json({ error: 'Seller account must be a Production account.' }, 409);
