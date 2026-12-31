@@ -184,6 +184,7 @@ export class SupabasePurchasingRepository {
     for (const item of items) {
       const lines = linesByReceipt.get(item.goods_receipt_id) || [];
       lines.push({
+        id: item.id,
         productId: item.product_id,
         sku: skuByPoProduct.get(poIdByReceipt.get(item.goods_receipt_id) + ':' + item.product_id) || '',
         receivedQty: Number(item.received_qty),
