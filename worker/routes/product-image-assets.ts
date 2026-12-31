@@ -2,6 +2,7 @@ import type {AuthContext} from '../types';import{json}from'../http';
 const mimes=new Set(['image/jpeg','image/png','image/webp','image/gif']);
 export async function handleProductImageAssetsRoute(path:string,request:Request,url:URL,auth:AuthContext):Promise<Response|null>{
  if(path!=='/catalogue/product-images')return null;const db=auth.repositoryContext.supabase;
+ const environment='PRODUCTION' as const;
  if(request.method==='GET'){
   const productId=url.searchParams.get('productId');
   if(!productId||false)return json({error:'productId and valid environment are required.'},400);
@@ -9,8 +10,8 @@ export async function handleProductImageAssetsRoute(path:string,request:Request,
   if(error)throw error;return json({images:data||[]});
  }
  if(request.method==='POST'){
-  const b=await request.json() as Record<string,unknown>,productId=String(b.productId||''),environment=String(b.environment),key=String(b.storageObjectKey||''),filename=String(b.originalFilename||''),mime=String(b.mimeType||''),size=Number(b.byteSize),order=Number(b.displayOrder??0);
-  if(!productId||!envs.has(environment)||!key||key.length>500||key.startsWith('/')||key.includes('..')||!filename||filename.length>255||!mimes.has(mime))return json({error:'Valid product, environment, storage key, filename and supported image MIME type are required.'},400);
+  const b=await request.json() as Record<string,unknown>,productId=String(b.productId||''),environment='PRODUCTION',key=String(b.storageObjectKey||''),filename=String(b.originalFilename||''),mime=String(b.mimeType||''),size=Number(b.byteSize),order=Number(b.displayOrder??0);
+  if(!productId||false||!key||key.length>500||key.startsWith('/')||key.includes('..')||!filename||filename.length>255||!mimes.has(mime))return json({error:'Valid product, environment, storage key, filename and supported image MIME type are required.'},400);
   if(!Number.isSafeInteger(size)||size<1||size>25*1024*1024||!Number.isSafeInteger(order)||order<0)return json({error:'Image size must be 1 byte–25 MB and display order non-negative.'},400);
   const {data,error}=await db.from('product_image_assets').insert({organization_id:auth.organizationId,product_id:productId,data_environment:environment,storage_bucket:'product-images',storage_object_key:key,original_filename:filename,mime_type:mime,byte_size:size,checksum_sha256:b.checksumSha256?String(b.checksumSha256):null,width_px:b.widthPx==null?null:Number(b.widthPx),height_px:b.heightPx==null?null:Number(b.heightPx),alt_text:b.altText?String(b.altText).slice(0,300):null,display_order:order,is_primary:b.isPrimary===true,created_by:auth.user.id}).select('id,product_id,data_environment,storage_bucket,storage_object_key,original_filename,mime_type,byte_size,checksum_sha256,width_px,height_px,alt_text,display_order,is_primary,created_at').single();
   if(error)throw error;return json({image:data},201);
