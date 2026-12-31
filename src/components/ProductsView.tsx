@@ -54,6 +54,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [newCost, setNewCost] = useState('');
   const [newPrice, setNewPrice] = useState('');
   const [newVatRate, setNewVatRate] = useState(String(config.defaultVatRatePercent ?? 0));
+  const [newPrimaryImageUrl, setNewPrimaryImageUrl] = useState('');
+  const [newAdditionalImageUrls, setNewAdditionalImageUrls] = useState('');
+  const [newPackagingType, setNewPackagingType] = useState('STANDARD_BOX');
+  const [newPackagingWeightKg, setNewPackagingWeightKg] = useState('');
   const [newThreshold, setNewThreshold] = useState('');
   const [newReorder, setNewReorder] = useState('');
   const [formError, setFormError] = useState('');
@@ -130,6 +134,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         costPriceMinor: Math.round(cost * 100),
         sellingPriceMinor: Math.round(price * 100),
         vatRatePercent: vatRate,
+        primaryImageUrl: newPrimaryImageUrl.trim() || undefined,
+        additionalImageUrls: newAdditionalImageUrls.split(/\r?\n/).map(url => url.trim()).filter(Boolean),
+        packagingDefaults: { packagingType: newPackagingType, weightKg: newPackagingWeightKg.trim() ? Number(newPackagingWeightKg) : undefined },
         lowStockThreshold: threshold,
         reorderLevel: reorder,
         ownerType: currentUser.role === 'CLIENT_USER' ? 'CLIENT' : 'OPERATOR',
@@ -149,6 +156,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       setNewCost('');
       setNewPrice('');
       setNewVatRate(String(config.defaultVatRatePercent ?? 0));
+      setNewPrimaryImageUrl(''); setNewAdditionalImageUrls(''); setNewPackagingType('STANDARD_BOX'); setNewPackagingWeightKg('');
       setNewThreshold('');
       setNewReorder('');
       loadProducts();
@@ -485,6 +493,27 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   </div>
                 </div>
                 <p className="text-[10px] text-gray-500">Optional values are saved only when entered. Dimensions use centimetres and weight uses kilograms.</p>
+              </div>
+
+              <div className="rounded-md border border-gray-200 bg-slate-50 p-3 space-y-2">
+                <div className="font-semibold text-gray-800">Product Images</div>
+                <label className="block font-semibold text-gray-700">Primary Image URL</label>
+                <input type="url" value={newPrimaryImageUrl} onChange={e => setNewPrimaryImageUrl(e.target.value)} placeholder="https://..." className="w-full border border-gray-300 rounded-md p-2" />
+                <label className="block font-semibold text-gray-700">Additional Image URLs (one per line)</label>
+                <textarea rows={3} value={newAdditionalImageUrls} onChange={e => setNewAdditionalImageUrls(e.target.value)} placeholder="https://image-2...&#10;https://image-3..." className="w-full border border-gray-300 rounded-md p-2" />
+              </div>
+              <div className="rounded-md border border-gray-200 bg-slate-50 p-3 space-y-2">
+                <div className="font-semibold text-gray-800">Default Packaging</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="font-semibold text-gray-700">Packaging Type
+                    <select value={newPackagingType} onChange={e => setNewPackagingType(e.target.value)} className="mt-1 w-full border border-gray-300 rounded-md p-2">
+                      <option value="STANDARD_BOX">Standard Box</option><option value="BUBBLE_MAILER">Bubble Mailer</option><option value="POLY_MAILER">Poly Mailer</option><option value="CUSTOM">Custom</option>
+                    </select>
+                  </label>
+                  <label className="font-semibold text-gray-700">Packed Weight (kg)
+                    <input type="number" min="0" step="0.001" value={newPackagingWeightKg} onChange={e => setNewPackagingWeightKg(e.target.value)} className="mt-1 w-full border border-gray-300 rounded-md p-2" />
+                  </label>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

@@ -82,6 +82,9 @@ export interface Product {
   costPriceMinor: number; // in cents/pence
   sellingPriceMinor: number;
   vatRatePercent: number;
+  primaryImageUrl?: string;
+  additionalImageUrls: string[];
+  packagingDefaults?: { packagingType?: string; weightKg?: number; lengthCm?: number; widthCm?: number; heightCm?: number };
   lowStockThreshold: number;
   reorderLevel: number;
   category: string;
