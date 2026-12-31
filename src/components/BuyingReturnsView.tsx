@@ -706,7 +706,11 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                 </table>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3">
-                <span className="text-xs text-gray-600">Draft subtotal: <strong>{formatMoney(invoiceDraftLines.reduce((sum, line) => sum + Math.round(Number(line.quantity || 0) * Number(line.unitPrice || 0) * 100), 0), purchaseOrders.find(po => po.id === invoicePoId)?.currency || config.baseCurrency)}</strong></span>
+                <div className="grid grid-cols-3 gap-4 text-xs">
+                  <div className="text-gray-500">Subtotal<strong className="mt-1 block text-gray-900">{formatMoney(invoiceDraftLines.reduce((sum, line) => sum + Math.round(Number(line.quantity || 0) * Number(line.unitPrice || 0) * 100), 0), purchaseOrders.find(po => po.id === invoicePoId)?.currency || config.baseCurrency)}</strong></div>
+                  <div className="text-gray-500">Tax<strong className="mt-1 block text-gray-900">{formatMoney(Math.round(Math.max(0, Number(invoiceTax) || 0) * 100), purchaseOrders.find(po => po.id === invoicePoId)?.currency || config.baseCurrency)}</strong></div>
+                  <div className="text-gray-500">Invoice Total<strong className="mt-1 block text-indigo-700">{formatMoney(invoiceDraftLines.reduce((sum, line) => sum + Math.round(Number(line.quantity || 0) * Number(line.unitPrice || 0) * 100), 0) + Math.round(Math.max(0, Number(invoiceTax) || 0) * 100), purchaseOrders.find(po => po.id === invoicePoId)?.currency || config.baseCurrency)}</strong></div>
+                </div>
                 <button type="submit" disabled={savingInvoice || !invoicePoId || invoiceDraftLines.length === 0} className="rounded-md bg-indigo-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{savingInvoice ? 'Saving Draft…' : 'Save Invoice Draft'}</button>
               </div>
               <p className="text-[10px] text-gray-500">Saving creates a DRAFT only. It does not approve, post to the ledger or make a supplier payment.</p>
