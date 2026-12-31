@@ -316,4 +316,24 @@ export class SupabasePurchasingRepository {
     return result.purchaseOrder;
   }
 
+  async createProductionSupplierInvoice(
+    payload: Record<string, unknown>,
+    idempotencyKey: string,
+  ): Promise<Record<string, unknown>> {
+    const { data, error } = await this.context.supabase.rpc('create_workspace_production_supplier_invoice', {
+      p_organization_id: this.context.organizationId,
+      p_invoice: payload,
+      p_idempotency_key: idempotencyKey,
+    });
+    if (error) throw error;
+    if (!data || typeof data !== 'object') {
+      throw new Error('The database returned an invalid supplier invoice response.');
+    }
+    const result = data as { success?: boolean; supplierInvoice?: Record<string, unknown> };
+    if (!result.success || !result.supplierInvoice) {
+      throw new Error('The database returned an incomplete supplier invoice response.');
+    }
+    return result.supplierInvoice;
+  }
+
 }
