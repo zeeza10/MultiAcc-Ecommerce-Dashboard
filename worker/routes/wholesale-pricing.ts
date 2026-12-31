@@ -1,17 +1,16 @@
 import type { AuthContext } from '../types';
 import { json } from '../http';
-const envs = new Set(['DEMO','SANDBOX','PRODUCTION']);
 export async function handleWholesalePricingRoute(path:string,request:Request,url:URL,auth:AuthContext):Promise<Response|null>{
  if(path!=='/wholesale/product-prices') return null;
  const db=auth.repositoryContext.supabase;
  if(request.method==='GET'){
-  const customerId=url.searchParams.get('customerId'),productId=url.searchParams.get('productId'),environment=url.searchParams.get('environment')||'PRODUCTION';
-  if(!customerId||!productId||!envs.has(environment)) return json({error:'customerId, productId and valid environment are required.'},400);
+  const customerId=url.searchParams.get('customerId'),productId=url.searchParams.get('productId');
+  if(!customerId||!productId||false) return json({error:'customerId, productId and valid environment are required.'},400);
   const {data,error}=await db.from('wholesale_product_prices').select('id,customer_id,product_id,data_environment,minimum_quantity,unit_price_minor,currency,valid_from,valid_until,is_active,note').eq('organization_id',auth.organizationId).eq('customer_id',customerId).eq('product_id',productId).eq('data_environment',environment).order('minimum_quantity',{ascending:true});
   if(error) throw error; return json({prices:data||[]});
  }
  if(request.method==='PUT'){
-  const b=await request.json() as Record<string,unknown>,customerId=String(b.customerId||''),productId=String(b.productId||''),environment=String(b.environment||'PRODUCTION'),qty=Number(b.minimumQuantity),price=Number(b.unitPriceMinor),currency=String(b.currency||'GBP').toUpperCase();
+  const b=await request.json() as Record<string,unknown>,customerId=String(b.customerId||''),productId=String(b.productId||''),environment=String(b.environment),qty=Number(b.minimumQuantity),price=Number(b.unitPriceMinor),currency=String(b.currency||'GBP').toUpperCase();
   if(!customerId||!productId||!envs.has(environment)) return json({error:'Valid customerId, productId and environment are required.'},400);
   if(!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(price)||price<0) return json({error:'Minimum quantity must be positive and unit price non-negative.'},400);
   if(!/^[A-Z]{3}$/.test(currency)) return json({error:'currency must be a three-letter ISO currency code.'},400);
