@@ -93,7 +93,7 @@ export class SupabasePurchasingRepository {
         query = query.eq('data_environment', dataEnvironment);
         return query.order('created_at', { ascending: false }).range(from, to);
       }),
-      this.listSuppliers(accountId),
+      this.listSuppliers(undefined, dataEnvironment),
     ]);
     if (orders.length === 0) return [];
     const orderIds = orders.map(order => order.id);
