@@ -164,6 +164,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
 
   const handleCreatePackagingJob = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageFulfilment) return;
     const client = clients.find((c) => c.id === pkgClientId);
     try {
       const materialCost = Number.parseFloat(pkgMaterialCost);
@@ -191,6 +192,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
 
   const handleCreateShippingJob = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageFulfilment) return;
     const client = clients.find((c) => c.id === shpClientId);
     try {
       const weight = Number.parseFloat(shpWeight);
