@@ -74,8 +74,8 @@ export const permissionByRoute = (method: string, path: string): string | null |
   if (method === 'GET' && path === '/purchase-orders') return 'purchasing.view';
   if (method === 'GET' && path === '/supplier-invoices') return 'purchasing.view';
   if (method === 'POST' && path === '/supplier-invoices') return 'purchasing.manage';
-  if (method === 'POST' && /^\\/supplier-invoices\\/[^/]+\\/submit-review$/.test(path)) return 'purchasing.manage';
-  if (method === 'POST' && /^\\/supplier-invoices\\/[^/]+\\/(approve|reject)$/.test(path)) return 'finance.manage';
+  if (method === 'POST' && /^\/supplier-invoices\/[^/]+\/submit-review$/.test(path)) return 'purchasing.manage';
+  if (method === 'POST' && /^\/supplier-invoices\/[^/]+\/(approve|reject)$/.test(path)) return 'finance.manage';
   if (method === 'GET' && path === '/returns') return 'returns.view';
   if (method === 'POST' && /^\/returns\/[^/]+\/disposition$/.test(path)) return 'returns.manage';
   if (method === 'GET' && /^\/shipping\/(seller-profiles|royal-mail-connections|account-mappings|shipments)$/.test(path)) return 'marketplace.view';
