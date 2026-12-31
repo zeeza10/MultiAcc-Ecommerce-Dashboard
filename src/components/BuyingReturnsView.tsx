@@ -729,7 +729,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                     const lines = Array.isArray(invoice.lines) ? invoice.lines : [];
                     return (
                       <tr key={String(invoice.id)} className="hover:bg-gray-50">
-                        <td className="px-3 py-3 font-semibold text-gray-900">{invoice.invoice_number || '—'}</td>
+                        <td className="px-3 py-3 font-semibold text-gray-900">{invoice.supplier_invoice_number || invoice.invoiceNumber || '—'}</td>
                         <td className="px-3 py-3 text-gray-600">{invoice.invoice_date || '—'}</td>
                         <td className="px-3 py-3 text-gray-700">{supplier?.name || invoice.supplier_id || '—'}</td>
                         <td className="px-3 py-3 text-gray-600">{po?.poNumber || invoice.purchase_order_id || '—'}</td>
