@@ -192,7 +192,7 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
     return json({ supplierInvoice: invoice }, 201);
   }
 
-  const supplierInvoiceActionMatch = path.match(/^\\/supplier-invoices\\/([^/]+)\\/(submit-review|approve|reject)$/);
+  const supplierInvoiceActionMatch = path.match(/^\/supplier-invoices\/([^/]+)\/(submit-review|approve|reject)$/);
   if (supplierInvoiceActionMatch && request.method === 'POST') {
     if (auth.user.role === 'CLIENT_USER') return json({ error: 'Client users cannot transition supplier invoices.' }, 403);
     if (supplierInvoiceActionMatch[2] === 'reject') {
