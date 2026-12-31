@@ -1,16 +1,8 @@
 import type { AuthContext } from '../types';
 import { json } from '../http';
 
-async function getDataEnvironment(auth: AuthContext, url: URL): Promise<'DEMO' | 'SANDBOX' | 'PRODUCTION'> {
-  const accountId = url.searchParams.get('accountId');
-  if (!accountId || accountId === 'ALL') return 'PRODUCTION';
-  const { data, error } = await auth.repositoryContext.supabase.from('marketplace_accounts')
-    .select('id,is_demo,environment').eq('id', accountId)
-    .eq('organization_id', auth.organizationId).maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error('The selected marketplace account was not found in this workspace.');
-  if (data.is_demo) return 'DEMO';
-  return data.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
+async function getDataEnvironment(_auth: AuthContext, _url: URL): Promise<'PRODUCTION'> {
+  return 'PRODUCTION';
 }
 
 async function getVisibleClientIds(auth: AuthContext, url: URL): Promise<string[]> {

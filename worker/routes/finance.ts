@@ -1,23 +1,8 @@
 import type { AuthContext } from '../types';
 import { json } from '../http';
 
-async function getDataEnvironment(auth: AuthContext, url: URL): Promise<'DEMO' | 'SANDBOX' | 'PRODUCTION'> {
-  if (auth.user.role === 'CLIENT_USER' && auth.repositoryContext.client3plId) {
-    const { data, error } = await auth.repositoryContext.supabase.from('clients_3pl')
-      .select('data_environment').eq('id', auth.repositoryContext.client3plId)
-      .eq('organization_id', auth.organizationId).maybeSingle();
-    if (error) throw error;
-    if (data?.data_environment) return data.data_environment;
-  }
-  const accountId = url.searchParams.get('accountId');
-  if (!accountId || accountId === 'ALL') return 'PRODUCTION';
-  const { data, error } = await auth.repositoryContext.supabase.from('marketplace_accounts')
-    .select('id,is_demo,environment').eq('id', accountId)
-    .eq('organization_id', auth.organizationId).maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error('The selected marketplace account was not found in this workspace.');
-  if (data.is_demo) return 'DEMO';
-  return data.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
+async function getDataEnvironment(_auth: AuthContext, _url: URL): Promise<'PRODUCTION'> {
+  return 'PRODUCTION';
 }
 
 export async function handleFinanceRoute(path: string, request: Request, url: URL, auth: AuthContext): Promise<Response | null> {

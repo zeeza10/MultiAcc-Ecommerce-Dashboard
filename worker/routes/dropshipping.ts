@@ -1,16 +1,8 @@
 import type { AuthContext } from '../types';
 import { json } from '../http';
 
-async function resolveDataEnvironment(auth: AuthContext, url: URL): Promise<'DEMO' | 'SANDBOX' | 'PRODUCTION'> {
-  const accountId = url.searchParams.get('accountId');
-  if (!accountId || accountId === 'ALL') return 'PRODUCTION';
-  const { data, error } = await auth.repositoryContext.supabase.from('marketplace_accounts')
-    .select('id,is_demo,environment').eq('id', accountId)
-    .eq('organization_id', auth.organizationId).maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error('The selected marketplace account was not found in this workspace.');
-  if (data.is_demo) return 'DEMO';
-  return data.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
+async function resolveDataEnvironment(_auth: AuthContext, _url: URL): Promise<'PRODUCTION'> {
+  return 'PRODUCTION';
 }
 
 const COLUMNS = 'id,organization_id,product_id,data_environment,sku,product_name,supplier_name,purchase_cost_minor,supplier_cost_minor,shipping_cost_minor,packaging_cost_minor,additional_expenses_minor,selling_price_minor,marketplace_fee_percent,marketplace_fee_minor,other_costs_minor,shipping_option,shipping_charged_to_customer_minor,total_cost_minor,gross_profit_minor,margin_percent,net_profit_minor,currency,updated_by,updated_at';
