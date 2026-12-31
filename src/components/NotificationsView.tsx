@@ -195,7 +195,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                   )}
                 </div>
 
-                <div className="space-y-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="break-words font-bold text-gray-900 text-xs">{n.title}</span>
                     {getSeverityBadge(n.severity)}
@@ -207,7 +207,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                   {n.referenceUrl && (
                     <button
                       onClick={() => onNavigate(n.referenceUrl?.replace('/', '') || 'dashboard')}
-                      className="text-xs text-indigo-600 hover:text-indigo-800 font-medium inline-flex items-center gap-1 mt-1"
+                      className="mt-1 inline-flex min-h-8 items-center gap-1 break-words text-left text-xs font-medium text-indigo-600 hover:text-indigo-800"
                     >
                       <span>Jump to affected module</span>
                       <ExternalLink className="w-3 h-3" />
