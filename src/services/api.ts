@@ -146,6 +146,50 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  // Catalogue commercial, supplier, FBA and replenishment workflows
+  getSellerProductPrice: (accountId: string, productId: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') =>
+    request<{ price: Record<string, any> | null }>(`/catalogue/seller-prices?accountId=${encodeURIComponent(accountId)}&productId=${encodeURIComponent(productId)}&environment=${environment}`),
+  saveSellerProductPrice: (payload: Record<string, unknown>) =>
+    request<{ price: Record<string, any> }>('/catalogue/seller-prices', { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteSellerProductPrice: (id: string) =>
+    request<{ success: boolean }>(`/catalogue/seller-prices?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getWholesaleProductPrices: (customerId: string, productId: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') =>
+    request<{ prices: Array<Record<string, any>> }>(`/wholesale/product-prices?customerId=${encodeURIComponent(customerId)}&productId=${encodeURIComponent(productId)}&environment=${environment}`),
+  saveWholesaleProductPrice: (payload: Record<string, unknown>) =>
+    request<{ price: Record<string, any> }>('/wholesale/product-prices', { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteWholesaleProductPrice: (id: string) =>
+    request<{ success: boolean }>(`/wholesale/product-prices?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getClientProductCosts: (clientId: string, productId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => {
+    const q = new URLSearchParams({ environment }); q.set('clientId', clientId); if (productId) q.set('productId', productId);
+    return request<{ profiles: Array<Record<string, any>> }>(`/fulfilment/client-product-costs?${q.toString()}`);
+  },
+  saveClientProductCosts: (payload: Record<string, unknown>) =>
+    request<{ profile: Record<string, any> }>('/fulfilment/client-product-costs', { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteClientProductCosts: (id: string) =>
+    request<{ success: boolean }>(`/fulfilment/client-product-costs?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getSupplierProductMappings: (supplierId?: string, productId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => {
+    const q = new URLSearchParams({ environment }); if (supplierId) q.set('supplierId', supplierId); if (productId) q.set('productId', productId);
+    return request<{ mappings: Array<Record<string, any>> }>(`/purchasing/supplier-products?${q.toString()}`);
+  },
+  saveSupplierProductMapping: (payload: Record<string, unknown>) =>
+    request<{ mapping: Record<string, any> }>('/purchasing/supplier-products', { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteSupplierProductMapping: (id: string) =>
+    request<{ success: boolean }>(`/purchasing/supplier-products?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getProductImageAssets: (productId: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') =>
+    request<{ images: Array<Record<string, any>> }>(`/catalogue/product-images?productId=${encodeURIComponent(productId)}&environment=${environment}`),
+  createProductImageAsset: (payload: Record<string, unknown>) =>
+    request<{ image: Record<string, any> }>('/catalogue/product-images', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteProductImageAsset: (id: string) =>
+    request<{ success: boolean }>(`/catalogue/product-images?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getReplenishmentPolicies: (productId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => {
+    const q = new URLSearchParams({ environment }); if (productId) q.set('productId', productId);
+    return request<{ policies: Array<Record<string, any>> }>(`/inventory/replenishment-policies?${q.toString()}`);
+  },
+  saveReplenishmentPolicy: (payload: Record<string, unknown>) =>
+    request<{ policy: Record<string, any> }>('/inventory/replenishment-policies', { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteReplenishmentPolicy: (id: string) =>
+    request<{ success: boolean }>(`/inventory/replenishment-policies?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
   // Inventory & Ledger
   getBalances: (accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => request<{ balances: StockBalance[] }>(`/inventory/balances?environment=${environment}${accountId && accountId !== 'ALL' ? `&accountId=${encodeURIComponent(accountId)}` : ''}`),
   getStockLedger: (accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => request<{ ledger: StockLedgerEntry[] }>(`/inventory/ledger?environment=${environment}${accountId && accountId !== 'ALL' ? `&accountId=${encodeURIComponent(accountId)}` : ''}`),
