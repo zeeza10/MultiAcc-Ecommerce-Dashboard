@@ -192,6 +192,15 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
     return json({ supplierInvoice: invoice }, 201);
   }
 
+  const supplierInvoiceActionMatch = path.match(/^\/supplier-invoices\/([^/]+)\/(submit-review|approve)$/);
+  if (supplierInvoiceActionMatch && request.method === 'POST') {
+    if (auth.user.role === 'CLIENT_USER') return json({ error: 'Client users cannot transition supplier invoices.' }, 403);
+    const action = supplierInvoiceActionMatch[2] === 'approve' ? 'APPROVE' : 'SUBMIT_FOR_REVIEW';
+    const supplierInvoice = await new SupabasePurchasingRepository(auth.repositoryContext)
+      .transitionProductionSupplierInvoice(supplierInvoiceActionMatch[1], action);
+    return json({ supplierInvoice });
+  }
+
   if (path === '/purchase-orders' && request.method === 'GET') {
     const repository = new SupabasePurchasingRepository(auth.repositoryContext);
     const [purchaseOrders, receipts] = await Promise.all([
