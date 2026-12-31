@@ -230,8 +230,8 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 min-w-0">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
               Warehouse Services
@@ -246,17 +246,17 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex w-full md:w-auto flex-col min-[480px]:flex-row flex-wrap gap-2.5">
           {canManageFulfilment && <button
             onClick={() => setShowPkgModal(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-xs"
+            className="inline-flex flex-1 md:flex-none items-center justify-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-xs"
           >
             <PackageCheck className="w-4 h-4 text-indigo-500" />
             <span>Record Packaging Job</span>
           </button>}
           {canManageFulfilment && <button
             onClick={() => setShowShpModal(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg transition shadow-xs shadow-indigo-600/20"
+            className="inline-flex flex-1 md:flex-none items-center justify-center gap-2 px-3.5 py-2 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg transition shadow-xs shadow-indigo-600/20"
           >
             <Truck className="w-4 h-4" />
             <span>Record Outbound Dispatch</span>
@@ -331,7 +331,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
 
       {/* Tabs */}
       <div className="border-b border-slate-200 dark:border-slate-800">
-        <nav className="flex space-x-6 text-sm">
+        <nav className="flex max-w-full flex-nowrap gap-6 overflow-x-auto overscroll-x-contain text-sm">
           <button
             onClick={() => setActiveTab('storage')}
             className={`pb-3 font-medium flex items-center gap-2 border-b-2 transition ${
@@ -412,7 +412,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
+              <table className="w-full min-w-[900px] text-xs text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 font-semibold uppercase text-[11px]">
                   <tr><th className="py-2.5 px-3 w-12">#</th><th className="py-2.5 px-3">Client</th><th className="py-2.5 px-3">SKUs</th><th className="py-2.5 px-3">Location Bins</th><th className="py-2.5 px-3 text-center">On Hand</th><th className="py-2.5 px-3 text-center">Available</th><th className="py-2.5 px-3 text-center">Reserved</th><th className="py-2.5 px-3 text-center">Damaged</th><th className="py-2.5 px-3 text-right">Storage Estimate</th></tr>
                 </thead>
@@ -456,7 +456,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
+              <table className="w-full min-w-[900px] text-xs text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 font-semibold uppercase text-[11px]">
                   <tr>
                     <th className="py-2.5 px-3 w-12">#</th><th className="py-2.5 px-3">Job ID</th>
@@ -540,7 +540,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
+              <table className="w-full min-w-[900px] text-xs text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 font-semibold uppercase text-[11px]">
                   <tr>
                     <th className="py-2.5 px-3 w-12">#</th><th className="py-2.5 px-3">Dispatch ID</th>
@@ -608,7 +608,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">Client-Wise Billing & Settlement</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Service activity and invoice balances calculated from stored storage, packaging, shipping and invoice records.</p>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
+              <table className="w-full min-w-[900px] text-xs text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 font-semibold uppercase text-[11px]">
                   <tr><th className="py-2.5 px-3 w-12">#</th><th className="py-2.5 px-3">Client Company</th><th className="py-2.5 px-3">Account Code</th><th className="py-2.5 px-3 text-right">Storage</th><th className="py-2.5 px-3 text-right">Packaging</th><th className="py-2.5 px-3 text-right">Shipping</th><th className="py-2.5 px-3 text-right">Invoiced Total</th><th className="py-2.5 px-3 text-right">Paid</th><th className="py-2.5 px-3 text-right">Balance Due</th><th className="py-2.5 px-3 text-center">Status</th></tr>
                 </thead>
@@ -636,8 +636,8 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
 
       {/* Modal: Record Packaging Job */}
       {showPkgModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-lg w-full p-6 text-slate-100 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-lg w-full max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:p-6 text-slate-100 shadow-2xl">
             <h3 className="text-base font-semibold mb-1 flex items-center gap-2">
               <PackageCheck className="w-5 h-5 text-indigo-400" />
               Record Warehouse Packaging Job
@@ -663,7 +663,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-400 mb-1">Packaging Type</label>
                   <select
@@ -689,7 +689,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-400 mb-1">Material Cost (£)</label>
                   <input
@@ -729,17 +729,17 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+              <div className="flex flex-col-reverse min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-end gap-2 pt-3 border-t border-slate-800">
                 <button
                   type="button"
                   onClick={() => setShowPkgModal(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-medium"
+                  className="w-full min-[420px]:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium shadow-md shadow-indigo-600/20"
+                  className="w-full min-[420px]:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium shadow-md shadow-indigo-600/20"
                 >
                   Save Packaging Record
                 </button>
@@ -751,8 +751,8 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
 
       {/* Modal: Record Shipping Job */}
       {showShpModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-lg w-full p-6 text-slate-100 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-lg w-full max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:p-6 text-slate-100 shadow-2xl">
             <h3 className="text-base font-semibold mb-1 flex items-center gap-2">
               <Truck className="w-5 h-5 text-indigo-400" />
               Record Client Outbound Dispatch
@@ -778,7 +778,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-400 mb-1">Carrier</label>
                   <select
@@ -805,7 +805,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-400 mb-1">Tracking Number</label>
                   <input
@@ -829,7 +829,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-400 mb-1">Carrier Cost (£)</label>
                   <input
@@ -852,7 +852,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-400 mb-1">Destination</label>
                   <input
@@ -873,17 +873,17 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+              <div className="flex flex-col-reverse min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-end gap-2 pt-3 border-t border-slate-800">
                 <button
                   type="button"
                   onClick={() => setShowShpModal(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-medium"
+                  className="w-full min-[420px]:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium shadow-md shadow-indigo-600/20"
+                  className="w-full min-[420px]:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium shadow-md shadow-indigo-600/20"
                 >
                   Save Dispatch Record
                 </button>
