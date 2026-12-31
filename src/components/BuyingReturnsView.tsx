@@ -21,6 +21,7 @@ interface BuyingReturnsViewProps {
   currentUser: User;
   config: SystemConfig;
   selectedStoreId: string;
+  selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
   defaultSubTab?: 'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS';
   initialAction?: string;
 }
@@ -31,6 +32,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   currentUser,
   config,
   selectedStoreId,
+  selectedEnvironment,
   defaultSubTab = 'POS',
   initialAction,
 }) => {
@@ -103,7 +105,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     setProducts([]);
     try {
       const [supRes, poRes, retRes, ordRes, prodRes] = await Promise.allSettled([
-        api.getSuppliers(selectedStoreId),
+        api.getSuppliers(selectedStoreId, selectedEnvironment),
         api.getPurchaseOrders(selectedStoreId),
         api.getReturns(selectedStoreId),
         api.getOrders({ accountId: selectedStoreId }),
@@ -158,7 +160,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
         paymentTermsDays,
         currency: supplierForm.currency,
         leadTimeDays,
-      }, selectedStoreId);
+      }, selectedStoreId, selectedEnvironment);
       setSupplierForm({ name: '', code: '', contactName: '', email: '', phone: '', paymentTermsDays: '30', currency: config.baseCurrency, leadTimeDays: '7' });
       setShowSupplierForm(false);
       await loadData();
