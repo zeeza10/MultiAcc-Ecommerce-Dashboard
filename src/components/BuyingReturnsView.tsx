@@ -41,6 +41,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<'SUPPLIERS' | 'POS' | 'RETURNS' | 'CUSTOMERS' | 'INVOICES'>(defaultSubTab);
   const canManagePurchasing = permissions.includes('*') || permissions.includes('purchasing.manage');
+  const canManageReturns = permissions.includes('*') || permissions.includes('returns.manage');
   const canManageFinance = permissions.includes('*') || permissions.includes('finance.manage');
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
@@ -170,7 +171,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
 
   const handleCreateSupplier = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (savingSupplier) return;
+    if (!canManagePurchasing || savingSupplier) return;
 
     const paymentTermsDays = Number(supplierForm.paymentTermsDays);
     const leadTimeDays = Number(supplierForm.leadTimeDays);
@@ -447,6 +448,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   };
 
   const openReturnModal = (ret: ReturnOrder) => {
+    if (!canManageReturns) return;
     setSelectedReturn(ret);
     const initialDisp: Record<string, string> = {};
     (ret.lines || []).forEach((l) => {
@@ -458,7 +460,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   };
 
   const handleConfirmDisposition = async () => {
-    if (!selectedReturn || savingReturn) return;
+    if (!canManageReturns || !selectedReturn || savingReturn) return;
 
     const disps = (selectedReturn.lines || []).map((l) => ({
       lineId: l.id,
@@ -1234,7 +1236,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          {['OPEN', 'RECEIVED'].includes(ret.status) ? (
+                          {canManageReturns && ['OPEN', 'RECEIVED'].includes(ret.status) ? (
                             <button
                               onClick={() => openReturnModal(ret)}
                               className="px-3 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-md transition"
@@ -1269,9 +1271,9 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <p className="text-xs text-gray-500">Manage suppliers used to create purchase orders.</p>
             </div>
             <div className="flex gap-2"><button onClick={() => exportReportCsv('Suppliers Directory', supplierReportColumns, supplierReportRows)} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button onClick={() => exportReportPdf('Suppliers Directory', supplierReportColumns, supplierReportRows)} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></div>
-            <button onClick={() => setShowSupplierForm(value => !value)} className="px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
+            {canManagePurchasing && <button type="button" onClick={() => setShowSupplierForm(value => !value)} className="px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
               {showSupplierForm ? 'Close Form' : '+ Add Supplier'}
-            </button>
+            </button>}
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-gray-200 bg-white p-3">
@@ -1302,7 +1304,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             </p>
           </div>
 
-          {showSupplierForm && (
+          {showSupplierForm && canManagePurchasing && (
             <form onSubmit={handleCreateSupplier} className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
               <h3 className="font-bold text-sm text-gray-900">Create Supplier</h3>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -1661,13 +1663,14 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               >
                 Cancel
               </button>
-              <button
+              {canManageReturns && <button
+                type="button"
                 onClick={handleConfirmDisposition}
                 disabled={savingReturn}
                 className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded text-xs shadow-2xs disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {savingReturn ? 'Posting Return...' : 'Finalize Inspection & Post Ledger'}
-              </button>
+              </button>}
             </div>
           </div>
         </div>
