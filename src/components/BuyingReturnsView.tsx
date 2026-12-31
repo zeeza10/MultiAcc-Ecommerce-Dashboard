@@ -51,7 +51,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [invoiceDueDate, setInvoiceDueDate] = useState('');
   const [invoiceTax, setInvoiceTax] = useState('0');
   const [invoiceNotes, setInvoiceNotes] = useState('');
-  const [invoiceDraftLines, setInvoiceDraftLines] = useState<Array<{ receiptItemId: string; purchaseOrderItemId: string; productId: string; sku: string; quantity: string; unitPrice: string }>>([]);
+  const [invoiceDraftLines, setInvoiceDraftLines] = useState<Array<{ receiptItemId: string; purchaseOrderItemId: string; productId: string; sku: string; quantity: string; maxQuantity: number; unitPrice: string }>>([]);
   const [invoiceRequestId, setInvoiceRequestId] = useState('');
   const [expandedInvoiceId, setExpandedInvoiceId] = useState<string | null>(null);
   const [invoiceSearch, setInvoiceSearch] = useState('');
@@ -205,7 +205,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     const tax = Number(invoiceTax);
     const validLines = invoiceDraftLines.length > 0 && invoiceDraftLines.every(line =>
       Boolean(line.receiptItemId && line.purchaseOrderItemId && line.productId) &&
-      Number.isInteger(Number(line.quantity)) && Number(line.quantity) > 0 &&
+      Number.isInteger(Number(line.quantity)) && Number(line.quantity) > 0 && Number(line.quantity) <= line.maxQuantity &&
       line.unitPrice.trim() !== '' && Number.isFinite(Number(line.unitPrice)) && Number(line.unitPrice) >= 0
     );
     if (!po || !['APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(String(po.status).toUpperCase()) ||
@@ -293,6 +293,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
         productId: poLine.productId,
         sku: poLine.sku || receiptLine.sku || '',
         quantity: String(availableQty),
+        maxQuantity: availableQty,
         unitPrice: (Number(poLine.unitCostMinor || 0) / 100).toFixed(2),
       }];
     });
@@ -695,7 +696,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                       <tr key={line.receiptItemId}>
                         <td className="p-2 font-semibold text-gray-800">{line.sku}</td>
                         <td className="p-2 font-mono text-[10px] text-gray-500">{line.receiptItemId.slice(0, 8)}</td>
-                        <td className="p-2"><input aria-label={`Invoice quantity for ${line.sku}`} type="number" min="1" step="1" value={line.quantity} onChange={event => { setInvoiceDraftLines(rows => rows.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: event.target.value } : row)); setInvoiceRequestId(window.crypto.randomUUID()); }} className="w-24 rounded border border-gray-300 p-1.5" /></td>
+                        <td className="p-2"><input aria-label={`Invoice quantity for ${line.sku}`} type="number" min="1" max={line.maxQuantity} step="1" value={line.quantity} onChange={event => { setInvoiceDraftLines(rows => rows.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: event.target.value } : row)); setInvoiceRequestId(window.crypto.randomUUID()); }} className="w-24 rounded border border-gray-300 p-1.5" /></td>
                         <td className="p-2"><input aria-label={`Unit price for ${line.sku}`} type="number" min="0" step="0.01" value={line.unitPrice} onChange={event => { setInvoiceDraftLines(rows => rows.map((row, rowIndex) => rowIndex === index ? { ...row, unitPrice: event.target.value } : row)); setInvoiceRequestId(window.crypto.randomUUID()); }} className="w-28 rounded border border-gray-300 p-1.5" /></td>
                         <td className="p-2 text-right font-semibold">{formatMoney(Math.round(Number(line.quantity || 0) * Number(line.unitPrice || 0) * 100), purchaseOrders.find(po => po.id === invoicePoId)?.currency || config.baseCurrency)}</td>
                       </tr>
