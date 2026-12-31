@@ -171,6 +171,20 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
     return json(result, 201);
   }
 
+  if (path === '/supplier-invoices' && request.method === 'POST') {
+    if (auth.user.role === 'CLIENT_USER') return json({ error: 'Client users cannot create supplier invoices.' }, 403);
+    const body = await request.json() as Record<string, unknown>;
+    if (!body.invoice || typeof body.invoice !== 'object' || Array.isArray(body.invoice)
+      || typeof body.idempotencyKey !== 'string'
+      || body.idempotencyKey.trim().length < 16
+      || body.idempotencyKey.trim().length > 128) {
+      return json({ error: 'A supplier invoice payload and valid idempotency key are required.' }, 400);
+    }
+    const invoice = await new SupabasePurchasingRepository(auth.repositoryContext)
+      .createProductionSupplierInvoice(body.invoice as Record<string, unknown>, body.idempotencyKey.trim());
+    return json({ supplierInvoice: invoice }, 201);
+  }
+
   if (path === '/purchase-orders' && request.method === 'GET') {
     const repository = new SupabasePurchasingRepository(auth.repositoryContext);
     const [purchaseOrders, receipts] = await Promise.all([
