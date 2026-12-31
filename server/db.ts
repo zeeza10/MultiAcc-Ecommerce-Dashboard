@@ -773,6 +773,10 @@ class DatabaseService {
         ownerId: 'operator',
         status: 'ACTIVE',
         costPriceMinor: 3800, // £38.00
+        packagingCostMinor: 0,
+        additionalCostMinor: 0,
+        vatRatePercent: 0,
+        additionalImageUrls: [],
         sellingPriceMinor: 8999, // £89.99
         lowStockThreshold: 15,
         reorderLevel: 50,
@@ -791,6 +795,10 @@ class DatabaseService {
         ownerId: 'operator',
         status: 'ACTIVE',
         costPriceMinor: 2400, // £24.00
+        packagingCostMinor: 0,
+        additionalCostMinor: 0,
+        vatRatePercent: 0,
+        additionalImageUrls: [],
         sellingPriceMinor: 5999, // £59.99
         lowStockThreshold: 20,
         reorderLevel: 60,
@@ -809,6 +817,10 @@ class DatabaseService {
         ownerId: 'operator',
         status: 'ACTIVE',
         costPriceMinor: 1250, // £12.50
+        packagingCostMinor: 0,
+        additionalCostMinor: 0,
+        vatRatePercent: 0,
+        additionalImageUrls: [],
         sellingPriceMinor: 3499, // £34.99
         lowStockThreshold: 10,
         reorderLevel: 40,
@@ -827,6 +839,10 @@ class DatabaseService {
         ownerId: 'operator',
         status: 'ACTIVE',
         costPriceMinor: 3100, // £31.00
+        packagingCostMinor: 0,
+        additionalCostMinor: 0,
+        vatRatePercent: 0,
+        additionalImageUrls: [],
         sellingPriceMinor: 7499, // £74.99
         lowStockThreshold: 12,
         reorderLevel: 35,
@@ -845,6 +861,10 @@ class DatabaseService {
         ownerId: 'operator',
         status: 'ACTIVE',
         costPriceMinor: 1100, // £11.00
+        packagingCostMinor: 0,
+        additionalCostMinor: 0,
+        vatRatePercent: 0,
+        additionalImageUrls: [],
         sellingPriceMinor: 2999, // £29.99
         lowStockThreshold: 25,
         reorderLevel: 75,
@@ -864,6 +884,10 @@ class DatabaseService {
         ownerId: 'client_apex',
         status: 'ACTIVE',
         costPriceMinor: 1950, // client confidential
+        packagingCostMinor: 0,
+        additionalCostMinor: 0,
+        vatRatePercent: 0,
+        additionalImageUrls: [],
         sellingPriceMinor: 4999,
         lowStockThreshold: 20,
         reorderLevel: 50,
