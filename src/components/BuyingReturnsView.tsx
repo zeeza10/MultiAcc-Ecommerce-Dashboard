@@ -249,6 +249,52 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
     }
   };
 
+  const openSupplierInvoiceForm = () => {
+    const eligiblePo = purchaseOrders.find(po => ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(String(po.status).toUpperCase()));
+    setInvoicePoId(eligiblePo?.id || '');
+    setInvoiceNumber('');
+    setInvoiceDate(new Date().toISOString().slice(0, 10));
+    setInvoiceDueDate('');
+    setInvoiceTax('0');
+    setInvoiceNotes('');
+    setInvoiceRequestId(window.crypto.randomUUID());
+    setInvoiceDraftLines([]);
+    setShowInvoiceForm(true);
+  };
+
+  const handleInvoicePurchaseOrderChange = (purchaseOrderId: string) => {
+    setInvoicePoId(purchaseOrderId);
+    setInvoiceRequestId(window.crypto.randomUUID());
+    const po = purchaseOrders.find(item => item.id === purchaseOrderId);
+    if (!po) {
+      setInvoiceDraftLines([]);
+      return;
+    }
+    const receivedLines = receipts
+      .filter((receipt: any) => receipt.poId === purchaseOrderId)
+      .flatMap((receipt: any) => Array.isArray(receipt.lines) ? receipt.lines : []);
+    const lines = receivedLines.flatMap((receiptLine: any) => {
+      const poLine = po.lines.find(line => line.productId === receiptLine.productId);
+      if (!receiptLine.id || !poLine) return [];
+      const previouslyInvoiced = supplierInvoices
+        .filter(invoice => String(invoice.status || '').toUpperCase() !== 'VOID')
+        .flatMap(invoice => Array.isArray(invoice.lines) ? invoice.lines : [])
+        .filter((line: any) => String(line.goods_receipt_item_id || line.goodsReceiptItemId || '') === String(receiptLine.id))
+        .reduce((sum: number, line: any) => sum + Number(line.invoiced_qty ?? line.invoicedQty ?? 0), 0);
+      const availableQty = Math.max(0, Number(receiptLine.receivedQty || 0) + Number(receiptLine.damagedQty || 0) - previouslyInvoiced);
+      if (availableQty < 1) return [];
+      return [{
+        receiptItemId: String(receiptLine.id),
+        purchaseOrderItemId: poLine.id,
+        productId: poLine.productId,
+        sku: poLine.sku || receiptLine.sku || '',
+        quantity: String(availableQty),
+        unitPrice: (Number(poLine.unitCostMinor || 0) / 100).toFixed(2),
+      }];
+    });
+    setInvoiceDraftLines(lines);
+  };
+
   const refreshPoRequestId = () => setPoRequestId(window.crypto.randomUUID());
 
   const openPoForm = () => {
@@ -579,11 +625,75 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <h2 className="text-sm font-bold text-gray-900">Supplier Invoice Register</h2>
               <p className="mt-1 text-xs text-gray-500">Production supplier invoices and their purchase-order / goods-receipt matching lines.</p>
             </div>
-            <button type="button" onClick={() => void loadData()} disabled={loading}
-              className="rounded-md border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">
-              {loading ? 'Refreshing…' : 'Refresh Register'}
-            </button>
+            <div className="flex gap-2">
+              <button type="button" onClick={openSupplierInvoiceForm} disabled={loading || !purchaseOrders.some(po => ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(String(po.status).toUpperCase()))}
+                className="rounded-md bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
+                + New Supplier Invoice
+              </button>
+              <button type="button" onClick={() => void loadData()} disabled={loading}
+                className="rounded-md border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                {loading ? 'Refreshing…' : 'Refresh Register'}
+              </button>
+            </div>
           </div>
+          {showInvoiceForm && (
+            <form onSubmit={handleCreateSupplierInvoice} className="space-y-4 rounded-lg border border-indigo-200 bg-white p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-gray-900">Create Production Supplier Invoice Draft</h3>
+                <button type="button" onClick={() => setShowInvoiceForm(false)} disabled={savingInvoice} className="text-xs font-semibold text-gray-500 hover:text-gray-800">Close</button>
+              </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <label className="text-xs font-semibold text-gray-600">Purchase Order
+                  <select required value={invoicePoId} onChange={event => handleInvoicePurchaseOrderChange(event.target.value)} className="mt-1 w-full rounded-md border border-gray-300 bg-white p-2 text-sm">
+                    <option value="">Select approved / received PO</option>
+                    {purchaseOrders.filter(po => ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(String(po.status).toUpperCase())).map(po => (
+                      <option key={po.id} value={po.id}>{po.poNumber} · {po.supplierName} · {po.currency}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-xs font-semibold text-gray-600">Supplier Invoice Number
+                  <input required maxLength={120} value={invoiceNumber} onChange={event => { setInvoiceNumber(event.target.value); setInvoiceRequestId(window.crypto.randomUUID()); }} className="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm" />
+                </label>
+                <label className="text-xs font-semibold text-gray-600">Invoice Date
+                  <input required type="date" value={invoiceDate} onChange={event => { setInvoiceDate(event.target.value); setInvoiceRequestId(window.crypto.randomUUID()); }} className="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm" />
+                </label>
+                <label className="text-xs font-semibold text-gray-600">Due Date
+                  <input type="date" min={invoiceDate} value={invoiceDueDate} onChange={event => { setInvoiceDueDate(event.target.value); setInvoiceRequestId(window.crypto.randomUUID()); }} className="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm" />
+                </label>
+                <label className="text-xs font-semibold text-gray-600">Tax Amount
+                  <input type="number" min="0" step="0.01" value={invoiceTax} onChange={event => { setInvoiceTax(event.target.value); setInvoiceRequestId(window.crypto.randomUUID()); }} className="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm" />
+                </label>
+                <label className="text-xs font-semibold text-gray-600">Currency
+                  <input readOnly value={purchaseOrders.find(po => po.id === invoicePoId)?.currency || ''} className="mt-1 w-full rounded-md border border-gray-200 bg-gray-50 p-2 text-sm" />
+                </label>
+              </div>
+              <label className="block text-xs font-semibold text-gray-600">Notes
+                <textarea rows={2} maxLength={2000} value={invoiceNotes} onChange={event => { setInvoiceNotes(event.target.value); setInvoiceRequestId(window.crypto.randomUUID()); }} className="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm" />
+              </label>
+              <div className="overflow-x-auto rounded-md border border-gray-200">
+                <table className="w-full min-w-[720px] text-left text-xs">
+                  <thead className="bg-slate-50 text-[10px] uppercase text-gray-500"><tr><th className="p-2">SKU</th><th className="p-2">Received GRN Line</th><th className="p-2">Invoice Qty</th><th className="p-2">Unit Price</th><th className="p-2 text-right">Line Total</th></tr></thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {invoiceDraftLines.map((line, index) => (
+                      <tr key={line.receiptItemId}>
+                        <td className="p-2 font-semibold text-gray-800">{line.sku}</td>
+                        <td className="p-2 font-mono text-[10px] text-gray-500">{line.receiptItemId.slice(0, 8)}</td>
+                        <td className="p-2"><input aria-label={`Invoice quantity for ${line.sku}`} type="number" min="1" step="1" value={line.quantity} onChange={event => { setInvoiceDraftLines(rows => rows.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: event.target.value } : row)); setInvoiceRequestId(window.crypto.randomUUID()); }} className="w-24 rounded border border-gray-300 p-1.5" /></td>
+                        <td className="p-2"><input aria-label={`Unit price for ${line.sku}`} type="number" min="0" step="0.01" value={line.unitPrice} onChange={event => { setInvoiceDraftLines(rows => rows.map((row, rowIndex) => rowIndex === index ? { ...row, unitPrice: event.target.value } : row)); setInvoiceRequestId(window.crypto.randomUUID()); }} className="w-28 rounded border border-gray-300 p-1.5" /></td>
+                        <td className="p-2 text-right font-semibold">{formatMoney(Math.round(Number(line.quantity || 0) * Number(line.unitPrice || 0) * 100), purchaseOrders.find(po => po.id === invoicePoId)?.currency || config.baseCurrency)}</td>
+                      </tr>
+                    ))}
+                    {invoiceDraftLines.length === 0 && <tr><td colSpan={5} className="p-5 text-center text-gray-500">No un-invoiced Production goods-receipt lines are available for this purchase order.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3">
+                <span className="text-xs text-gray-600">Draft subtotal: <strong>{formatMoney(invoiceDraftLines.reduce((sum, line) => sum + Math.round(Number(line.quantity || 0) * Number(line.unitPrice || 0) * 100), 0), purchaseOrders.find(po => po.id === invoicePoId)?.currency || config.baseCurrency)}</strong></span>
+                <button type="submit" disabled={savingInvoice || !invoicePoId || invoiceDraftLines.length === 0} className="rounded-md bg-indigo-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{savingInvoice ? 'Saving Draft…' : 'Save Invoice Draft'}</button>
+              </div>
+              <p className="text-[10px] text-gray-500">Saving creates a DRAFT only. It does not approve, post to the ledger or make a supplier payment.</p>
+            </form>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-lg border border-gray-200 bg-white p-4">
               <div className="text-xs text-gray-500">Total Invoices</div>
