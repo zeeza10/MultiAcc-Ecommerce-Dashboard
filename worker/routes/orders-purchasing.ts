@@ -121,7 +121,7 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
   }
 
   if (path === '/suppliers' && request.method === 'GET') {
-    const suppliers = await new SupabasePurchasingRepository(auth.repositoryContext).listSuppliers(url.searchParams.get('accountId') || undefined);
+    const suppliers = await new SupabasePurchasingRepository(auth.repositoryContext).listSuppliers(url.searchParams.get('accountId') || undefined, await resolveDataEnvironment(auth, url));
     return json({ suppliers });
   }
 
