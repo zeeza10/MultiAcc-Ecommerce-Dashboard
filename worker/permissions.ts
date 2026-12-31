@@ -44,6 +44,9 @@ export const permissionByRoute = (method: string, path: string): string | null |
   if (method === 'DELETE' && path === '/catalogue/product-images') return 'products.manage';
   if (method === 'GET' && path === '/products') return 'products.view';
   if (method === 'POST' && path === '/products') return 'products.create';
+  if (method === 'GET' && path === '/inventory/replenishment-policies') return 'inventory.view';
+  if (method === 'PUT' && path === '/inventory/replenishment-policies') return 'inventory.manage';
+  if (method === 'DELETE' && path === '/inventory/replenishment-policies') return 'inventory.manage';
   if (method === 'GET' && path === '/inventory/balances') return 'inventory.view';
   if (method === 'POST' && path === '/inventory/allocations') return 'inventory.manage';
   if (method === 'GET' && path === '/inventory/ledger') return 'inventory.view';
