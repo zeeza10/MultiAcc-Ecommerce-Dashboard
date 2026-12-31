@@ -699,7 +699,6 @@ export default function App() {
               config={config}
               selectedStoreId={selectedStoreId}
               selectedEnvironment={selectedEnvironment}
-              permissions={permissions}
               initialFilter={tabFilterState}
               onOpenNewOrder={() => setShowNewOrderModal(true)}
             />
@@ -736,6 +735,7 @@ export default function App() {
               config={config}
               selectedStoreId={selectedStoreId}
               selectedEnvironment={selectedEnvironment}
+              permissions={permissions}
               initialFilter={tabFilterState}
               initialAction={tabFilterState?.quickAction}
             />
