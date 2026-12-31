@@ -80,14 +80,14 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ currentUser, config 
           </p>
         </div>
 
-        <div className="flex items-center space-x-1.5 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-md font-semibold">
+        <div className="flex max-w-full flex-wrap items-center gap-1.5 self-start rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
           <ShieldCheck className="w-4 h-4 text-emerald-600" />
           <span>7-Year Retention Policy Active (SEC-08)</span>
         </div>
       </div>
 
       <div className="bg-white border border-gray-200 rounded-lg p-3 shadow-2xs flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-xs">
-        <div className="flex-1 max-w-md relative">
+        <div className="relative w-full max-w-md flex-1">
           <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -97,7 +97,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ currentUser, config 
             className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
         </div>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <span className="text-gray-500">{filtered.length.toLocaleString()} matching records (of {logs.length.toLocaleString()} loaded)</span>
           <button type="button" onClick={handleExportCsv} disabled={filtered.length === 0}
             className="inline-flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2 font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50">
@@ -168,7 +168,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ currentUser, config 
 
       {selectedLog && (
         <div className="fixed inset-0 z-60 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full border border-gray-200 p-5 space-y-4 text-xs">
+          <div className="w-full max-w-2xl space-y-4 rounded-xl border border-gray-200 bg-white p-4 text-xs shadow-2xl sm:p-5">
             <div className="flex justify-between items-center border-b border-gray-200 pb-3">
               <h3 className="text-sm font-bold text-gray-900">
                 Audit Snapshot Diff: {selectedLog.entity} ({selectedLog.entityId})
@@ -178,7 +178,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ currentUser, config 
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
               <div>
                 <span className="font-bold text-gray-700 block mb-1">Before Snapshot</span>
                 <pre className="bg-slate-900 text-slate-100 p-3 rounded text-[10px] font-mono max-h-56 overflow-y-auto">
