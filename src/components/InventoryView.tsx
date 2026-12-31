@@ -39,6 +39,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   permissions,
 }) => {
   const canManageAdjustments = permissions.includes('*') || permissions.includes('inventory.adjust');
+  const productionEnvironment = 'PRODUCTION' as const;
   const [activeTab, setActiveTab] = useState<'BALANCES' | 'LEDGER'>('BALANCES');
   const [balances, setBalances] = useState<StockBalance[]>([]);
   const [physicalBalances, setPhysicalBalances] = useState<StockBalance[]>([]);
@@ -55,7 +56,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     return () => {
       inventoryRequestSequence.current += 1;
     };
-  }, [currentUser.id, selectedStoreId, selectedEnvironment]);
+  }, [currentUser.id, selectedStoreId]);
 
   const loadInventoryData = async () => {
     const requestId = ++inventoryRequestSequence.current;
@@ -67,16 +68,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setLedger([]);
     setClients([]);
     try {
-      const physicalBalancesRequest = api.getBalances('ALL', selectedEnvironment);
+      const physicalBalancesRequest = api.getBalances('ALL', productionEnvironment);
       const selectedBalancesRequest = selectedStoreId === 'ALL'
         ? physicalBalancesRequest
-        : api.getBalances(selectedStoreId, selectedEnvironment);
+        : api.getBalances(selectedStoreId, productionEnvironment);
       const [balRes, physicalRes, ledRes, clientRes, productRes] = await Promise.allSettled([
         selectedBalancesRequest,
         physicalBalancesRequest,
-        api.getStockLedger(selectedStoreId, selectedEnvironment),
+        api.getStockLedger(selectedStoreId, productionEnvironment),
         api.get3PLClients(selectedStoreId),
-        api.getProducts(selectedStoreId, selectedEnvironment),
+        api.getProducts(selectedStoreId, productionEnvironment),
       ]);
       if (requestId !== inventoryRequestSequence.current) return;
       const failures: string[] = [];
