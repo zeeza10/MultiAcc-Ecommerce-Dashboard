@@ -17,7 +17,7 @@ async function readAll<T>(load: (from: number, to: number) => PromiseLike<{ data
 
 type Policy = {
   product_id: string; preferred_supplier_id: string | null; reorder_point: number;
-  target_stock_level: number; safety_stock: number; is_active: boolean;
+  target_stock_level: number; safety_stock: number; auto_purchase_order_enabled: boolean; is_active: boolean;
 };
 type Product = { id: string; sku: string; name: string; cost_price_minor: number | string };
 type Mapping = {
@@ -37,7 +37,7 @@ export async function handleReplenishmentSuggestionsRoute(
 
   const db = auth.repositoryContext.supabase;
   const policies = await readAll<Policy>((from, to) => db.from('product_replenishment_policies')
-    .select('product_id,preferred_supplier_id,reorder_point,target_stock_level,safety_stock,is_active')
+    .select('product_id,preferred_supplier_id,reorder_point,target_stock_level,safety_stock,auto_purchase_order_enabled,is_active')
     .eq('organization_id', auth.organizationId).eq('data_environment', environment)
     .eq('is_active', true).range(from, to));
   const selectedPolicies = productId ? policies.filter(row => row.product_id === productId) : policies;
@@ -89,7 +89,7 @@ export async function handleReplenishmentSuggestionsRoute(
       minimumOrderQuantity: moq, suggestedQuantity,
       unitCostMinor: mapping?.last_cost_minor == null ? Number(product.cost_price_minor || 0) : Number(mapping.last_cost_minor),
       currency: mapping?.currency?.trim() || 'GBP',
-      autoPurchaseOrderEnabled: policy.is_active,
+      autoPurchaseOrderEnabled: policy.auto_purchase_order_enabled,
       action: !needsReorder ? 'NO_ACTION' : mapping ? 'READY_FOR_DRAFT_PO' : 'SUPPLIER_MAPPING_REQUIRED',
     }];
   });
