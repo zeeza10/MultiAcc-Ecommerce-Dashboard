@@ -270,7 +270,7 @@ export const api = {
     }),
 
   // Phase 2: Purchasing & Returns
-  getSuppliers: (accountId?: string, environment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION') => { const q = new URLSearchParams(); if (accountId && accountId !== 'ALL') q.set('accountId', accountId); if (environment) q.set('environment', environment); return request<{ suppliers: Supplier[] }>(`/suppliers${q.size ? `?${q.toString()}` : ''}`); },
+  getSuppliers: (accountId?: string, environment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION') => { const q = new URLSearchParams(); if (accountId && accountId !== 'ALL') q.set('accountId', accountId); if (environment) q.set('environment', environment); const query = q.toString(); return request<{ suppliers: Supplier[] }>(`/suppliers${query ? `?${query}` : ''}`); },
   createSupplier: (payload: { name: string; code: string; contactName?: string; email?: string; phone?: string; paymentTermsDays: number; currency: string; leadTimeDays: number }, accountId?: string, environment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION') => {
     const q = new URLSearchParams(); if (accountId && accountId !== 'ALL') q.set('accountId', accountId); if (environment) q.set('environment', environment);
     return request<{ supplier: Supplier }>(`/suppliers${q.toString() ? `?${q.toString()}` : ''}`, { method: 'POST', body: JSON.stringify(payload) });
