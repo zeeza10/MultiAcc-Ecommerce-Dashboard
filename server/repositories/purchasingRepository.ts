@@ -336,4 +336,33 @@ export class SupabasePurchasingRepository {
     return result.supplierInvoice;
   }
 
+  async listProductionSupplierInvoices(): Promise<Array<Record<string, unknown>>> {
+    const { data: invoices, error } = await this.context.supabase
+      .from('supplier_invoices')
+      .select('*')
+      .eq('organization_id', this.context.organizationId)
+      .eq('data_environment', 'PRODUCTION')
+      .order('invoice_date', { ascending: false })
+      .limit(500);
+    if (error) throw error;
+    const rows = (invoices || []) as Array<Record<string, unknown>>;
+    const ids = rows.map(row => String(row.id));
+    const lines: Array<Record<string, unknown>> = [];
+    for (let start = 0; start < ids.length; start += 100) {
+      const { data, error: lineError } = await this.context.supabase
+        .from('supplier_invoice_lines').select('*')
+        .eq('organization_id', this.context.organizationId)
+        .eq('data_environment', 'PRODUCTION')
+        .in('supplier_invoice_id', ids.slice(start, start + 100));
+      if (lineError) throw lineError;
+      lines.push(...((data || []) as Array<Record<string, unknown>>));
+    }
+    const grouped = new Map<string, Array<Record<string, unknown>>>();
+    for (const line of lines) {
+      const id = String(line.supplier_invoice_id || '');
+      grouped.set(id, [...(grouped.get(id) || []), line]);
+    }
+    return rows.map(row => ({ ...row, lines: grouped.get(String(row.id)) || [] }));
+  }
+
 }
