@@ -43,6 +43,16 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const [products, setProducts] = useState<Product[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
   const [supplierInvoices, setSupplierInvoices] = useState<Array<Record<string, any>>>([]);
+  const [showInvoiceForm, setShowInvoiceForm] = useState(false);
+  const [savingInvoice, setSavingInvoice] = useState(false);
+  const [invoicePoId, setInvoicePoId] = useState('');
+  const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
+  const [invoiceDueDate, setInvoiceDueDate] = useState('');
+  const [invoiceTax, setInvoiceTax] = useState('0');
+  const [invoiceNotes, setInvoiceNotes] = useState('');
+  const [invoiceDraftLines, setInvoiceDraftLines] = useState<Array<{ receiptItemId: string; purchaseOrderItemId: string; productId: string; sku: string; quantity: string; unitPrice: string }>>([]);
+  const [invoiceRequestId, setInvoiceRequestId] = useState('');
   const [productionLocations, setProductionLocations] = useState<Array<{ id: string; locationCode: string; warehouseName: string; isActive: boolean }>>([]);
   const [receiptLocationId, setReceiptLocationId] = useState('');
   const [returns, setReturns] = useState<ReturnOrder[]>([]);
@@ -182,6 +192,60 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
       alert(err.message || 'Supplier creation failed');
     } finally {
       setSavingSupplier(false);
+    }
+  };
+
+  const handleCreateSupplierInvoice = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (savingInvoice) return;
+    const po = purchaseOrders.find(item => item.id === invoicePoId);
+    const tax = Number(invoiceTax);
+    const validLines = invoiceDraftLines.length > 0 && invoiceDraftLines.every(line =>
+      Boolean(line.receiptItemId && line.purchaseOrderItemId && line.productId) &&
+      Number.isInteger(Number(line.quantity)) && Number(line.quantity) > 0 &&
+      line.unitPrice.trim() !== '' && Number.isFinite(Number(line.unitPrice)) && Number(line.unitPrice) >= 0
+    );
+    if (!po || !['APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(String(po.status).toUpperCase()) ||
+        !invoiceNumber.trim() || invoiceNumber.trim().length > 120 ||
+        !invoiceDate || (invoiceDueDate && invoiceDueDate < invoiceDate) ||
+        !Number.isFinite(tax) || tax < 0 || !validLines) {
+      alert('Select an eligible Production purchase order and enter a valid invoice number, dates, tax and received invoice lines.');
+      return;
+    }
+    const requestId = invoiceRequestId || window.crypto.randomUUID();
+    setInvoiceRequestId(requestId);
+    setSavingInvoice(true);
+    try {
+      await api.createSupplierInvoice({
+        supplierId: po.supplierId,
+        purchaseOrderId: po.id,
+        invoiceNumber: invoiceNumber.trim(),
+        invoiceDate,
+        dueDate: invoiceDueDate || undefined,
+        currency: po.currency,
+        taxMinor: Math.round(tax * 100),
+        notes: invoiceNotes.trim() || undefined,
+        lines: invoiceDraftLines.map(line => ({
+          purchaseOrderItemId: line.purchaseOrderItemId,
+          goodsReceiptItemId: line.receiptItemId,
+          productId: line.productId,
+          invoicedQty: Number(line.quantity),
+          unitPriceMinor: Math.round(Number(line.unitPrice) * 100),
+        })),
+      }, requestId);
+      setShowInvoiceForm(false);
+      setInvoicePoId('');
+      setInvoiceNumber('');
+      setInvoiceDueDate('');
+      setInvoiceTax('0');
+      setInvoiceNotes('');
+      setInvoiceDraftLines([]);
+      setInvoiceRequestId('');
+      await loadData();
+    } catch (err: any) {
+      alert(err.message || 'Supplier invoice draft creation failed.');
+    } finally {
+      setSavingInvoice(false);
     }
   };
 
