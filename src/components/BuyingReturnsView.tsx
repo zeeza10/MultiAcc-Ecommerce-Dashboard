@@ -727,7 +727,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             </select>
             <span className="self-center whitespace-nowrap text-xs text-gray-500">Showing {filteredSupplierInvoices.length} of {supplierInvoices.length}</span>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-lg border border-gray-200 bg-white p-4">
               <div className="text-xs text-gray-500">Total Invoices</div>
               <div className="mt-1 text-2xl font-bold text-gray-900">{supplierInvoices.length}</div>
@@ -739,6 +739,11 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             <div className="rounded-lg border border-gray-200 bg-white p-4">
               <div className="text-xs text-gray-500">Posted Invoices</div>
               <div className="mt-1 text-2xl font-bold text-emerald-600">{supplierInvoices.filter(invoice => String(invoice.status || '').toUpperCase() === 'POSTED').length}</div>
+            </div>
+            <div className="rounded-lg border border-rose-200 bg-rose-50 p-4">
+              <div className="text-xs text-rose-700">Invoices with Price Variance</div>
+              <div className="mt-1 text-2xl font-bold text-rose-700">{supplierInvoices.filter(invoice => Array.isArray(invoice.lines) && invoice.lines.some((line: any) => Number(line.variance_minor ?? line.varianceMinor ?? 0) !== 0)).length}</div>
+              <div className="mt-1 text-[10px] text-rose-600">Calculated from persisted invoice lines</div>
             </div>
           </div>
           <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
