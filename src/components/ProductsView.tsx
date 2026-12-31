@@ -25,6 +25,7 @@ interface ProductsViewProps {
   config: SystemConfig;
   selectedStoreId: string;
   selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
+  permissions: string[];
   initialFilter?: any;
   initialAction?: string;
 }
@@ -36,9 +37,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   config,
   selectedStoreId,
   selectedEnvironment,
+  permissions,
   initialFilter,
   initialAction,
 }) => {
+  const canManageInventory = permissions.includes('*') || permissions.includes('inventory.manage');
+  const canManagePurchasing = permissions.includes('*') || permissions.includes('purchasing.manage');
   const [products, setProducts] = useState<any[]>([]);
   const [clients, setClients] = useState<Client3PL[]>([]);
   const [loading, setLoading] = useState(true);
@@ -344,7 +348,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 <th className="py-2.5 px-3">Images</th>
                 {!isWarehouseStaff && <th className="py-2.5 px-3">Supplier</th>}
                 {!isWarehouseStaff && <th className="py-2.5 px-3">Client Cost</th>}
-                <th className="py-2.5 px-3">Replenishment</th>
+                {canManageInventory && <th className="py-2.5 px-3">Replenishment</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-gray-700">
@@ -424,7 +428,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER' || isWarehouseStaff} onClick={() => setImageProduct(p)} className="rounded border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 disabled:opacity-40">Manage images</button></td>
                       {!isWarehouseStaff && <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER'} onClick={() => setSupplierProduct(p)} className="rounded border border-emerald-200 px-2 py-1 text-[11px] font-semibold text-emerald-700 disabled:opacity-40">Map supplier</button></td>}
                       {!isWarehouseStaff && <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER'} onClick={() => setCostProduct(p)} className="rounded border border-violet-200 px-2 py-1 text-[11px] font-semibold text-violet-700 disabled:opacity-40">Set client costs</button></td>}
-                      <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER' || isWarehouseStaff} onClick={() => setReplenishmentProduct(p)} className="rounded border border-amber-200 px-2 py-1 text-[11px] font-semibold text-amber-700 disabled:opacity-40">Set policy</button></td>
+                      {canManageInventory && <td className="py-2.5 px-3"><button type="button" onClick={() => setReplenishmentProduct(p)} className="rounded border border-amber-200 px-2 py-1 text-[11px] font-semibold text-amber-700">Set policy</button></td>}
                     </tr>
                   );
                 })
@@ -434,7 +438,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         </div>
       </div>
 
-      {replenishmentProduct && <ReplenishmentPolicyModal product={replenishmentProduct} environment={selectedEnvironment} accountId={selectedStoreId} onClose={() => setReplenishmentProduct(null)} />}\n      {costProduct && <ClientProductCostModal product={costProduct} environment={selectedEnvironment} accountId={selectedStoreId} currency={config.baseCurrency} onClose={() => setCostProduct(null)} />}\n      {supplierProduct && <SupplierProductMappingModal product={supplierProduct} environment={selectedEnvironment} accountId={selectedStoreId} currency={config.baseCurrency} onClose={() => setSupplierProduct(null)} />}\n      {imageProduct && <ProductImageManager product={imageProduct} environment={selectedEnvironment} onClose={() => setImageProduct(null)} />}\n      {sellerPriceProduct && <SellerProductPriceModal product={sellerPriceProduct} accountId={selectedStoreId} environment={selectedEnvironment} currency={config.baseCurrency} onClose={() => setSellerPriceProduct(null)} />}
+      {replenishmentProduct && <ReplenishmentPolicyModal product={replenishmentProduct} environment="PRODUCTION" accountId="ALL" canManageInventory={canManageInventory} canManagePurchasing={canManagePurchasing} onClose={() => setReplenishmentProduct(null)} />}\n      {costProduct && <ClientProductCostModal product={costProduct} environment={selectedEnvironment} accountId={selectedStoreId} currency={config.baseCurrency} onClose={() => setCostProduct(null)} />}\n      {supplierProduct && <SupplierProductMappingModal product={supplierProduct} environment={selectedEnvironment} accountId={selectedStoreId} currency={config.baseCurrency} onClose={() => setSupplierProduct(null)} />}\n      {imageProduct && <ProductImageManager product={imageProduct} environment={selectedEnvironment} onClose={() => setImageProduct(null)} />}\n      {sellerPriceProduct && <SellerProductPriceModal product={sellerPriceProduct} accountId={selectedStoreId} environment={selectedEnvironment} currency={config.baseCurrency} onClose={() => setSellerPriceProduct(null)} />}
 
       {/* Add Product Modal */}
       {showAddModal && (
