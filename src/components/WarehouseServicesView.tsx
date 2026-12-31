@@ -29,10 +29,11 @@ import { api } from '../services/api';
 interface WarehouseServicesViewProps {
   currentUser: User;
   selectedStoreId: string;
+  permissions: string[];
 }
 
-export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ currentUser, selectedStoreId }) => {
-  const canManageFulfilment = currentUser.role !== 'CLIENT_USER' && currentUser.role !== 'VIEWER';
+export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ currentUser, selectedStoreId, permissions }) => {
+  const canManageFulfilment = permissions.includes('*') || permissions.includes('fulfilment.manage');
   const [activeTab, setActiveTab] = useState<'storage' | 'packaging' | 'shipping' | 'billing'>('storage');
   const [summary, setSummary] = useState<any>(null);
   const [packagingJobs, setPackagingJobs] = useState<WarehousePackagingJob[]>([]);
