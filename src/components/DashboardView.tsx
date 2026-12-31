@@ -9,6 +9,7 @@ interface DashboardViewProps {
   config: SystemConfig;
   selectedStoreId: string;
   selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
+  permissions: string[];
   marketplaceAccounts: Array<{ id: string; name: string; marketplace?: string; environment?: string; isDemo?: boolean }>;
   onStoreChange: (storeId: string) => void;
   onNavigate: (tab: any, filterState?: any) => void;
@@ -18,7 +19,10 @@ interface DashboardViewProps {
 const count = (value: unknown) => value == null ? '—' : new Intl.NumberFormat('en-GB').format(Number(value) || 0);
 
 export const DashboardView: React.FC<DashboardViewProps> = (props) => {
-  const { currentUser, config, selectedStoreId, selectedEnvironment, marketplaceAccounts, onStoreChange, onNavigate, onOpenNewAdjustment, onOpenNewOrder } = props;
+  const { currentUser, config, selectedStoreId, marketplaceAccounts, permissions, onStoreChange, onNavigate, onOpenNewAdjustment, onOpenNewOrder } = props;
+  const canCreateOrders = permissions.includes('*') || permissions.includes('orders.create');
+  const canAdjustInventory = permissions.includes('*') || permissions.includes('inventory.adjust');
+  const productionEnvironment = 'PRODUCTION' as const;
   const [period, setPeriod] = useState('30D');
   const [dateMode, setDateMode] = useState<'PRESET' | 'CUSTOM'>('PRESET');
   const toDateInput = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
@@ -45,9 +49,9 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     setKpis(null);
     setCharts(null);
     const results = await Promise.allSettled([
-      api.getOrderKPIs(dateMode === 'CUSTOM' ? 'CUSTOM' : period, selectedStoreId, selectedEnvironment, appliedDateRange || undefined),
-      api.getKPIs(period, selectedStoreId, selectedEnvironment),
-      api.getCharts(selectedStoreId, selectedEnvironment, appliedDateRange || undefined),
+      api.getOrderKPIs(dateMode === 'CUSTOM' ? 'CUSTOM' : period, selectedStoreId, productionEnvironment, appliedDateRange || undefined),
+      api.getKPIs(period, selectedStoreId, productionEnvironment),
+      api.getCharts(selectedStoreId, productionEnvironment, appliedDateRange || undefined),
     ]);
     if (requestId !== requestSequence.current) return;
     const errors: string[] = [];
@@ -68,9 +72,9 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     setKpis(null);
     setCharts(null);
     Promise.allSettled([
-      api.getOrderKPIs(dateMode === 'CUSTOM' ? 'CUSTOM' : period, selectedStoreId, selectedEnvironment, appliedDateRange || undefined),
-      api.getKPIs(period, selectedStoreId, selectedEnvironment),
-      api.getCharts(selectedStoreId, selectedEnvironment, appliedDateRange || undefined),
+      api.getOrderKPIs(dateMode === 'CUSTOM' ? 'CUSTOM' : period, selectedStoreId, productionEnvironment, appliedDateRange || undefined),
+      api.getKPIs(period, selectedStoreId, productionEnvironment),
+      api.getCharts(selectedStoreId, productionEnvironment, appliedDateRange || undefined),
     ]).then(results => {
       if (!active || requestId !== requestSequence.current) return;
       const errors: string[] = [];
@@ -93,7 +97,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
       active = false;
       requestSequence.current += 1;
     };
-  }, [period, dateMode, appliedDateRange, selectedStoreId, selectedEnvironment, currentUser.id]);
+  }, [period, dateMode, appliedDateRange, selectedStoreId, currentUser.id]);
 
   const applyCustomDateRange = () => {
     if (!customStartDate || !customEndDate || customEndDate < customStartDate) {
@@ -169,7 +173,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     {dateError && <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{dateError}</div>}
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"><span>{error}</span><button type="button" onClick={() => void load()} className="font-semibold underline">Retry</button></div>}
 
-    <DashboardOperationsPanels selectedStoreId={selectedStoreId} selectedEnvironment={selectedEnvironment} orderKpis={orderKpis} kpis={kpis} charts={charts} onNavigate={onNavigate} />
+    <DashboardOperationsPanels selectedStoreId={selectedStoreId} selectedEnvironment={productionEnvironment} orderKpis={orderKpis} kpis={kpis} charts={charts} onNavigate={onNavigate} />
 
     <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
@@ -180,7 +184,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
           <div className="rounded-md border border-slate-200 p-3"><div className="text-[11px] text-slate-500">Orders marked Shipped</div><div className="mt-1 text-xl font-bold text-emerald-700">{charts?.statusCounts ? count(dispatched) : '—'}</div></div>
           <div className="rounded-md border border-slate-200 p-3"><div className="text-[11px] text-slate-500">Recorded sales revenue</div><div className="mt-1 text-xl font-bold text-slate-900">{money(orderKpis?.revenueMinor, orderCurrency)}</div></div>
         </div><p className="text-[11px] leading-5 text-slate-500">Open-order count is the existing canonical status pipeline, not a payment-ready / dispatch-deadline calculation. Dispatch deadlines and carrier tracking remain in Orders / Shipping where source data is available.</p>
-        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => onNavigate('orders', { status: 'PENDING_GROUP' })} className="rounded-md bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">Generate View</button><button type="button" onClick={() => exportSummary('orders')} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-3.5 w-3.5" /> Export Summary CSV</button><button type="button" onClick={onOpenNewOrder} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Create Order</button></div></div>
+        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => onNavigate('orders', { status: 'PENDING_GROUP' })} className="rounded-md bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">Generate View</button><button type="button" onClick={() => exportSummary('orders')} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-3.5 w-3.5" /> Export Summary CSV</button>{canCreateOrders && <button type="button" onClick={onOpenNewOrder} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Create Order</button>}</div></div>
       </div>
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-800 px-4 py-3 text-white"><div><h2 className="text-sm font-bold">Inventory & Low Stock</h2><p className="mt-0.5 text-[10px] text-slate-300">Current inventory · not date-filtered</p></div><button type="button" onClick={() => onNavigate('inventory')} className="inline-flex items-center gap-1 rounded border border-slate-500 px-2.5 py-1.5 text-[11px] font-semibold hover:bg-slate-700">Open Inventory <ArrowRight className="h-3 w-3" /></button></div>
@@ -190,7 +194,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
           <div className="rounded-md border border-slate-200 p-3"><div className="text-[11px] text-slate-500">Low-stock products</div><div className="mt-1 text-xl font-bold text-rose-700">{count(kpis?.lowStockItems)}</div></div>
           <div className="rounded-md border border-slate-200 p-3"><div className="text-[11px] text-slate-500">Reserved units</div><div className="mt-1 text-xl font-bold text-indigo-700">{count(stock?.reserved)}</div></div>
         </div><div className="rounded-md bg-slate-50 p-3 text-[11px] leading-5 text-slate-600"><div className="mb-1 flex items-center gap-1.5 font-semibold text-slate-800"><Package className="h-3.5 w-3.5" /> Data definitions</div>Low-stock count uses each product's configured reorder threshold. Inventory value uses the existing weighted-average-cost calculation. COGS and connected-store count are not exposed by the current dashboard API and are not estimated.</div>
-        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => onNavigate('inventory')} className="rounded-md bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">Generate View</button><button type="button" onClick={() => exportSummary('inventory')} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-3.5 w-3.5" /> Export Summary CSV</button><button type="button" onClick={onOpenNewAdjustment} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Stock Adjustment</button></div></div>
+        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => onNavigate('inventory')} className="rounded-md bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">Generate View</button><button type="button" onClick={() => exportSummary('inventory')} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-3.5 w-3.5" /> Export Summary CSV</button>{canAdjustInventory && <button type="button" onClick={onOpenNewAdjustment} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Stock Adjustment</button>}</div></div>
       </div>
     </section>
 

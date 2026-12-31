@@ -25,7 +25,6 @@ interface InventoryViewProps {
   currentUser: User;
   config: SystemConfig;
   selectedStoreId: string;
-  selectedEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION';
   onOpenNewAdjustment: () => void;
   permissions: string[];
 }
@@ -34,11 +33,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   currentUser,
   config,
   selectedStoreId,
-  selectedEnvironment,
   onOpenNewAdjustment,
   permissions,
 }) => {
   const canManageAdjustments = permissions.includes('*') || permissions.includes('inventory.adjust');
+  const productionEnvironment = 'PRODUCTION' as const;
   const [activeTab, setActiveTab] = useState<'BALANCES' | 'LEDGER'>('BALANCES');
   const [balances, setBalances] = useState<StockBalance[]>([]);
   const [physicalBalances, setPhysicalBalances] = useState<StockBalance[]>([]);
@@ -55,7 +54,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     return () => {
       inventoryRequestSequence.current += 1;
     };
-  }, [currentUser.id, selectedStoreId, selectedEnvironment]);
+  }, [currentUser.id, selectedStoreId]);
 
   const loadInventoryData = async () => {
     const requestId = ++inventoryRequestSequence.current;
@@ -67,16 +66,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setLedger([]);
     setClients([]);
     try {
-      const physicalBalancesRequest = api.getBalances('ALL', selectedEnvironment);
+      const physicalBalancesRequest = api.getBalances('ALL', productionEnvironment);
       const selectedBalancesRequest = selectedStoreId === 'ALL'
         ? physicalBalancesRequest
-        : api.getBalances(selectedStoreId, selectedEnvironment);
+        : api.getBalances(selectedStoreId, productionEnvironment);
       const [balRes, physicalRes, ledRes, clientRes, productRes] = await Promise.allSettled([
         selectedBalancesRequest,
         physicalBalancesRequest,
-        api.getStockLedger(selectedStoreId, selectedEnvironment),
+        api.getStockLedger(selectedStoreId, productionEnvironment),
         api.get3PLClients(selectedStoreId),
-        api.getProducts(selectedStoreId, selectedEnvironment),
+        api.getProducts(selectedStoreId, productionEnvironment),
       ]);
       if (requestId !== inventoryRequestSequence.current) return;
       const failures: string[] = [];
@@ -186,7 +185,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <EbayStockSourcePanel selectedStoreId={selectedStoreId} selectedEnvironment={selectedEnvironment} localRecords={products} stockRecords={physicalBalances} allocationRecords={balances} mode="INVENTORY" onAllocationSaved={loadInventoryData} />
+      <EbayStockSourcePanel selectedStoreId={selectedStoreId} selectedEnvironment={productionEnvironment} localRecords={products} stockRecords={physicalBalances} allocationRecords={balances} mode="INVENTORY" onAllocationSaved={loadInventoryData} />
 
       {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"><span>{loadError}</span><button type="button" onClick={() => void loadInventoryData()} className="shrink-0 rounded-md border border-rose-300 bg-white px-3 py-1.5 font-semibold">Retry</button></div>}
       {!loading && !loadError && products.length === 0 && balances.length === 0 && ledger.length === 0 && (

@@ -29,10 +29,11 @@ import { api } from '../services/api';
 interface WarehouseServicesViewProps {
   currentUser: User;
   selectedStoreId: string;
+  permissions: string[];
 }
 
-export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ currentUser, selectedStoreId }) => {
-  const canManageFulfilment = currentUser.role !== 'CLIENT_USER' && currentUser.role !== 'VIEWER';
+export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ currentUser, selectedStoreId, permissions }) => {
+  const canManageFulfilment = permissions.includes('*') || permissions.includes('fulfilment.manage');
   const [activeTab, setActiveTab] = useState<'storage' | 'packaging' | 'shipping' | 'billing'>('storage');
   const [summary, setSummary] = useState<any>(null);
   const [packagingJobs, setPackagingJobs] = useState<WarehousePackagingJob[]>([]);
@@ -163,6 +164,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
 
   const handleCreatePackagingJob = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageFulfilment) return;
     const client = clients.find((c) => c.id === pkgClientId);
     try {
       const materialCost = Number.parseFloat(pkgMaterialCost);
@@ -190,6 +192,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
 
   const handleCreateShippingJob = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageFulfilment) return;
     const client = clients.find((c) => c.id === shpClientId);
     try {
       const weight = Number.parseFloat(shpWeight);
