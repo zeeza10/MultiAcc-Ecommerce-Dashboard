@@ -227,7 +227,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   };
 
   const isWarehouseStaff = currentUser.role === 'WAREHOUSE_STAFF';
-  const productTableColumnCount = 14 + (isWarehouseStaff ? 0 : 3 + (canManageProducts ? 1 : 0) + (canManagePurchasing ? 1 : 0) + (canManageFulfilment ? 1 : 0)) + (canManageInventory ? 1 : 0);
+  const productTableColumnCount = 13 + (canManageProducts ? 1 : 0) + (isWarehouseStaff ? 0 : 3 + (canManageProducts ? 1 : 0) + (canManagePurchasing ? 1 : 0) + (canManageFulfilment ? 1 : 0)) + (canManageInventory ? 1 : 0);
 
   const filteredProducts = products.filter((p) => {
     if (filterLowStockOnly && p.stockAvailable > p.lowStockThreshold) return false;
