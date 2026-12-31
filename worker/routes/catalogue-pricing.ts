@@ -1,15 +1,17 @@
 import type { AuthContext } from '../types';
 import { json } from '../http';
 
-const environments = new Set(['DEMO','SANDBOX','PRODUCTION']);
 export async function handleCataloguePricingRoute(path: string, request: Request, url: URL, auth: AuthContext): Promise<Response | null> {
   if (path !== '/catalogue/seller-prices') return null;
   const db = auth.repositoryContext.supabase;
   if (request.method === 'GET') {
     const accountId = url.searchParams.get('accountId');
     const productId = url.searchParams.get('productId');
-    const environment = url.searchParams.get('environment') || 'PRODUCTION';
-    if (!accountId || !productId || !environments.has(environment)) return json({ error: 'accountId, productId and a valid environment are required.' }, 400);
+    const environment = 'PRODUCTION' as const;
+    if (!accountId || !productId ) return json({ error: 'accountId, productId and a valid environment are required.' }, 400);
+    const { data: account, error: accountError } = await db.from('marketplace_accounts').select('id,environment,is_demo').eq('id', accountId).eq('organization_id', auth.organizationId).maybeSingle();
+    if (accountError) throw accountError;
+    if (!account || account.is_demo || account.environment !== 'PRODUCTION') return json({ error: 'Seller account must be a Production account.' }, 409);
     const { data, error } = await db.from('marketplace_product_prices')
       .select('id,marketplace_account_id,product_id,data_environment,selling_price_minor,currency,vat_rate_percent,valid_from,valid_until,is_active,note')
       .eq('organization_id', auth.organizationId).eq('marketplace_account_id', accountId)
@@ -21,11 +23,14 @@ export async function handleCataloguePricingRoute(path: string, request: Request
     const body = await request.json() as Record<string, unknown>;
     const accountId = String(body.accountId || '');
     const productId = String(body.productId || '');
-    const environment = String(body.environment || 'PRODUCTION');
+    const environment = 'PRODUCTION' as const;
     const price = Number(body.sellingPriceMinor);
     const currency = String(body.currency || 'GBP').toUpperCase();
     const vat = body.vatRatePercent == null ? null : Number(body.vatRatePercent);
-    if (!accountId || !productId || !environments.has(environment)) return json({ error: 'A valid accountId, productId and environment are required.' }, 400);
+    if (!accountId || !productId  ) return json({ error: 'A valid accountId, productId and environment are required.' }, 400);
+    const { data: account, error: accountError } = await db.from('marketplace_accounts').select('id,environment,is_demo').eq('id', accountId).eq('organization_id', auth.organizationId).maybeSingle();
+    if (accountError) throw accountError;
+    if (!account || account.is_demo || account.environment !== 'PRODUCTION') return json({ error: 'Seller account must be a Production account.' }, 409);
     if (!Number.isSafeInteger(price) || price < 0) return json({ error: 'sellingPriceMinor must be a non-negative integer.' }, 400);
     if (!/^[A-Z]{3}$/.test(currency)) return json({ error: 'currency must be a three-letter ISO currency code.' }, 400);
     if (vat !== null && (!Number.isFinite(vat) || vat < 0 || vat > 100)) return json({ error: 'vatRatePercent must be between 0 and 100.' }, 400);
