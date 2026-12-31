@@ -159,7 +159,7 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
       return json({ purchaseOrder });
     }
     const body = await request.json() as Record<string, unknown>;
-    if (!Array.isArray(body.items) || typeof body.idempotencyKey !== 'string' || !body.idempotencyKey.trim()) {
+    if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 100 || typeof body.idempotencyKey !== 'string' || body.idempotencyKey.trim().length < 16 || body.idempotencyKey.trim().length > 128) {
       return json({ error: 'Receipt items and an idempotency key are required.' }, 400);
     }
     const result = await repository.receivePurchaseOrder(
