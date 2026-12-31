@@ -1,16 +1,17 @@
 import type {AuthContext} from '../types'; import {json} from '../http';
 export async function handleSupplierProductMappingRoute(path:string,request:Request,url:URL,auth:AuthContext):Promise<Response|null>{
  if(path!=='/purchasing/supplier-products')return null;const db=auth.repositoryContext.supabase;
+ const environment='PRODUCTION' as const;
  if(request.method==='GET'){
   const productId=url.searchParams.get('productId'),supplierId=url.searchParams.get('supplierId');
-  if(false)return json({error:'Valid environment is required.'},400);
+  
   let q=db.from('supplier_product_mappings').select('id,supplier_id,product_id,data_environment,supplier_sku,supplier_product_name,last_cost_minor,currency,minimum_order_quantity,lead_time_days,is_preferred,is_active,note').eq('organization_id',auth.organizationId).eq('data_environment',environment);
   if(productId)q=q.eq('product_id',productId);if(supplierId)q=q.eq('supplier_id',supplierId);
   const {data,error}=await q.order('is_preferred',{ascending:false});if(error)throw error;return json({mappings:data||[]});
  }
  if(request.method==='PUT'){
-  const b=await request.json() as Record<string,unknown>,supplierId=String(b.supplierId||''),productId=String(b.productId||''),environment=String(b.environment),moq=Number(b.minimumOrderQuantity??1),lead=Number(b.leadTimeDays??0),cost=b.lastCostMinor==null?null:Number(b.lastCostMinor),currency=String(b.currency||'GBP').toUpperCase();
-  if(!supplierId||!productId||!envs.has(environment)||!/^[A-Z]{3}$/.test(currency))return json({error:'Valid supplier, product, environment and currency are required.'},400);
+  const b=await request.json() as Record<string,unknown>,supplierId=String(b.supplierId||''),productId=String(b.productId||''),environment='PRODUCTION',moq=Number(b.minimumOrderQuantity??1),lead=Number(b.leadTimeDays??0),cost=b.lastCostMinor==null?null:Number(b.lastCostMinor),currency=String(b.currency||'GBP').toUpperCase();
+  if(!supplierId||!productId||false||!/^[A-Z]{3}$/.test(currency))return json({error:'Valid supplier, product, environment and currency are required.'},400);
   if(!Number.isSafeInteger(moq)||moq<1||!Number.isSafeInteger(lead)||lead<0||(cost!==null&&(!Number.isSafeInteger(cost)||cost<0)))return json({error:'MOQ, lead time and last cost are invalid.'},400);
   const [supplierResult,productResult]=await Promise.all([
    db.from('suppliers').select('id,data_environment,is_active').eq('id',supplierId).eq('organization_id',auth.organizationId).maybeSingle(),
