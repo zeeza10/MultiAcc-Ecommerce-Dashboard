@@ -747,7 +747,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             </div>
             <div className="rounded-lg border border-orange-200 bg-orange-50 p-4">
               <div className="text-xs text-orange-700">Gross Price Variance</div>
-              <div className="mt-1 text-2xl font-bold text-orange-700">{formatMoney(supplierInvoices.reduce((total, invoice) => total + (Array.isArray(invoice.lines) ? invoice.lines.reduce((lineTotal: number, line: any) => lineTotal + Math.abs(Number(line.variance_minor ?? line.varianceMinor ?? 0)), 0) : 0), 0), String(supplierInvoices[0]?.currency || config.baseCurrency).trim())}</div>
+              <div className="mt-1 text-2xl font-bold text-orange-700">{new Set(supplierInvoices.map(invoice => String(invoice.currency || config.baseCurrency).trim())).size > 1 ? 'Mixed currencies' : formatMoney(supplierInvoices.reduce((total, invoice) => total + (Array.isArray(invoice.lines) ? invoice.lines.reduce((lineTotal: number, line: any) => lineTotal + Math.abs(Number(line.variance_minor ?? line.varianceMinor ?? 0)), 0) : 0), 0), String(supplierInvoices[0]?.currency || config.baseCurrency).trim())}</div>
               <div className="mt-1 text-[10px] text-orange-600">Absolute total across persisted invoice lines</div>
             </div>
           </div>
