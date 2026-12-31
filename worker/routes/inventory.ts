@@ -135,6 +135,8 @@ export async function handleInventoryRoute(path: string, request: Request, url: 
       dimensions: body.dimensions as any,
       weightKg: body.weightKg == null ? undefined : Number(body.weightKg),
       costPriceMinor: Number(body.costPriceMinor || 0),
+      packagingCostMinor: Number(body.packagingCostMinor || 0),
+      additionalCostMinor: Number(body.additionalCostMinor || 0),
       sellingPriceMinor: Number(body.sellingPriceMinor || 0),
       vatRatePercent: Number(body.vatRatePercent ?? 0),
       primaryImageUrl: typeof body.primaryImageUrl === 'string' ? body.primaryImageUrl : undefined,
