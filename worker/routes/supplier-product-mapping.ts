@@ -11,7 +11,7 @@ export async function handleSupplierProductMappingRoute(path:string,request:Requ
  }
  if(request.method==='PUT'){
   const b=await request.json() as Record<string,unknown>,supplierId=String(b.supplierId||''),productId=String(b.productId||''),environment='PRODUCTION',moq=Number(b.minimumOrderQuantity??1),lead=Number(b.leadTimeDays??0),cost=b.lastCostMinor==null?null:Number(b.lastCostMinor),currency=String(b.currency||'GBP').toUpperCase();
-  if(!supplierId||!productId||false||!/^[A-Z]{3}$/.test(currency))return json({error:'Valid supplier, product, environment and currency are required.'},400);
+  if(!supplierId||!productId||!/^[A-Z]{3}$/.test(currency))return json({error:'Valid supplier, product, environment and currency are required.'},400);
   if(!Number.isSafeInteger(moq)||moq<1||!Number.isSafeInteger(lead)||lead<0||(cost!==null&&(!Number.isSafeInteger(cost)||cost<0)))return json({error:'MOQ, lead time and last cost are invalid.'},400);
   const [supplierResult,productResult]=await Promise.all([
    db.from('suppliers').select('id,data_environment,is_active').eq('id',supplierId).eq('organization_id',auth.organizationId).maybeSingle(),
