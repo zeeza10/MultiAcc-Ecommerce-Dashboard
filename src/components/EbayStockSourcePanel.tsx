@@ -188,6 +188,7 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
 
   const saveMapping = async (row: ListingRow) => {
     const key = rowKey(row);
+    const operationScope = `${selectedStoreId}:${selectedEnvironment}`;
     const productId = selectedProducts[key] || localSkuByKey.get(row.sku.toLowerCase()) || '';
     if (!productId) {
       setError('Please select an internal Product/SKU before saving this mapping.');
@@ -204,6 +205,7 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
         externalListingId: row.itemId,
         listingTitle: row.title,
       });
+      if (operationScope !== activeScope.current) return;
       const product = products.find(item => item.id === productId);
       setMappings(current => [...current, {
         id: `local:${key}`, marketplaceAccountId: row.accountId, productId,
@@ -212,14 +214,15 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
       }]);
       setNotice(`External SKU ${row.sku} is now mapped to ${product?.sku || 'the selected product'}.`);
     } catch (err: any) {
-      setError(err?.message || 'The SKU mapping could not be saved.');
+      if (operationScope === activeScope.current) setError(err?.message || 'The SKU mapping could not be saved.');
     } finally {
-      setSavingKey('');
+      if (operationScope === activeScope.current) setSavingKey('');
     }
   };
 
   const saveAllocation = async (row: ListingRow, mapping: SkuMapping) => {
     const key = rowKey(row);
+    const operationScope = `${selectedStoreId}:${selectedEnvironment}`;
     const current = allocationRecords.find(record => String(record.productId || record.id || '') === mapping.productId);
     const values = allocationInputs[key] || {
       allocated: String(current?.onHand ?? 0),
@@ -242,6 +245,7 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
         allocatedQuantity,
         reservedQuantity,
       });
+      if (operationScope !== activeScope.current) return;
       setAllocationInputs(currentInputs => ({
         ...currentInputs,
         [key]: { allocated: String(allocatedQuantity), reserved: String(reservedQuantity) },
@@ -249,9 +253,9 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
       setNotice(`Store allocation saved for ${row.sku}. Physical warehouse stock was not changed.`);
       void onAllocationSaved?.();
     } catch (err: any) {
-      setError(err?.message || 'Store allocation could not be saved. Check available physical stock and permissions.');
+      if (operationScope === activeScope.current) setError(err?.message || 'Store allocation could not be saved. Check available physical stock and permissions.');
     } finally {
-      setSavingAllocationKey('');
+      if (operationScope === activeScope.current) setSavingAllocationKey('');
     }
   };
 
