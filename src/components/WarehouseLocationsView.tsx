@@ -7,6 +7,7 @@ interface WarehouseLocationsViewProps {
   currentUser: User;
   config: SystemConfig;
   selectedStoreId: string;
+  permissions: string[];
   defaultTab?: 'WAREHOUSES' | 'LOCATIONS';
 }
 
@@ -25,8 +26,10 @@ type LocationRow = {
 export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
   currentUser,
   selectedStoreId,
+  permissions,
   defaultTab = 'WAREHOUSES',
 }) => {
+  const canManageInventory = permissions.includes('*') || permissions.includes('inventory.manage');
   const [activeSubTab, setActiveSubTab] = useState<'WAREHOUSES' | 'LOCATIONS'>(defaultTab);
   const [warehouses, setWarehouses] = useState<WarehouseRow[]>([]);
   const [locations, setLocations] = useState<LocationRow[]>([]);
@@ -93,6 +96,7 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
 
   const handleCreateWarehouse = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!canManageInventory) return;
     setSaving(true);
     setError('');
     try {
@@ -109,6 +113,7 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
 
   const handleCreateLocation = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!canManageInventory) return;
     setSaving(true);
     setError('');
     try {
@@ -146,12 +151,12 @@ export const WarehouseLocationsView: React.FC<WarehouseLocationsViewProps> = ({
           <button onClick={() => void loadData()} disabled={loading} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-gray-300 bg-white text-xs font-semibold text-gray-700 disabled:opacity-50">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
-          <button onClick={() => { setShowWarehouseForm(true); setShowLocationForm(false); }} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
+          {canManageInventory && <button onClick={() => { setShowWarehouseForm(true); setShowLocationForm(false); }} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
             <Plus className="w-3.5 h-3.5" /> Add Warehouse
-          </button>
-          <button onClick={() => { setShowLocationForm(true); setShowWarehouseForm(false); }} disabled={warehouses.length === 0} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold hover:bg-slate-900 disabled:opacity-40">
+          </button>}
+          {canManageInventory && <button onClick={() => { setShowLocationForm(true); setShowWarehouseForm(false); }} disabled={warehouses.length === 0} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold hover:bg-slate-900 disabled:opacity-40">
             <MapPin className="w-3.5 h-3.5" /> Add Location
-          </button>
+          </button>}
         </div>
       </div>
 
