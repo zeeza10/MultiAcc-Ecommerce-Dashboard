@@ -58,8 +58,8 @@ async function readAll<T>(load: (from: number, to: number) => PromiseLike<{ data
 export class SupabasePurchasingRepository {
   constructor(private readonly context: RepositoryContext) {}
 
-  async listSuppliers(accountId?: string): Promise<Supplier[]> {
-    const dataEnvironment = await getDataEnvironment(this.context, accountId);
+  async listSuppliers(accountId?: string, requestedEnvironment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION'): Promise<Supplier[]> {
+    const dataEnvironment = requestedEnvironment || await getDataEnvironment(this.context, accountId);
     const rows = await readAll<SupplierRow>((from, to) => {
       let query = this.context.supabase
         .from('suppliers')
