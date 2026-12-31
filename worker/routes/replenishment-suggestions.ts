@@ -61,7 +61,7 @@ export async function handleReplenishmentSuggestionsRoute(
       .eq('data_environment', environment).in('product_id', productIds).range(from, to)),
     readAll<PurchaseOrder>((from, to) => db.from('purchase_orders').select('id')
       .eq('organization_id', auth.organizationId).eq('data_environment', environment)
-      .in('status', ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED']).range(from, to)),
+      .in('status', ['DRAFT', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED']).range(from, to)),
   ]);
   const productById = new Map(products.map(row => [row.id, row]));
   const openPoIds = openOrders.map(row => row.id);
@@ -109,10 +109,10 @@ export async function handleReplenishmentSuggestionsRoute(
     }];
   });
   if (request.method === 'POST') {
-    const eligible = suggestions.filter(row => requestedProductIds.includes(row.productId) && row.needsReorder && row.supplierMapped && row.suggestedQuantity > 0);
+    const eligible = suggestions.filter(row => requestedProductIds.includes(row.productId) && row.needsReorder && row.supplierMapped && row.supplierId !== null && row.suggestedQuantity > 0);
     const missing = requestedProductIds.filter(id => !eligible.some(row => row.productId === id));
     if (missing.length) return json({ error: 'Every selected product must need replenishment and have an active Production supplier mapping.', excludedProductIds: missing }, 409);
-    const supplierIds = [...new Set(eligible.map(row => row.supplierId))];
+    const supplierIds = [...new Set(eligible.map(row => row.supplierId).filter((id): id is string => typeof id === 'string'))];
     const { data: supplierRows, error: supplierError } = await db.from('suppliers')
       .select('id,currency,is_active').eq('organization_id', auth.organizationId)
       .eq('data_environment', 'PRODUCTION').in('id', supplierIds);
