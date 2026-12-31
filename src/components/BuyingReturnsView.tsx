@@ -727,7 +727,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
             </select>
             <span className="self-center whitespace-nowrap text-xs text-gray-500">Showing {filteredSupplierInvoices.length} of {supplierInvoices.length}</span>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <div className="rounded-lg border border-gray-200 bg-white p-4">
               <div className="text-xs text-gray-500">Total Invoices</div>
               <div className="mt-1 text-2xl font-bold text-gray-900">{supplierInvoices.length}</div>
@@ -744,6 +744,11 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <div className="text-xs text-rose-700">Invoices with Price Variance</div>
               <div className="mt-1 text-2xl font-bold text-rose-700">{supplierInvoices.filter(invoice => Array.isArray(invoice.lines) && invoice.lines.some((line: any) => Number(line.variance_minor ?? line.varianceMinor ?? 0) !== 0)).length}</div>
               <div className="mt-1 text-[10px] text-rose-600">Calculated from persisted invoice lines</div>
+            </div>
+            <div className="rounded-lg border border-orange-200 bg-orange-50 p-4">
+              <div className="text-xs text-orange-700">Gross Price Variance</div>
+              <div className="mt-1 text-2xl font-bold text-orange-700">{new Set(supplierInvoices.map(invoice => String(invoice.currency || config.baseCurrency).trim())).size > 1 ? 'Mixed currencies' : formatMoney(supplierInvoices.reduce((total, invoice) => total + (Array.isArray(invoice.lines) ? invoice.lines.reduce((lineTotal: number, line: any) => lineTotal + Math.abs(Number(line.variance_minor ?? line.varianceMinor ?? 0)), 0) : 0), 0), String(supplierInvoices[0]?.currency || config.baseCurrency).trim())}</div>
+              <div className="mt-1 text-[10px] text-orange-600">Absolute total across persisted invoice lines</div>
             </div>
           </div>
           <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
