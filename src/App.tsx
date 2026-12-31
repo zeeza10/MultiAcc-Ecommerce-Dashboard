@@ -763,7 +763,7 @@ export default function App() {
           {/* Phase 2 Modules */}
           {(activeTab === 'suppliers' || activeTab === 'purchase-orders' || activeTab === 'supplier-invoices' || activeTab === 'returns' || activeTab === 'customers') && (
             <BuyingReturnsView
-              key={`buying-returns:${selectedStoreId}`}
+              key={`buying-returns:${selectedStoreId}:${activeTab}`}
               currentUser={currentUser}
               config={config}
               selectedStoreId={selectedStoreId}
