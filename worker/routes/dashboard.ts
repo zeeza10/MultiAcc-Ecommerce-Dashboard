@@ -45,9 +45,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     const dateRange = getDashboardDateRange(url, period);
     if (!dateRange) return json({ error: 'Select a valid start and end date. The end date must not be earlier than the start date.' }, 400);
     const accountId = url.searchParams.get('accountId');
-    const requestedEnvironment = url.searchParams.get('environment') || 'PRODUCTION';
-    if (!['DEMO', 'SANDBOX', 'PRODUCTION'].includes(requestedEnvironment)) return json({ error: 'Invalid data environment.' }, 400);
-    const dataEnvironment = requestedEnvironment as 'DEMO' | 'SANDBOX' | 'PRODUCTION';
+    const dataEnvironment = 'PRODUCTION' as const;
 
     if (accountId && accountId !== 'ALL') {
       const { data: selectedAccount, error } = await auth.repositoryContext.supabase
@@ -148,9 +146,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
   if (path === '/dashboard/kpis' && request.method === 'GET') {
     const period = url.searchParams.get('period') || '30D';
     const accountId = url.searchParams.get('accountId');
-    const requestedEnvironment = url.searchParams.get('environment') || 'PRODUCTION';
-    if (!['DEMO', 'SANDBOX', 'PRODUCTION'].includes(requestedEnvironment)) return json({ error: 'Invalid data environment.' }, 400);
-    let dataEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = requestedEnvironment as 'DEMO' | 'SANDBOX' | 'PRODUCTION';
+    const dataEnvironment = 'PRODUCTION' as const;
     if (accountId && accountId !== 'ALL') {
       const { data: selectedAccount, error: selectedAccountError } = await auth.repositoryContext.supabase
         .from('marketplace_accounts').select('id,is_demo,environment')
@@ -408,9 +404,7 @@ export async function handleDashboardRoute(path: string, request: Request, url: 
     if (!chartRange) return json({ error: 'Select a valid start and end date. The end date must not be earlier than the start date.' }, 400);
     const since = chartRange.start;
     const accountId = url.searchParams.get('accountId');
-    const requestedEnvironment = url.searchParams.get('environment') || 'PRODUCTION';
-    if (!['DEMO', 'SANDBOX', 'PRODUCTION'].includes(requestedEnvironment)) return json({ error: 'Invalid data environment.' }, 400);
-    let dataEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = requestedEnvironment as 'DEMO' | 'SANDBOX' | 'PRODUCTION';
+    const dataEnvironment = 'PRODUCTION' as const;
     if (accountId && accountId !== 'ALL') {
       const { data: selectedAccount, error: selectedAccountError } = await auth.repositoryContext.supabase
         .from('marketplace_accounts').select('id,is_demo,environment')
