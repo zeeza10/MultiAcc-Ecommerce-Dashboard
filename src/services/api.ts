@@ -270,7 +270,7 @@ export const api = {
     }),
 
   // Phase 2: Purchasing & Returns
-  getSuppliers: (accountId?: string) => request<{ suppliers: Supplier[] }>(`/suppliers${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
+  getSuppliers: (accountId?: string, environment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION') => { const q = new URLSearchParams(); if (accountId && accountId !== 'ALL') q.set('accountId', accountId); if (environment) q.set('environment', environment); return request<{ suppliers: Supplier[] }>(`/suppliers${q.size ? `?${q.toString()}` : ''}`); },
   createSupplier: (payload: { name: string; code: string; contactName?: string; email?: string; phone?: string; paymentTermsDays: number; currency: string; leadTimeDays: number }, accountId?: string) =>
     request<{ supplier: Supplier }>(`/suppliers${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`, { method: 'POST', body: JSON.stringify(payload) }),
   getPurchaseOrders: (accountId?: string) => request<{ purchaseOrders: PurchaseOrder[]; receipts: any[] }>(`/purchase-orders${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
