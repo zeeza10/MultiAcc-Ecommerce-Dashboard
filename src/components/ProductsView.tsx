@@ -342,9 +342,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 <th className="py-2.5 px-3 text-right">Reorder Target</th>
                 {!isWarehouseStaff && <th className="py-2.5 px-3">Seller Pricing</th>}
                 <th className="py-2.5 px-3">Images</th>
-                {!isWarehouseStaff && <th className="py-2.5 px-3">Supplier</th>
-                {!isWarehouseStaff && <th className="py-2.5 px-3">Client Cost</th>
-                <th className="py-2.5 px-3">Replenishment</th>}}
+                {!isWarehouseStaff && <th className="py-2.5 px-3">Supplier</th>}
+                {!isWarehouseStaff && <th className="py-2.5 px-3">Client Cost</th>}
+                <th className="py-2.5 px-3">Replenishment</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-gray-700">
@@ -419,12 +419,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       </td>
                       <td className="py-2.5 px-3 text-right text-gray-500 font-mono">
                         {p.reorderLevel}
+                      </td>
                       {!isWarehouseStaff && <td className="py-2.5 px-3"><button type="button" disabled={selectedStoreId === 'ALL' || currentUser.role === 'VIEWER'} onClick={() => setSellerPriceProduct(p)} className="rounded border border-indigo-200 px-2 py-1 text-[11px] font-semibold text-indigo-700 disabled:opacity-40">Set seller price</button></td>}
                       <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER' || isWarehouseStaff} onClick={() => setImageProduct(p)} className="rounded border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 disabled:opacity-40">Manage images</button></td>
-                      {!isWarehouseStaff && <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER'} onClick={() => setSupplierProduct(p)} className="rounded border border-emerald-200 px-2 py-1 text-[11px] font-semibold text-emerald-700 disabled:opacity-40">Map supplier</button></td>
-                      {!isWarehouseStaff && <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER'} onClick={() => setCostProduct(p)} className="rounded border border-violet-200 px-2 py-1 text-[11px] font-semibold text-violet-700 disabled:opacity-40">Set client costs</button></td>
-                      <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER' || isWarehouseStaff} onClick={() => setReplenishmentProduct(p)} className="rounded border border-amber-200 px-2 py-1 text-[11px] font-semibold text-amber-700 disabled:opacity-40">Set policy</button></td>}}
-                      </td>
+                      {!isWarehouseStaff && <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER'} onClick={() => setSupplierProduct(p)} className="rounded border border-emerald-200 px-2 py-1 text-[11px] font-semibold text-emerald-700 disabled:opacity-40">Map supplier</button></td>}
+                      {!isWarehouseStaff && <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER'} onClick={() => setCostProduct(p)} className="rounded border border-violet-200 px-2 py-1 text-[11px] font-semibold text-violet-700 disabled:opacity-40">Set client costs</button></td>}
+                      <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER' || isWarehouseStaff} onClick={() => setReplenishmentProduct(p)} className="rounded border border-amber-200 px-2 py-1 text-[11px] font-semibold text-amber-700 disabled:opacity-40">Set policy</button></td>
                     </tr>
                   );
                 })
