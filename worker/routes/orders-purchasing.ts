@@ -171,6 +171,13 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
     return json(result, 201);
   }
 
+  if (path === '/supplier-invoices' && request.method === 'GET') {
+    if (auth.user.role === 'CLIENT_USER') return json({ error: 'Client users cannot view supplier invoices.' }, 403);
+    const supplierInvoices = await new SupabasePurchasingRepository(auth.repositoryContext)
+      .listProductionSupplierInvoices();
+    return json({ supplierInvoices });
+  }
+
   if (path === '/supplier-invoices' && request.method === 'POST') {
     if (auth.user.role === 'CLIENT_USER') return json({ error: 'Client users cannot create supplier invoices.' }, 403);
     const body = await request.json() as Record<string, unknown>;
