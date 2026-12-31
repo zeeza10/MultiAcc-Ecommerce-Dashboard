@@ -295,7 +295,7 @@ export const EmployeeAccessView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="min-w-0 max-w-7xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-indigo-600" /><h1 className="text-xl font-bold text-slate-900">Employee Access & Permissions</h1></div>
@@ -315,9 +315,9 @@ export const EmployeeAccessView: React.FC = () => {
         <div className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sm text-slate-500"><Mail className="h-4 w-4" /> Pending invitations</div><div className="mt-2 text-2xl font-bold text-slate-900">{access.invitations.length}</div><div className="text-xs text-slate-500">Invitation links expire after 7 days</div></div>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200">
+      <div className="flex max-w-full flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-b border-slate-200 pb-px">
         {([['employees','Employees'],['roles','Roles & Permissions'],['history','Access History']] as [Tab,string][]).map(([id,label]) => (
-          <button key={id} onClick={() => setTab(id)} className={`border-b-2 px-3 py-2 text-sm font-semibold ${tab===id?'border-indigo-600 text-indigo-700':'border-transparent text-slate-500 hover:text-slate-800'}`}>{label}</button>
+          <button key={id} onClick={() => setTab(id)} className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold ${tab===id?'border-indigo-600 text-indigo-700':'border-transparent text-slate-500 hover:text-slate-800'}`}>{label}</button>
         ))}
       </div>
 
