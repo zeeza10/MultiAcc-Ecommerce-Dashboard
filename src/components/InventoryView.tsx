@@ -152,7 +152,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     const a = document.createElement('a');
     a.href = url;
     a.download = `${filename.replace('.csv', '')}_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const normalizedSearch = search.trim().toLowerCase();
