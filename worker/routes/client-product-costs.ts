@@ -5,6 +5,7 @@ const columns=['purchase_cost_minor','prep_cost_minor','packaging_cost_minor','i
 export async function handleClientProductCostRoute(path:string,request:Request,url:URL,auth:AuthContext):Promise<Response|null>{
  if(path!=='/fulfilment/client-product-costs')return null;
  const db=auth.repositoryContext.supabase;
+ const environment='PRODUCTION' as const;
  if(request.method==='GET'){
   const clientId=auth.user.role==='CLIENT_USER'?auth.repositoryContext.client3plId:url.searchParams.get('clientId');
   const productId=url.searchParams.get('productId');
@@ -15,8 +16,8 @@ export async function handleClientProductCostRoute(path:string,request:Request,u
  }
  if(request.method==='PUT'){
   if(auth.user.role==='CLIENT_USER')return json({error:'Client users cannot change their costing profiles.'},403);
-  const b=await request.json() as Record<string,unknown>,clientId=String(b.clientId||''),productId=String(b.productId||''),environment=String(b.environment),currency=String(b.currency||'GBP').toUpperCase();
-  if(!clientId||!productId||!envs.has(environment)||!/^[A-Z]{3}$/.test(currency))return json({error:'Valid client, product, environment and currency are required.'},400);
+  const b=await request.json() as Record<string,unknown>,clientId=String(b.clientId||''),productId=String(b.productId||''),environment='PRODUCTION',currency=String(b.currency||'GBP').toUpperCase();
+  if(!clientId||!productId||false||!/^[A-Z]{3}$/.test(currency))return json({error:'Valid client, product, environment and currency are required.'},400);
   const values=fields.map(k=>Number(b[k]??0));if(values.some(v=>!Number.isSafeInteger(v)||v<0))return json({error:'All cost components must be non-negative integer minor units.'},400);
   const row:any={organization_id:auth.organizationId,client_3pl_id:clientId,product_id:productId,data_environment:environment,currency,effective_from:b.effectiveFrom?String(b.effectiveFrom):new Date().toISOString().slice(0,10),effective_until:b.effectiveUntil?String(b.effectiveUntil):null,is_active:b.isActive!==false,note:b.note?String(b.note).slice(0,500):null,created_by:auth.user.id,updated_at:new Date().toISOString()};
   columns.forEach((c,i)=>row[c]=values[i]);
