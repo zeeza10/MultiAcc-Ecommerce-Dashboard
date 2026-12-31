@@ -46,7 +46,7 @@ const NAV_ITEMS: NavItem[] = [
   'dashboard', 'orders', 'ebay-accounts', 'ebay-active-listings',
   'ebay-returns', 'ebay-analytics', 'ebay-finances', 'customers', 'returns', 'products',
   'inventory', 'adjustments', 'dropshipping', 'warehouse', 'locations',
-  'warehouse-services', 'suppliers', 'purchase-orders', '3pl-clients',
+  'warehouse-services', 'suppliers', 'purchase-orders', 'supplier-invoices', '3pl-clients',
   'fulfilment', 'shipping', 'seller-shipping', 'storage', 'invoices', 'payments', 'expenses',
   'payouts', 'reconciliation', 'profitability', 'reports', 'notifications',
   'audit-log', 'settings', 'employee-access',
@@ -413,6 +413,7 @@ export default function App() {
     'warehouse-services': 'fulfilment.view',
     suppliers: 'purchasing.view',
     'purchase-orders': 'purchasing.view',
+    'supplier-invoices': 'purchasing.view',
     '3pl-clients': 'fulfilment.view',
     fulfilment: 'fulfilment.view',
     shipping: 'marketplace.view',
@@ -760,13 +761,14 @@ export default function App() {
           )}
 
           {/* Phase 2 Modules */}
-          {(activeTab === 'suppliers' || activeTab === 'purchase-orders' || activeTab === 'returns' || activeTab === 'customers') && (
+          {(activeTab === 'suppliers' || activeTab === 'purchase-orders' || activeTab === 'supplier-invoices' || activeTab === 'returns' || activeTab === 'customers') && (
             <BuyingReturnsView
-              key={`buying-returns:${selectedStoreId}`}
+              key={`buying-returns:${selectedStoreId}:${activeTab}`}
               currentUser={currentUser}
               config={config}
               selectedStoreId={selectedStoreId}
               selectedEnvironment={selectedEnvironment}
+              permissions={permissions}
               initialAction={tabFilterState?.quickAction}
               defaultSubTab={
                 activeTab === 'returns'
@@ -775,6 +777,8 @@ export default function App() {
                   ? 'SUPPLIERS'
                   : activeTab === 'customers'
                   ? 'CUSTOMERS'
+                  : activeTab === 'supplier-invoices'
+                  ? 'INVOICES'
                   : 'POS'
               }
             />

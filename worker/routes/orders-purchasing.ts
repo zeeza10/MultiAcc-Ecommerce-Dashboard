@@ -192,12 +192,17 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
     return json({ supplierInvoice: invoice }, 201);
   }
 
-  const supplierInvoiceActionMatch = path.match(/^\/supplier-invoices\/([^/]+)\/(submit-review|approve)$/);
+  const supplierInvoiceActionMatch = path.match(/^\/supplier-invoices\/([^/]+)\/(submit-review|approve|reject)$/);
   if (supplierInvoiceActionMatch && request.method === 'POST') {
     if (auth.user.role === 'CLIENT_USER') return json({ error: 'Client users cannot transition supplier invoices.' }, 403);
+    if (supplierInvoiceActionMatch[2] === 'reject') {
+      const body = await request.json() as Record<string, unknown>;
+      if (typeof body.reason !== 'string' || body.reason.trim().length < 1 || body.reason.trim().length > 2000) return json({ error: 'A rejection reason of 1 to 2,000 characters is required.' }, 400);
+      const supplierInvoice = await new SupabasePurchasingRepository(auth.repositoryContext).rejectProductionSupplierInvoice(supplierInvoiceActionMatch[1], body.reason.trim());
+      return json({ supplierInvoice });
+    }
     const action = supplierInvoiceActionMatch[2] === 'approve' ? 'APPROVE' : 'SUBMIT_FOR_REVIEW';
-    const supplierInvoice = await new SupabasePurchasingRepository(auth.repositoryContext)
-      .transitionProductionSupplierInvoice(supplierInvoiceActionMatch[1], action);
+    const supplierInvoice = await new SupabasePurchasingRepository(auth.repositoryContext).transitionProductionSupplierInvoice(supplierInvoiceActionMatch[1], action);
     return json({ supplierInvoice });
   }
 

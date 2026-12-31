@@ -117,6 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'suppliers', label: 'Suppliers', icon: Truck, phase: 'P2', permission: 'purchasing.view' },
         { id: 'purchase-orders', label: 'Purchase Orders', icon: Boxes, phase: 'P2', permission: 'purchasing.view' },
+        { id: 'supplier-invoices', label: 'Supplier Invoices', icon: FileText, phase: 'P2', permission: 'purchasing.view' },
       ],
     },
     {

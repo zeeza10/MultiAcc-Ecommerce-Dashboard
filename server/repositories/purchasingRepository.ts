@@ -352,6 +352,13 @@ export class SupabasePurchasingRepository {
     return (data as { supplierInvoice: Record<string, unknown> }).supplierInvoice;
   }
 
+  async rejectProductionSupplierInvoice(invoiceId: string, reason: string): Promise<Record<string, unknown>> {
+    const { data, error } = await this.context.supabase.rpc('reject_workspace_production_supplier_invoice', { p_organization_id: this.context.organizationId, p_supplier_invoice_id: invoiceId, p_rejection_reason: reason });
+    if (error) throw error;
+    if (!data || typeof data !== 'object' || !('supplierInvoice' in data)) throw new Error('The database returned an invalid supplier invoice rejection response.');
+    return (data as { supplierInvoice: Record<string, unknown> }).supplierInvoice;
+  }
+
   async listProductionSupplierInvoices(): Promise<Array<Record<string, unknown>>> {
     const { data: invoices, error } = await this.context.supabase
       .from('supplier_invoices')

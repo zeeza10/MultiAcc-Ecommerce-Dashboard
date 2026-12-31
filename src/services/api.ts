@@ -289,6 +289,8 @@ export const api = {
     request<{ supplierInvoice: Record<string, unknown> }>(`/supplier-invoices/${encodeURIComponent(id)}/submit-review`, { method: 'POST' }),
   approveSupplierInvoice: (id: string) =>
     request<{ supplierInvoice: Record<string, unknown> }>(`/supplier-invoices/${encodeURIComponent(id)}/approve`, { method: 'POST' }),
+  rejectSupplierInvoice: (id: string, reason: string) =>
+    request<{ supplierInvoice: Record<string, unknown> }>(`/supplier-invoices/${encodeURIComponent(id)}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
   getPurchaseOrders: (accountId?: string) => request<{ purchaseOrders: PurchaseOrder[]; receipts: any[] }>(`/purchase-orders${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`),
   createPurchaseOrder: (payload: { supplierId: string; expectedDate?: string; notes?: string; taxMinor: number; lines: Array<{ productId: string; orderedQty: number; unitCostMinor: number }> }, idempotencyKey: string, accountId?: string) =>
     request<{ purchaseOrder: PurchaseOrder }>(`/purchase-orders${accountId && accountId !== 'ALL' ? `?accountId=${encodeURIComponent(accountId)}` : ''}`, {
