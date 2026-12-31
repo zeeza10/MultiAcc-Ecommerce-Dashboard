@@ -79,7 +79,9 @@ export interface Product {
   ownerType: OwnerType;
   ownerId: string; // Operator ID or 3PL Client ID
   status: 'ACTIVE' | 'DISCONTINUED' | 'DRAFT';
-  costPriceMinor: number; // in cents/pence
+  costPriceMinor: number; // purchase cost in cents/pence
+  packagingCostMinor: number;
+  additionalCostMinor: number;
   sellingPriceMinor: number;
   vatRatePercent: number;
   primaryImageUrl?: string;
