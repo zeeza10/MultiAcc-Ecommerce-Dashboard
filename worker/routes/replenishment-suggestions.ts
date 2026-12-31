@@ -25,6 +25,7 @@ type Mapping = {
   currency: string; minimum_order_quantity: number; is_preferred: boolean; is_active: boolean;
 };
 type Ledger = { product_id: string; stock_state: string; quantity_delta: number };
+type PurchaseOrder = { id: string };
 type PoItem = { product_id: string; ordered_qty: number; received_qty: number };
 
 export async function handleReplenishmentSuggestionsRoute(
@@ -44,7 +45,7 @@ export async function handleReplenishmentSuggestionsRoute(
   if (!selectedPolicies.length) return json({ suggestions: [], summary: { monitored: 0, reorderRequired: 0 } });
 
   const productIds = [...new Set(selectedPolicies.map(row => row.product_id))];
-  const [products, mappings, ledger] = await Promise.all([
+  const [products, mappings, ledger, openOrders] = await Promise.all([
     readAll<Product>((from, to) => db.from('products')
       .select('id,sku,name,cost_price_minor').eq('organization_id', auth.organizationId)
       .eq('data_environment', environment).in('id', productIds).range(from, to)),
@@ -55,8 +56,17 @@ export async function handleReplenishmentSuggestionsRoute(
     readAll<Ledger>((from, to) => db.from('stock_ledger')
       .select('product_id,stock_state,quantity_delta').eq('organization_id', auth.organizationId)
       .eq('data_environment', environment).in('product_id', productIds).range(from, to)),
+    readAll<PurchaseOrder>((from, to) => db.from('purchase_orders').select('id')
+      .eq('organization_id', auth.organizationId).eq('data_environment', environment)
+      .in('status', ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED']).range(from, to)),
   ]);
   const productById = new Map(products.map(row => [row.id, row]));
+  const openPoIds = openOrders.map(row => row.id);
+  const openPoItems = openPoIds.length ? await readAll<PoItem>((from, to) => db.from('purchase_order_items')
+    .select('product_id,ordered_qty,received_qty').eq('organization_id', auth.organizationId)
+    .in('purchase_order_id', openPoIds).in('product_id', productIds).range(from, to)) : [];
+  const openPoByProduct = new Map<string, number>();
+  for (const row of openPoItems) openPoByProduct.set(row.product_id, (openPoByProduct.get(row.product_id) || 0) + Math.max(0, Number(row.ordered_qty) - Number(row.received_qty)));
   const stockByProduct = new Map<string, { onHand: number; reserved: number; incoming: number }>();
   for (const row of ledger) {
     const stock = stockByProduct.get(row.product_id) || { onHand: 0, reserved: 0, incoming: 0 };
@@ -72,7 +82,8 @@ export async function handleReplenishmentSuggestionsRoute(
     if (!product) return [];
     const stock = stockByProduct.get(product.id) || { onHand: 0, reserved: 0, incoming: 0 };
     const available = Math.max(0, stock.onHand - stock.reserved);
-    const projectedAvailable = available + stock.incoming;
+    const outstandingPurchaseOrders = openPoByProduct.get(product.id) || 0;
+    const projectedAvailable = available + stock.incoming + outstandingPurchaseOrders;
     const needsReorder = projectedAvailable <= policy.reorder_point;
     const candidates = mappings.filter(row => row.product_id === product.id);
     const mapping = candidates.find(row => row.supplier_id === policy.preferred_supplier_id)
@@ -83,6 +94,7 @@ export async function handleReplenishmentSuggestionsRoute(
     return [{
       productId: product.id, sku: product.sku, productName: product.name,
       onHand: stock.onHand, reserved: stock.reserved, available, incoming: stock.incoming,
+      outstandingPurchaseOrders, projectedAvailable,
       reorderPoint: policy.reorder_point, targetStockLevel: policy.target_stock_level,
       safetyStock: policy.safety_stock, needsReorder,
       supplierId: mapping?.supplier_id || null, supplierMapped: Boolean(mapping),
