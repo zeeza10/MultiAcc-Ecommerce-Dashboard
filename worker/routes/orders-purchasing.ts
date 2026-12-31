@@ -3,20 +3,9 @@ import { json } from '../http';
 import { SupabaseOrderRepository } from '../../server/repositories/orderRepository';
 import { SupabasePurchasingRepository } from '../../server/repositories/purchasingRepository';
 
-async function resolveDataEnvironment(auth: AuthContext, url: URL): Promise<'DEMO' | 'SANDBOX' | 'PRODUCTION'> {
-  const accountId = url.searchParams.get('accountId');
-  if (!accountId || accountId === 'ALL') {
-    const requested = url.searchParams.get('environment') || 'PRODUCTION';
-    if (requested === 'DEMO' || requested === 'SANDBOX' || requested === 'PRODUCTION') return requested;
-    throw new Error('The selected data environment is invalid.');
-  }
-  const { data, error } = await auth.repositoryContext.supabase.from('marketplace_accounts')
-    .select('id,is_demo,environment').eq('id', accountId)
-    .eq('organization_id', auth.organizationId).maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error('The selected marketplace account was not found in this workspace.');
-  if (data.is_demo) return 'DEMO';
-  return data.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
+async function resolveDataEnvironment(_auth: AuthContext, _url: URL): Promise<'PRODUCTION'> {
+  // This ERP workflow is currently production-only. Ignore legacy account/environment selectors.
+  return 'PRODUCTION';
 }
 
 
@@ -153,13 +142,18 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
       .select('id,data_environment').eq('id', supplierId).eq('organization_id', auth.organizationId).maybeSingle();
     if (supplierError) throw supplierError;
     if (!supplier || supplier.data_environment !== dataEnvironment) return json({ error: 'The selected supplier belongs to a different data environment.' }, 400);
-    const purchaseOrder = await new SupabasePurchasingRepository(auth.repositoryContext).createPurchaseOrder(body, body.idempotencyKey);
+    const purchaseOrder = await new SupabasePurchasingRepository(auth.repositoryContext).createProductionPurchaseOrder(body, body.idempotencyKey);
     return json({ purchaseOrder }, 201);
   }
 
   const purchaseOrderActionMatch = path.match(/^\/purchase-orders\/([^/]+)\/(approve|receive)$/);
   if (purchaseOrderActionMatch && request.method === 'POST') {
     const repository = new SupabasePurchasingRepository(auth.repositoryContext);
+    const { data: scopedPurchaseOrder, error: scopeError } = await auth.repositoryContext.supabase.from('purchase_orders')
+      .select('id').eq('id', purchaseOrderActionMatch[1]).eq('organization_id', auth.organizationId)
+      .eq('data_environment', 'PRODUCTION').maybeSingle();
+    if (scopeError) throw scopeError;
+    if (!scopedPurchaseOrder) return json({ error: 'Production purchase order was not found in this workspace.' }, 404);
     if (purchaseOrderActionMatch[2] === 'approve') {
       const purchaseOrder = await repository.approvePurchaseOrder(purchaseOrderActionMatch[1]);
       return json({ purchaseOrder });
@@ -180,8 +174,8 @@ export async function handleOrderPurchasingRoute(path: string, request: Request,
   if (path === '/purchase-orders' && request.method === 'GET') {
     const repository = new SupabasePurchasingRepository(auth.repositoryContext);
     const [purchaseOrders, receipts] = await Promise.all([
-      repository.listPurchaseOrders(url.searchParams.get('accountId') || undefined),
-      repository.listGoodsReceipts(url.searchParams.get('accountId') || undefined),
+      repository.listPurchaseOrders(undefined, 'PRODUCTION'),
+      repository.listGoodsReceipts(undefined, 'PRODUCTION'),
     ]);
     return json({ purchaseOrders, receipts });
   }
