@@ -205,7 +205,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
 
   const handleCreateSupplierInvoice = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (savingInvoice) return;
+    if (!canManagePurchasing || savingInvoice) return;
     const po = purchaseOrders.find(item => item.id === invoicePoId);
     const tax = Number(invoiceTax);
     const validLines = invoiceDraftLines.length > 0 && invoiceDraftLines.every(line =>
@@ -289,6 +289,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   };
 
   const openSupplierInvoiceForm = () => {
+    if (!canManagePurchasing) return;
     const eligiblePo = purchaseOrders.find(po => ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(String(po.status).toUpperCase()));
     setInvoicePoId(eligiblePo?.id || '');
     setInvoiceNumber('');
@@ -339,6 +340,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const refreshPoRequestId = () => setPoRequestId(window.crypto.randomUUID());
 
   const openPoForm = () => {
+    if (!canManagePurchasing) return;
     const firstSupplier = suppliers.find(supplier => supplier.isActive);
     const firstProduct = products.find(product => product.status === 'ACTIVE');
     setPoSupplierId(firstSupplier?.id || '');
@@ -356,7 +358,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
 
   const handleCreatePurchaseOrder = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (savingPo) return;
+    if (!canManagePurchasing || savingPo) return;
     const taxAmount = Number(poTaxAmount);
     const hasValidTax = poTaxAmount.trim() !== '' && Number.isFinite(taxAmount) && taxAmount >= 0;
     const hasValidLines = poLines.length > 0 && poLines.every(line => {
@@ -394,7 +396,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   };
 
   const handleApprovePurchaseOrder = async (id: string) => {
-    if (approvingPoId) return;
+    if (!canManagePurchasing || approvingPoId) return;
     setApprovingPoId(id);
     try {
       await api.approvePurchaseOrder(id);
@@ -407,6 +409,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   };
 
   const openReceiveModal = (po: PurchaseOrder) => {
+    if (!canManagePurchasing) return;
     setSelectedPo(po);
     const initialInputs: Record<string, { received: number; damaged: number }> = {};
     (po.lines || []).forEach((l) => {
@@ -420,7 +423,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   };
 
   const handleConfirmReceipt = async () => {
-    if (!selectedPo || savingReceipt) return;
+    if (!canManagePurchasing || !selectedPo || savingReceipt) return;
 
     const items = (selectedPo.lines || []).map((l) => ({
       productId: l.productId,
@@ -710,10 +713,10 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <p className="mt-1 text-xs text-gray-500">Production supplier invoices and their purchase-order / goods-receipt matching lines.</p>
             </div>
             <div className="flex gap-2">
-              <button type="button" onClick={openSupplierInvoiceForm} disabled={loading || !purchaseOrders.some(po => ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(String(po.status).toUpperCase()))}
+              {canManagePurchasing && <button type="button" onClick={openSupplierInvoiceForm} disabled={loading || !purchaseOrders.some(po => ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(String(po.status).toUpperCase()))}
                 className="rounded-md bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
                 + New Supplier Invoice
-              </button>
+              </button>}
               <button type="button" onClick={() => void loadData()} disabled={loading}
                 className="rounded-md border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">
                 {loading ? 'Refreshing…' : 'Refresh Register'}
@@ -949,13 +952,13 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <button onClick={() => exportReportCsv('Purchase Orders Report', poReportColumns, poReportRows)} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button>
               <button onClick={() => exportReportPdf('Purchase Orders Report', poReportColumns, poReportRows)} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button>
             </div>
-            <button
+            {canManagePurchasing && <button
               onClick={openPoForm}
               disabled={!suppliers.some(supplier => supplier.isActive) || !products.some(product => product.status === 'ACTIVE')}
               className="px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-40"
             >
               + Create Purchase Order
-            </button>
+            </button>}
           </div>
 
           {showPoForm && (
@@ -1116,7 +1119,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                         {new Intl.NumberFormat('en-GB', { style: 'currency', currency: po.currency || config.baseCurrency }).format((po.totalMinor || 0) / 100)}
                       </td>
                       <td className="py-2.5 px-3 text-right">
-                        {po.status === 'DRAFT' ? (
+                        {canManagePurchasing && po.status === 'DRAFT' ? (
                           <button
                             onClick={() => void handleApprovePurchaseOrder(po.id)}
                             disabled={approvingPoId !== null}
@@ -1124,7 +1127,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                           >
                             {approvingPoId === po.id ? 'Approving...' : 'Approve'}
                           </button>
-                        ) : ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED'].includes(po.status) ? (
+                        ) : canManagePurchasing && ['APPROVED', 'SENT', 'PARTIALLY_RECEIVED'].includes(po.status) ? (
                           <button
                             onClick={() => openReceiveModal(po)}
                             className="px-3 py-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-md transition shadow-2xs"
