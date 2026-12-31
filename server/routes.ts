@@ -719,8 +719,8 @@ apiRouter.get('/purchase-orders', async (req: Request, res: Response) => {
   try {
     const repository = new SupabasePurchasingRepository(getRepositoryContext(req));
     const [purchaseOrders, receipts] = await Promise.all([
-      repository.listPurchaseOrders(typeof req.query.accountId === 'string' ? req.query.accountId : undefined),
-      repository.listGoodsReceipts(typeof req.query.accountId === 'string' ? req.query.accountId : undefined),
+      repository.listPurchaseOrders(undefined, 'PRODUCTION'),
+      repository.listGoodsReceipts(undefined, 'PRODUCTION'),
     ]);
     res.json({ purchaseOrders, receipts });
   } catch (error) {
