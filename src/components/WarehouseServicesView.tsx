@@ -47,6 +47,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
   const [invoices, setInvoices] = useState<any[]>([]);
   const [currency, setCurrency] = useState('GBP');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const loadRequestSequence = useRef(0);
 
   // New Job Modals
@@ -82,6 +83,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
   const loadData = async () => {
     const requestId = ++loadRequestSequence.current;
     setLoading(true);
+    setLoadError('');
     setSummary(null);
     setPackagingJobs([]);
     setShippingJobs([]);
@@ -118,6 +120,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
     } catch (err) {
       if (requestId !== loadRequestSequence.current) return;
       console.error('Failed to load warehouse services data', err);
+      setLoadError(err instanceof Error ? err.message : 'Warehouse services data could not be loaded.');
     } finally {
       if (requestId === loadRequestSequence.current) setLoading(false);
     }
@@ -391,6 +394,7 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
       {/* Tab A: Storage Services */}
       {activeTab === 'storage' && (
         <div className="space-y-4">
+      {loadError && <div role="alert" className="flex flex-col gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 sm:flex-row sm:items-center sm:justify-between"><span className="min-w-0 break-words">{loadError}</span><button type="button" onClick={() => void loadData()} disabled={loading} className="self-start rounded-md border border-rose-300 bg-white px-3 py-1.5 font-semibold disabled:opacity-50 sm:self-auto">Retry</button></div>}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">Multi-Client Storage & Inventory</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Client stock and storage snapshots are ready.</p>
