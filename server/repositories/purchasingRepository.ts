@@ -82,8 +82,8 @@ export class SupabasePurchasingRepository {
     }));
   }
 
-  async listPurchaseOrders(accountId?: string): Promise<PurchaseOrder[]> {
-    const dataEnvironment = await getDataEnvironment(this.context, accountId);
+  async listPurchaseOrders(accountId?: string, requestedEnvironment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION'): Promise<PurchaseOrder[]> {
+    const dataEnvironment = requestedEnvironment || await getDataEnvironment(this.context, accountId);
     const [orders, suppliers] = await Promise.all([
       readAll<PurchaseOrderRow>((from, to) => {
         let query = this.context.supabase
@@ -144,8 +144,8 @@ export class SupabasePurchasingRepository {
     }));
   }
 
-  async listGoodsReceipts(accountId?: string): Promise<GoodsReceipt[]> {
-    const dataEnvironment = await getDataEnvironment(this.context, accountId);
+  async listGoodsReceipts(accountId?: string, requestedEnvironment?: 'DEMO' | 'SANDBOX' | 'PRODUCTION'): Promise<GoodsReceipt[]> {
+    const dataEnvironment = requestedEnvironment || await getDataEnvironment(this.context, accountId);
     const orders = await readAll<Pick<PurchaseOrderRow, 'id' | 'po_number'>>((from, to) => {
       let query = this.context.supabase
         .from('purchase_orders')
@@ -298,11 +298,11 @@ export class SupabasePurchasingRepository {
     };
   }
 
-  async createPurchaseOrder(
+  async createProductionPurchaseOrder(
     payload: Record<string, unknown>,
     idempotencyKey: string,
   ): Promise<PurchaseOrder> {
-    const { data, error } = await this.context.supabase.rpc('create_workspace_purchase_order', {
+    const { data, error } = await this.context.supabase.rpc('create_workspace_production_purchase_order', {
       p_organization_id: this.context.organizationId,
       p_order: payload,
       p_idempotency_key: idempotencyKey,
