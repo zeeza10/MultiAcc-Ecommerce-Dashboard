@@ -194,6 +194,9 @@ export const api = {
     return request<{ suggestions: Array<Record<string, any>>; summary: { monitored: number; reorderRequired: number; supplierMappingRequired: number } }>(`/inventory/replenishment-suggestions?${q.toString()}`);
   },
 
+  createReplenishmentDraftPurchaseOrders: (productIds: string[], idempotencyKey: string) =>
+    request<{ success: boolean; purchaseOrders: PurchaseOrder[]; approvalRequired: boolean; sendingRequired: boolean }>('/inventory/replenishment-suggestions', { method: 'POST', body: JSON.stringify({ productIds, idempotencyKey }) }),
+
   // Inventory & Ledger
   getBalances: (accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => request<{ balances: StockBalance[] }>(`/inventory/balances?environment=${environment}${accountId && accountId !== 'ALL' ? `&accountId=${encodeURIComponent(accountId)}` : ''}`),
   getStockLedger: (accountId?: string, environment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = 'PRODUCTION') => request<{ ledger: StockLedgerEntry[] }>(`/inventory/ledger?environment=${environment}${accountId && accountId !== 'ALL' ? `&accountId=${encodeURIComponent(accountId)}` : ''}`),
