@@ -33,6 +33,9 @@ export const permissionByRoute = (method: string, path: string): string | null |
   if (method === 'POST' && path === '/notifications/push/subscriptions') return 'dashboard.view';
   if (method === 'DELETE' && path === '/notifications/push/subscriptions') return 'dashboard.view';
   if (method === 'POST' && /^\/notifications\/[^/]+\/dismiss$/.test(path)) return 'dashboard.view';
+  if (method === 'GET' && path === '/catalogue/seller-prices') return 'products.view';
+  if (method === 'PUT' && path === '/catalogue/seller-prices') return 'products.manage';
+  if (method === 'DELETE' && path === '/catalogue/seller-prices') return 'products.manage';
   if (method === 'GET' && path === '/products') return 'products.view';
   if (method === 'POST' && path === '/products') return 'products.create';
   if (method === 'GET' && path === '/inventory/balances') return 'inventory.view';
