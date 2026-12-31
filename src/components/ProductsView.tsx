@@ -16,6 +16,7 @@ import { Product, User, SystemConfig, Client3PL } from '../types';
 import { EbayStockSourcePanel } from './EbayStockSourcePanel';
 import { SellerProductPriceModal } from './SellerProductPriceModal';
 import { ProductImageManager } from './ProductImageManager';
+import { SupplierProductMappingModal } from './SupplierProductMappingModal';
 
 interface ProductsViewProps {
   currentUser: User;
@@ -45,6 +46,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [showAddModal, setShowAddModal] = useState(false);
   const [sellerPriceProduct, setSellerPriceProduct] = useState<any | null>(null);
   const [imageProduct, setImageProduct] = useState<any | null>(null);
+  const [supplierProduct, setSupplierProduct] = useState<any | null>(null);
 
   // New product form
   const [newSku, setNewSku] = useState('');
@@ -336,6 +338,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 <th className="py-2.5 px-3 text-right">Reorder Target</th>
                 {!isWarehouseStaff && <th className="py-2.5 px-3">Seller Pricing</th>}
                 <th className="py-2.5 px-3">Images</th>
+                {!isWarehouseStaff && <th className="py-2.5 px-3">Supplier</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-gray-700">
@@ -412,6 +415,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         {p.reorderLevel}
                       {!isWarehouseStaff && <td className="py-2.5 px-3"><button type="button" disabled={selectedStoreId === 'ALL' || currentUser.role === 'VIEWER'} onClick={() => setSellerPriceProduct(p)} className="rounded border border-indigo-200 px-2 py-1 text-[11px] font-semibold text-indigo-700 disabled:opacity-40">Set seller price</button></td>}
                       <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER' || isWarehouseStaff} onClick={() => setImageProduct(p)} className="rounded border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 disabled:opacity-40">Manage images</button></td>
+                      {!isWarehouseStaff && <td className="py-2.5 px-3"><button type="button" disabled={currentUser.role === 'VIEWER'} onClick={() => setSupplierProduct(p)} className="rounded border border-emerald-200 px-2 py-1 text-[11px] font-semibold text-emerald-700 disabled:opacity-40">Map supplier</button></td>}
                       </td>
                     </tr>
                   );
@@ -422,7 +426,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         </div>
       </div>
 
-      {imageProduct && <ProductImageManager product={imageProduct} environment={selectedEnvironment} onClose={() => setImageProduct(null)} />}\n      {sellerPriceProduct && <SellerProductPriceModal product={sellerPriceProduct} accountId={selectedStoreId} environment={selectedEnvironment} currency={config.baseCurrency} onClose={() => setSellerPriceProduct(null)} />}
+      {supplierProduct && <SupplierProductMappingModal product={supplierProduct} environment={selectedEnvironment} accountId={selectedStoreId} currency={config.baseCurrency} onClose={() => setSupplierProduct(null)} />}\n      {imageProduct && <ProductImageManager product={imageProduct} environment={selectedEnvironment} onClose={() => setImageProduct(null)} />}\n      {sellerPriceProduct && <SellerProductPriceModal product={sellerPriceProduct} accountId={selectedStoreId} environment={selectedEnvironment} currency={config.baseCurrency} onClose={() => setSellerPriceProduct(null)} />}
 
       {/* Add Product Modal */}
       {showAddModal && (
