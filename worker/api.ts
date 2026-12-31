@@ -12,6 +12,7 @@ import { handleReturnRoute } from './routes/returns';
 import { handleInventoryRoute } from './routes/inventory';
 import { handleClientProductCostRoute } from './routes/client-product-costs';
 import { handleReplenishmentRoute } from './routes/replenishment';
+import { handleReplenishmentSuggestionsRoute } from './routes/replenishment-suggestions';
 import { handleProductImageAssetsRoute } from './routes/product-image-assets';
 import { handleWholesalePricingRoute } from './routes/wholesale-pricing';
 import { handleCataloguePricingRoute } from './routes/catalogue-pricing';
@@ -255,6 +256,9 @@ export async function handleApiRequest(request: Request, env: WorkerEnv, createS
 
     const productImageAssetsResponse = await handleProductImageAssetsRoute(path, request, url, auth);
     if (productImageAssetsResponse) return productImageAssetsResponse;
+
+    const replenishmentSuggestionsResponse = await handleReplenishmentSuggestionsRoute(path, request, url, auth);
+    if (replenishmentSuggestionsResponse) return replenishmentSuggestionsResponse;
 
     const replenishmentResponse = await handleReplenishmentRoute(path, request, url, auth);
     if (replenishmentResponse) return replenishmentResponse;
