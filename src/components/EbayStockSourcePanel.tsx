@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link2, RefreshCw, Store, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -60,6 +60,9 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
   const [savingKey, setSavingKey] = useState('');
   const [allocationInputs, setAllocationInputs] = useState<Record<string, { allocated: string; reserved: string }>>({});
   const [savingAllocationKey, setSavingAllocationKey] = useState('');
+  const loadRequestSequence = useRef(0);
+  const activeScope = useRef(`${selectedStoreId}:${selectedEnvironment}`);
+  activeScope.current = `${selectedStoreId}:${selectedEnvironment}`;
 
   const products = useMemo<ProductOption[]>(() => {
     const seen = new Set<string>();
@@ -75,6 +78,8 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
   }, [localRecords]);
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequestSequence.current;
+    const requestScope = `${selectedStoreId}:${selectedEnvironment}`;
     if (selectedEnvironment !== 'PRODUCTION') {
       setRows([]);
       setMappings([]);
@@ -133,19 +138,26 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
         });
         return { rows: [...unique.values()], mappings: mappingResult.mappings || [] };
       }));
+      if (requestId !== loadRequestSequence.current || requestScope !== activeScope.current) return;
       setRows(accountData.flatMap(item => item.rows));
       setMappings(accountData.flatMap(item => item.mappings));
       setUpdatedAt(new Date().toISOString());
     } catch (err: any) {
-      setError(err?.message || 'eBay listing data could not be loaded.');
+      if (requestId === loadRequestSequence.current && requestScope === activeScope.current) {
+        setError(err?.message || 'eBay listing data could not be loaded.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestSequence.current && requestScope === activeScope.current) setLoading(false);
     }
   }, [selectedStoreId, selectedEnvironment]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { loadRequestSequence.current += 1; };
+  }, [load]);
 
   const syncListings = async () => {
+    const syncScope = `${selectedStoreId}:${selectedEnvironment}`;
     if (selectedEnvironment !== 'PRODUCTION') {
       setError('Live eBay listing sync is available only in the Production workspace.');
       return;
@@ -166,13 +178,15 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
       const failed = results.filter(result => result.status === 'rejected');
       const fetched = successful.reduce((sum, result: any) => sum + Number(result.value?.fetched || 0), 0);
       const pending = successful.some((result: any) => result.value?.pagesPending);
+      if (syncScope !== activeScope.current) return;
       await load();
+      if (syncScope !== activeScope.current) return;
       setNotice(`eBay Listings sync completed for ${successful.length}/${accounts.length} connected seller(s); ${fetched} listing record(s) fetched.${pending ? ' More pages remain; run Sync again to continue.' : ''}`);
       if (failed.length) setError(`${failed.length} seller sync(s) failed. Check seller permissions and eBay connection status.`);
     } catch (err: any) {
-      setError(err?.message || 'eBay Listings could not be synchronized.');
+      if (syncScope === activeScope.current) setError(err?.message || 'eBay Listings could not be synchronized.');
     } finally {
-      setSyncing(false);
+      if (syncScope === activeScope.current) setSyncing(false);
     }
   };
 
