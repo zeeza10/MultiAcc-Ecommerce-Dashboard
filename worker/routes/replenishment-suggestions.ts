@@ -1,7 +1,6 @@
 import type { AuthContext } from '../types';
 import { json } from '../http';
 
-const environments = new Set(['DEMO', 'SANDBOX', 'PRODUCTION']);
 const pageSize = 500;
 
 async function readAll<T>(load: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<T[]> {
@@ -32,9 +31,8 @@ export async function handleReplenishmentSuggestionsRoute(
   path: string, request: Request, url: URL, auth: AuthContext,
 ): Promise<Response | null> {
   if (path !== '/inventory/replenishment-suggestions' || request.method !== 'GET') return null;
-  const environment = url.searchParams.get('environment') || 'PRODUCTION';
+  const environment = 'PRODUCTION';
   const productId = url.searchParams.get('productId');
-  if (!environments.has(environment)) return json({ error: 'A valid data environment is required.' }, 400);
 
   const db = auth.repositoryContext.supabase;
   const policies = await readAll<Policy>((from, to) => db.from('product_replenishment_policies')

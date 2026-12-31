@@ -1,20 +1,8 @@
 import type { AuthContext } from '../types';
 import { json } from '../http';
 
-async function resolveDataEnvironment(auth: AuthContext, url: URL): Promise<'DEMO' | 'SANDBOX' | 'PRODUCTION'> {
-  const accountId = url.searchParams.get('accountId');
-  if (!accountId || accountId === 'ALL') {
-    const requested = url.searchParams.get('environment') || 'PRODUCTION';
-    if (requested === 'DEMO' || requested === 'SANDBOX' || requested === 'PRODUCTION') return requested;
-    throw new Error('The selected data environment is invalid.');
-  }
-  const { data, error } = await auth.repositoryContext.supabase.from('marketplace_accounts')
-    .select('id,is_demo,environment').eq('id', accountId)
-    .eq('organization_id', auth.organizationId).maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error('The selected marketplace account was not found in this workspace.');
-  if (data.is_demo) return 'DEMO';
-  return data.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
+async function resolveDataEnvironment(_auth: AuthContext, _url: URL): Promise<'PRODUCTION'> {
+  return 'PRODUCTION';
 }
 
 
@@ -64,18 +52,8 @@ export async function handleInventoryRoute(path: string, request: Request, url: 
     const repository = new SupabaseProductRepository(auth.repositoryContext);
     const isClientUser = auth.user.role === 'CLIENT_USER';
     const accountId = url.searchParams.get('accountId');
-    let dataEnvironment: 'DEMO' | 'SANDBOX' | 'PRODUCTION' = await resolveDataEnvironment(auth, new URL(request.url));
-    if (accountId && accountId !== 'ALL') {
-      const { data: account, error: accountError } = await auth.repositoryContext.supabase
-        .from('marketplace_accounts')
-        .select('id,is_demo,environment')
-        .eq('id', accountId)
-        .eq('organization_id', auth.organizationId)
-        .maybeSingle();
-      if (accountError) throw accountError;
-      if (!account) return json({ error: 'The selected marketplace account was not found in this workspace.' }, 404);
-      dataEnvironment = account.is_demo ? 'DEMO' : account.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
-    }
+    const dataEnvironment: 'PRODUCTION' = await resolveDataEnvironment(auth, new URL(request.url));
+    // Product and stock views are restricted to Production regardless of account selector.
     let products = await repository.listForOrganization({
       client3plId: auth.user.clientId,
       onlyClientProducts: isClientUser,
@@ -176,10 +154,8 @@ export async function handleInventoryRoute(path: string, request: Request, url: 
     if (accountResult.error) throw accountResult.error;
     if (productResult.error) throw productResult.error;
     if (!accountResult.data || !productResult.data) return json({ error: 'The selected seller account or internal product was not found in this workspace.' }, 404);
-    const accountEnvironment = accountResult.data.is_demo ? 'DEMO'
-      : accountResult.data.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
-    if (productResult.data.data_environment !== accountEnvironment) {
-      return json({ error: 'Marketplace allocations cannot cross Demo, Sandbox and Production environments.' }, 409);
+    if (accountResult.data.is_demo || accountResult.data.environment !== 'PRODUCTION' || productResult.data.data_environment !== 'PRODUCTION') {
+      return json({ error: 'Only Production marketplace accounts and Production products can be allocated.' }, 409);
     }
     const { data, error } = await auth.repositoryContext.supabase.rpc('set_marketplace_inventory_allocation', {
       p_organization_id: auth.organizationId,

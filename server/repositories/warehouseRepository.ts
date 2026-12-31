@@ -28,14 +28,8 @@ type LedgerRow = {
 
 const PAGE_SIZE = 500;
 
-async function getDataEnvironment(context: RepositoryContext, accountId?: string): Promise<'DEMO' | 'SANDBOX' | 'PRODUCTION'> {
-  if (!accountId || accountId === 'ALL') return 'PRODUCTION';
-  const { data, error } = await context.supabase.from('marketplace_accounts')
-    .select('is_demo,environment').eq('id', accountId).eq('organization_id', context.organizationId).maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error('The selected marketplace account was not found in this workspace.');
-  if (data.is_demo) return 'DEMO';
-  return data.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
+async function getDataEnvironment(_context: RepositoryContext, _accountId?: string): Promise<'PRODUCTION'> {
+  return 'PRODUCTION';
 }
 
 async function readAll<T>(
