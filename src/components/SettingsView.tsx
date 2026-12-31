@@ -186,7 +186,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 step="0.01"
                 value={adjValThreshold}
                 onChange={(e) => setAdjValThreshold(e.target.value)}
-                className="w-full border border-gray-300 rounded-md p-2 max-w-sm"
+                className="w-full min-w-0 border border-gray-300 rounded-md p-2 max-w-full sm:max-w-sm"
               />
               <span className="text-[11px] text-gray-500 mt-0.5 block">
                 Adjustments evaluated above this monetary threshold require Operations Manager sign-off
