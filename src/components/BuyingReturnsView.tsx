@@ -781,6 +781,13 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
                       {expandedInvoiceId === String(invoice.id) && (
                         <tr className="bg-slate-50">
                           <td colSpan={8} className="px-4 py-3">
+                            <div className="mb-3 grid grid-cols-2 gap-3 rounded-md border border-gray-200 bg-white p-3 text-xs sm:grid-cols-4">
+                              <div><span className="text-gray-500">Supplier</span><strong className="mt-1 block text-gray-800">{supplier?.name || invoice.supplier_id || '—'}</strong></div>
+                              <div><span className="text-gray-500">Purchase Order</span><strong className="mt-1 block text-gray-800">{po?.poNumber || invoice.purchase_order_id || '—'}</strong></div>
+                              <div><span className="text-gray-500">Due Date</span><strong className="mt-1 block text-gray-800">{invoice.due_date || '—'}</strong></div>
+                              <div><span className="text-gray-500">Subtotal / Tax</span><strong className="mt-1 block text-gray-800">{formatMoney(Number(invoice.subtotal_minor || 0), currency)} / {formatMoney(Number(invoice.tax_minor || 0), currency)}</strong></div>
+                            </div>
+                            {invoice.notes && <p className="mb-3 rounded-md bg-white px-3 py-2 text-xs text-gray-600"><strong>Notes:</strong> {String(invoice.notes)}</p>}
                             <div className="mb-2 text-[10px] font-bold uppercase tracking-wide text-gray-500">Invoice line matching details</div>
                             <div className="overflow-x-auto">
                               <table className="w-full min-w-[620px] text-left text-[11px]">
