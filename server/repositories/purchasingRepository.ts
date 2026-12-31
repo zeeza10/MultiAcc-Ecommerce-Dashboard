@@ -210,7 +210,7 @@ export class SupabasePurchasingRepository {
     discrepancyNote: string | undefined,
     idempotencyKey: string,
   ): Promise<{ success: boolean; receipt: GoodsReceipt; purchaseOrder: PurchaseOrder; duplicate: boolean }> {
-    const { data, error } = await this.context.supabase.rpc('receive_workspace_purchase_order', {
+    const { data, error } = await this.context.supabase.rpc('receive_workspace_production_purchase_order', {
       p_organization_id: this.context.organizationId,
       p_purchase_order_id: purchaseOrderId,
       p_items: items,
