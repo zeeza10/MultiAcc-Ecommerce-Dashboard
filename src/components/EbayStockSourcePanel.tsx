@@ -152,6 +152,7 @@ export const EbayStockSourcePanel: React.FC<EbayStockSourcePanelProps> = ({ sele
   }, [selectedStoreId, selectedEnvironment]);
 
   useEffect(() => {
+    setSyncing(false);
     void load();
     return () => { loadRequestSequence.current += 1; };
   }, [load]);
