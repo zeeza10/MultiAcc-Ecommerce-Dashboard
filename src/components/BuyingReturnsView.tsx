@@ -43,6 +43,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
   const canManagePurchasing = permissions.includes('*') || permissions.includes('purchasing.manage');
   const canManageReturns = permissions.includes('*') || permissions.includes('returns.manage');
   const canManageFinance = permissions.includes('*') || permissions.includes('finance.manage');
+  const canExportReports = permissions.includes('*') || permissions.includes('reports.export');
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -950,10 +951,10 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <h2 className="font-bold text-sm text-gray-900">Purchase Orders</h2>
               <p className="text-xs text-gray-500">Create a draft, approve it, then receive goods against the approved order.</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button onClick={() => exportReportCsv('Purchase Orders Report', poReportColumns, poReportRows)} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button>
-              <button onClick={() => exportReportPdf('Purchase Orders Report', poReportColumns, poReportRows)} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button>
-            </div>
+            {canExportReports && <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => { if (canExportReports) exportReportCsv('Purchase Orders Report', poReportColumns, poReportRows); }} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button>
+              <button type="button" onClick={() => { if (canExportReports) exportReportPdf('Purchase Orders Report', poReportColumns, poReportRows); }} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button>
+            </div>}
             {canManagePurchasing && <button
               onClick={openPoForm}
               disabled={!suppliers.some(supplier => supplier.isActive) || !products.some(product => product.status === 'ACTIVE')}
@@ -1270,7 +1271,7 @@ export const BuyingReturnsView: React.FC<BuyingReturnsViewProps> = ({
               <h2 className="font-bold text-sm text-gray-900">Suppliers Directory</h2>
               <p className="text-xs text-gray-500">Manage suppliers used to create purchase orders.</p>
             </div>
-            <div className="flex gap-2"><button onClick={() => exportReportCsv('Suppliers Directory', supplierReportColumns, supplierReportRows)} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button onClick={() => exportReportPdf('Suppliers Directory', supplierReportColumns, supplierReportRows)} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></div>
+            {canExportReports && <div className="flex gap-2"><button type="button" onClick={() => { if (canExportReports) exportReportCsv('Suppliers Directory', supplierReportColumns, supplierReportRows); }} className="px-3 py-2 rounded-md border border-gray-300 text-xs font-semibold text-gray-700">Export CSV</button><button type="button" onClick={() => { if (canExportReports) exportReportPdf('Suppliers Directory', supplierReportColumns, supplierReportRows); }} className="px-3 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold">Export PDF</button></div>}
             {canManagePurchasing && <button type="button" onClick={() => setShowSupplierForm(value => !value)} className="px-3 py-2 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
               {showSupplierForm ? 'Close Form' : '+ Add Supplier'}
             </button>}
