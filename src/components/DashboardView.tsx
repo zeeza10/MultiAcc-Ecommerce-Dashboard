@@ -50,7 +50,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     setCharts(null);
     const results = await Promise.allSettled([
       api.getOrderKPIs(dateMode === 'CUSTOM' ? 'CUSTOM' : period, selectedStoreId, productionEnvironment, appliedDateRange || undefined),
-      api.getKPIs(period, selectedStoreId, selectedEnvironment),
+      api.getKPIs(period, selectedStoreId, productionEnvironment),
       api.getCharts(selectedStoreId, productionEnvironment, appliedDateRange || undefined),
     ]);
     if (requestId !== requestSequence.current) return;
@@ -173,7 +173,7 @@ export const DashboardView: React.FC<DashboardViewProps> = (props) => {
     {dateError && <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{dateError}</div>}
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"><span>{error}</span><button type="button" onClick={() => void load()} className="font-semibold underline">Retry</button></div>}
 
-    <DashboardOperationsPanels selectedStoreId={selectedStoreId} selectedEnvironment={selectedEnvironment} orderKpis={orderKpis} kpis={kpis} charts={charts} onNavigate={onNavigate} />
+    <DashboardOperationsPanels selectedStoreId={selectedStoreId} selectedEnvironment={productionEnvironment} orderKpis={orderKpis} kpis={kpis} charts={charts} onNavigate={onNavigate} />
 
     <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
