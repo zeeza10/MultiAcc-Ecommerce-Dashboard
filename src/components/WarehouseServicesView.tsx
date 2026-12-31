@@ -733,13 +733,13 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
                 <button
                   type="button"
                   onClick={() => setShowPkgModal(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-medium"
+                  className="w-full min-[420px]:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium shadow-md shadow-indigo-600/20"
+                  className="w-full min-[420px]:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium shadow-md shadow-indigo-600/20"
                 >
                   Save Packaging Record
                 </button>
@@ -877,13 +877,13 @@ export const WarehouseServicesView: React.FC<WarehouseServicesViewProps> = ({ cu
                 <button
                   type="button"
                   onClick={() => setShowShpModal(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-medium"
+                  className="w-full min-[420px]:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium shadow-md shadow-indigo-600/20"
+                  className="w-full min-[420px]:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium shadow-md shadow-indigo-600/20"
                 >
                   Save Dispatch Record
                 </button>
